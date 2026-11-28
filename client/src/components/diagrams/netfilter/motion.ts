@@ -6,7 +6,7 @@
  * to read each row, a beat at a routing decision, with the changes between
  * them blended so there is no step in velocity. The time to reach any point is
  * then the integral of one over speed, which is computed once per journey.
- * Everything that lights does so when the packet's centre gets there, so cause
+ * Everything that lights does so when the packet's center gets there, so cause
  * and effect cannot drift apart.
  */
 
@@ -33,7 +33,7 @@ export interface Motion {
   duration: number;
   /** Where the packet is at time t, and how far along the path in px. */
   at(t: number): { x: number; y: number; s: number };
-  /** Seconds at which the packet's centre reaches each mark. */
+  /** Seconds at which the packet's center reaches each mark. */
   markTimes: ReadonlyMap<string, number>;
 }
 

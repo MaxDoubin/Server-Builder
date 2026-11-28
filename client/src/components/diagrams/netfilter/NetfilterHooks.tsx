@@ -40,6 +40,8 @@ const HOOK_ORDER: readonly HookId[] = ["prerouting", "input", "forward", "output
 
 /* Everything is painted from the site's tokens, so both themes work. */
 const INK = "hsl(var(--brand-iron))";
+/* Wires carry the path, so they sit a step above the outlines of the things they join. */
+const WIRE_INK = "hsl(var(--brand-ash) / 0.5)";
 const PLATE = "hsl(var(--brand-graphite))";
 const BAR = "hsl(var(--brand-carbon))";
 const SIGNAL = "hsl(var(--brand-signal))";
@@ -113,18 +115,18 @@ function paint(targets: PaintTargets, motion: Motion, t: number, em: number, end
 
 function Wires({ geometry }: { geometry: Geometry }) {
   return (
-    <g fill="none" stroke={INK} strokeWidth={1.25}>
+    <g fill="none" stroke={WIRE_INK} strokeWidth={1.25}>
       {geometry.wires.map((points, i) => (
         <polyline key={i} points={polyline(points)} />
       ))}
-      <circle cx={geometry.merge.x} cy={geometry.merge.y} r={2.5} fill={INK} stroke="none" />
+      <circle cx={geometry.merge.x} cy={geometry.merge.y} r={2.5} fill={WIRE_INK} stroke="none" />
     </g>
   );
 }
 
 function Arrowheads({ geometry }: { geometry: Geometry }) {
   return (
-    <g fill={INK}>
+    <g fill={WIRE_INK}>
       {geometry.arrows.map(({ at }, i) => (
         <polygon key={i} points={polyline([{ x: at.x - 3.5, y: at.y - 6 }, { x: at.x + 3.5, y: at.y - 6 }, at])} />
       ))}
@@ -246,13 +248,19 @@ function Decision({ d }: { d: DiamondGeom }) {
 }
 
 function Process({ geometry }: { geometry: Geometry }) {
-  const { rect, key } = geometry.process;
+  const { rect, key, cx, cy } = geometry.process;
+  // A shell prompt, drawn rather than written: a process, with no word on it.
+  const s = rect.h / 26;
+  const prompt = polyline([
+    { x: cx - 11 * s, y: cy - 5 * s },
+    { x: cx - 5 * s, y: cy },
+    { x: cx - 11 * s, y: cy + 5 * s },
+  ]);
   return (
     <g>
       <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} rx={3} fill={PLATE} stroke={INK} strokeWidth={1.25} />
-      <line x1={rect.x} x2={rect.x + rect.w} y1={rect.y + 7} y2={rect.y + 7} stroke={INK} strokeWidth={1} />
-      <rect x={rect.x + 6} y={rect.y + 12} width={3} height={7} fill={INK} />
-      <line x1={rect.x + 13} x2={rect.x + 28} y1={rect.y + 15.5} y2={rect.y + 15.5} stroke={INK} strokeWidth={1.25} />
+      <polyline points={prompt} fill="none" stroke={INK} strokeWidth={1.5} strokeLinejoin="miter" />
+      <line x1={cx} x2={cx + 11 * s} y1={cy + 5 * s} y2={cy + 5 * s} stroke={INK} strokeWidth={1.5} />
       <rect
         x={rect.x}
         y={rect.y}
@@ -473,7 +481,7 @@ export default function NetfilterHooks() {
               points={polyline(geometry.tracks[journey].points)}
               fill="none"
               stroke={SIGNAL}
-              strokeWidth={2}
+              strokeWidth={1.75}
               strokeLinejoin="miter"
               strokeDasharray="0 99999"
               data-trail=""

@@ -8,7 +8,7 @@
  *
  * Three columns, flow running downward:
  *
- *            prerouting                 centre
+ *            prerouting                 center
  *                |
  *            routing ----+              fork: local address, or not
  *     forward ---+       +--- input     left | right
@@ -119,11 +119,11 @@ const PILL_W = 88;
 const GUTTER = 8;
 const MIN_GAP = 22;
 const DIAMOND_R = 10;
-const PROCESS_W = 56;
-const PROCESS_H = 24;
-const WIRE = 20;
-const TOP = 28;
-const BOTTOM = 28;
+const PROCESS_W = 60;
+const PROCESS_H = 26;
+const WIRE = 16;
+const TOP = 22;
+const BOTTOM = 24;
 
 export function minWidth(em: number): number {
   const k = em / BASE_EM;
@@ -170,7 +170,7 @@ export function layout(available: number, em: number): Geometry {
 
   const prerouting = stack("prerouting", xC, u(TOP));
   const routeIn = diamond("route:in", xC, prerouting.bottom + u(WIRE) + u(DIAMOND_R));
-  const forkDrop = u(WIRE + 4);
+  const forkDrop = u(WIRE + 6);
   const input = stack("input", xR, routeIn.cy + forkDrop);
 
   const processTop = input.bottom + u(WIRE);
@@ -187,7 +187,7 @@ export function layout(available: number, em: number): Geometry {
   // Level with the process: the path that never goes near it.
   const forward = stack("forward", xL, process.cy - stackHeight("forward") / 2);
 
-  const mergeY = Math.max(output.bottom, forward.bottom) + u(WIRE + 6);
+  const mergeY = Math.max(output.bottom, forward.bottom) + u(WIRE + 4);
   const postrouting = stack("postrouting", xC, mergeY + u(WIRE));
   const height = postrouting.bottom + u(BOTTOM);
   const merge: Pt = { x: xC, y: mergeY };
@@ -198,7 +198,9 @@ export function layout(available: number, em: number): Geometry {
 
   /*
     The wires, as drawn. Each journey below is a walk along some of these, so
-    the dim skeleton and the lit path are the same line by construction.
+    the dim skeleton and the lit path are the same line by construction. A
+    journey that starts or ends on the network does so 10px outside the plate,
+    so the packet is seen arriving and leaving rather than appearing.
   */
   const wires: Pt[][] = [
     [p(xC, 0), p(xC, prerouting.top)],
@@ -240,7 +242,7 @@ export function layout(available: number, em: number): Geometry {
     pace: "stack",
     pad: 0,
   });
-  // A diamond's centre is where the path turns, so measure along the path.
+  // A diamond's center is where the path turns, so measure along the path.
   const diamondZone = (d: DiamondGeom): Zone => ({
     from: p(d.cx, d.cy),
     to: p(d.cx, d.cy),
@@ -250,7 +252,7 @@ export function layout(available: number, em: number): Geometry {
 
   const inbound: JourneyTrack = {
     points: [
-      p(xC, 0),
+      p(xC, -u(10)),
       p(xC, prerouting.top),
       p(xC, prerouting.bottom),
       p(xC, routeIn.cy),
@@ -270,7 +272,7 @@ export function layout(available: number, em: number): Geometry {
 
   const forwarded: JourneyTrack = {
     points: [
-      p(xC, 0),
+      p(xC, -u(10)),
       p(xC, prerouting.top),
       p(xC, prerouting.bottom),
       p(xC, routeIn.cy),
@@ -281,7 +283,7 @@ export function layout(available: number, em: number): Geometry {
       p(xC, mergeY),
       p(xC, postrouting.top),
       p(xC, postrouting.bottom),
-      p(xC, height),
+      p(xC, height + u(10)),
     ],
     marks: [
       ...stackMarks(prerouting),
@@ -302,7 +304,7 @@ export function layout(available: number, em: number): Geometry {
       p(xC, mergeY),
       p(xC, postrouting.top),
       p(xC, postrouting.bottom),
-      p(xC, height),
+      p(xC, height + u(10)),
     ],
     marks: [
       { key: process.key, at: p(process.cx, process.cy) },
