@@ -24,6 +24,7 @@ import {
   type GameRenderProfile,
   type WebGLSupportState,
 } from "@/lib/webgl-support";
+import { detectRenderCapability } from "@/lib/render/capability";
 import { useSEO } from "@/lib/useSEO";
 import { useScrollReveal } from "@/lib/motion/useScrollScene";
 
@@ -110,9 +111,29 @@ function GameLoading() {
 
 const SITE_URL = "https://maxdoubin.com";
 
+/*
+  The shared render capability has the last word on whether the simulator
+  mounts. webgl-support stays as the source of the render profile ladder,
+  but a software rasterizer, which it only treats as a hint, makes this
+  scene unusable, so below the full tier the visitor gets the recovery
+  panel and the three.js chunk is never requested. `?render=webgl` lifts it.
+*/
+function gateOnCapability(support: WebGLSupportState): WebGLSupportState {
+  const { tier, webgl, software } = detectRenderCapability();
+  if (tier === "full" || !support.supported) return support;
+  return {
+    ...support,
+    supported: false,
+    reason:
+      webgl !== "none" && software
+        ? "This browser only draws WebGL in software, which is far too slow for a live 3D data center. Add ?render=webgl to the address to load it anyway."
+        : "This browser has WebGL turned off, and the simulator is a live 3D scene.",
+  };
+}
+
 export function CinematicGame() {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const support = useMemo(() => detectWebGLSupport(), []);
+  const support = useMemo(() => gateOnCapability(detectWebGLSupport()), []);
   const [profile, setProfile] = useState<GameRenderProfile>(() =>
     getRecommendedRenderProfile(support),
   );

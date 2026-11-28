@@ -1,4 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { RenderGate } from "@/lib/render/RenderGate";
+import { SceneFallback } from "@/lib/render/SceneFallback";
 import { Link } from "wouter";
 import { CinematicLayout } from "@/components/cinematic/CinematicLayout";
 import { useSEO } from "@/lib/useSEO";
@@ -20,8 +22,12 @@ import {
   type FrameSize,
   type Placement,
 } from "@/lib/rackBuilder";
-import { LoadProgress } from "@/components/racks/LoadProgress";
 
+// LoadProgress reads drei's loading store, so importing it statically would
+// pull three.js into this page even where the gate never mounts a scene.
+const LoadProgress = lazy(() =>
+  import("@/components/racks/LoadProgress").then((m) => ({ default: m.LoadProgress })),
+);
 const BuilderScene = lazy(() =>
   import("@/components/racks/BuilderScene").then((m) => ({ default: m.BuilderScene })),
 );
@@ -401,28 +407,32 @@ export function CinematicRackBuilder() {
             <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[hsl(var(--brand-iron)/0.6)] bg-[hsl(var(--brand-void))]">
               <div className="relative aspect-[4/5] w-full sm:aspect-[4/3] xl:aspect-[3/4]">
                 {catalogue ? (
-                  <Suspense
-                    fallback={
-                      <div className="flex h-full items-center justify-center font-mono-tight text-xs text-[hsl(var(--brand-ash))]">
-                        Starting the renderer...
-                      </div>
-                    }
-                  >
-                    <BuilderScene
-                      frame={frame}
-                      placements={placements}
-                      byslug={byslug}
-                      selected={selected}
-                      onPick={setSelected}
-                      used={used}
-                    />
-                  </Suspense>
+                  <RenderGate fallback={<SceneFallback what="The 3D rack" />}>
+                    <Suspense
+                      fallback={
+                        <div className="flex h-full items-center justify-center font-mono-tight text-xs text-[hsl(var(--brand-ash))]">
+                          Starting the renderer...
+                        </div>
+                      }
+                    >
+                      <BuilderScene
+                        frame={frame}
+                        placements={placements}
+                        byslug={byslug}
+                        selected={selected}
+                        onPick={setSelected}
+                        used={used}
+                      />
+                    </Suspense>
+                    <Suspense fallback={null}>
+                      <LoadProgress />
+                    </Suspense>
+                  </RenderGate>
                 ) : (
                   <div className="flex h-full items-center justify-center font-mono-tight text-xs text-[hsl(var(--brand-ash))]">
                     Loading the catalog...
                   </div>
                 )}
-                <LoadProgress />
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-[hsl(var(--brand-iron)/0.6)] px-4 py-3">
                 <span className="font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] text-[hsl(var(--brand-ash))]">

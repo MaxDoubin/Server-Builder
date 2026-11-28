@@ -29,6 +29,8 @@ import { Link } from "wouter";
 import { CinematicLayout } from "@/components/cinematic/CinematicLayout";
 import { useSEO } from "@/lib/useSEO";
 import type { Catalogue, CatalogueDevice } from "@/lib/rackBuilder";
+import { RenderGate } from "@/lib/render/RenderGate";
+import { SceneFallback } from "@/lib/render/SceneFallback";
 
 /*
   Loaded only when somebody opens a device. The catalog is 112MB of
@@ -350,15 +352,32 @@ export function CinematicGear() {
                             className="flex h-full flex-col overflow-hidden rounded-xl border border-[hsl(var(--brand-iron))] bg-[hsl(var(--brand-graphite)/0.5)] transition-colors hover:border-[hsl(var(--brand-signal))]"
                           >
                             {open === d.slug ? (
-                              <Suspense
+                              <RenderGate
                                 fallback={
-                                  <div className="flex h-40 items-center justify-center bg-[hsl(var(--brand-obsidian)/0.55)] font-mono-tight text-[0.625rem] uppercase tracking-[0.28em] text-[hsl(var(--brand-ash))]">
-                                    Loading the model...
+                                  <div className="aspect-[4/3] w-full">
+                                    <SceneFallback what="The 3D model">
+                                      {d.thumb ? (
+                                        <img
+                                          src={d.thumb}
+                                          alt={`${d.name}, rendered from the model`}
+                                          decoding="async"
+                                          className="max-h-24 max-w-full object-contain"
+                                        />
+                                      ) : null}
+                                    </SceneFallback>
                                   </div>
                                 }
                               >
-                                <DeviceViewer url={d.model} up={d.up} mount={d.mount} label={d.sku ?? d.name} />
-                              </Suspense>
+                                <Suspense
+                                  fallback={
+                                    <div className="flex h-40 items-center justify-center bg-[hsl(var(--brand-obsidian)/0.55)] font-mono-tight text-[0.625rem] uppercase tracking-[0.28em] text-[hsl(var(--brand-ash))]">
+                                      Loading the model...
+                                    </div>
+                                  }
+                                >
+                                  <DeviceViewer url={d.model} up={d.up} mount={d.mount} label={d.sku ?? d.name} />
+                                </Suspense>
+                              </RenderGate>
                             ) : (
                               <button
                                 type="button"

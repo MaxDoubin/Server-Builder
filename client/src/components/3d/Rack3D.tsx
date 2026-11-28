@@ -70,6 +70,10 @@ function RackFrame({
 }) {
   const frameColor = "#1a1d24";
   const highlightColor = isSelected ? "#4488ff" : "#2a2d34";
+  // three 0.160 samples the transmission buffer with textureLod, which a
+  // WebGL 1 fragment shader does not have, so the glass fails to compile
+  // there. Plain 30% glass is the same look minus the refraction.
+  const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2);
 
   const statusGlowHex = useMemo(() => {
     // With the heatmap on, the strips carry the rack's measured thermal load
@@ -154,7 +158,7 @@ function RackFrame({
             opacity: 0.3,
             metalness: 0.1,
             roughness: 0.1,
-            transmission: 0.7,
+            transmission: isWebGL2 ? 0.7 : 0,
             thickness: 0.01,
             side: THREE.DoubleSide,
           })}
