@@ -19,9 +19,15 @@ const TRACK_VIEWPORTS = 0.75;
  * the machine opens further from wherever it was, scroll back and it closes
  * again.
  *
- * Only while the model is mostly on screen, so reading the notes further
- * down the page does not take apart a machine nobody is looking at.
+ * Only while the whole model is on screen, so reading the notes further
+ * down the page does not take apart a machine nobody is looking at, and so
+ * that scrolling down to the model does not open it on the way: at half
+ * visible, which is where this used to start, the machine was already
+ * coming apart by the time the reader could see all of it, and nobody who
+ * scrolled to it ever saw it closed. A viewer taller than the screen can
+ * never be wholly visible, so filling the screen counts too.
  */
+const ENGAGE_RATIO = 0.95;
 export function useScrollScrub(
   targetRef: React.RefObject<HTMLElement>,
   enabled: boolean,
@@ -35,11 +41,15 @@ export function useScrollScrub(
     let lastY = window.scrollY;
     const io = new IntersectionObserver(
       ([entry]) => {
-        engaged = entry.intersectionRatio >= 0.5;
+        const fills =
+          entry.rootBounds !== null && entry.intersectionRect.height >= entry.rootBounds.height * ENGAGE_RATIO;
+        engaged = entry.intersectionRatio >= ENGAGE_RATIO || fills;
         // Scrolling done while the model was out of sight does not count.
         lastY = window.scrollY;
       },
-      { threshold: 0.5 },
+      // Several thresholds, because "fills the screen" is crossed at a
+      // different ratio for every viewer height.
+      { threshold: [0, 0.25, 0.5, 0.75, ENGAGE_RATIO, 1] },
     );
     io.observe(el);
 

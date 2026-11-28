@@ -101,7 +101,11 @@ void leader(vec4 anchorClip, out vec2 anchorPx, out vec2 endPx, out float side) 
   float halfW = aLook.y * 0.5;
   vec2 mid = anchorPx + dir * aLook.x + vec2(side * halfW, 0.0);
   // Keep the whole label on the canvas.
-  mid = clamp(mid, vec2(halfW + 6.0, 10.0), uResolution - vec2(halfW + 6.0, 30.0));
+  // Each leader length gets its own ceiling, a row below the next longer
+  // one. On a small canvas most names reach the top edge, and one shared
+  // ceiling stacked them all on a single line, printed over each other.
+  float ceiling = 30.0 + (118.0 - aLook.x) * 0.9;
+  mid = clamp(mid, vec2(halfW + 6.0, 10.0), uResolution - vec2(halfW + 6.0, ceiling));
   endPx = mid - vec2(side * halfW, 0.0);
 }
 `;
@@ -351,7 +355,28 @@ export function ExplodedCallouts({
     */
     const across = (s: CalloutSeed) => (s.home.x + s.travel.x) * 0.8 - (s.home.z + s.travel.z) * 0.6;
     const named = seeds.filter((s) => isCalledOut(s.label)).sort((a, b) => across(a) - across(b));
-    const reaches = seeds.map((s, i) => 40 + ((named.indexOf(s) + 1 || i) % 4) * 26);
+    /*
+      Stepping the length in rotation is not quite enough on its own. Two
+      names four places apart in that order get the same length, and when
+      their parts also sit close together (the front bezel and the PERC
+      controller do) one prints straight over the other. So each name keeps
+      its turn in the rotation unless a name already placed within a label's
+      width of it holds that length, and then it takes the first length
+      nobody nearby is using.
+    */
+    const NEAR = 0.22; // meters across the machine: about one label's width
+    const LEVELS = 4;
+    const level = new Map<CalloutSeed, number>();
+    named.forEach((s, n) => {
+      const taken = new Set<number>();
+      for (let k = 0; k < n; k++) {
+        if (Math.abs(across(named[k]) - across(s)) < NEAR) taken.add(level.get(named[k]) as number);
+      }
+      let pick = (n + 1) % LEVELS;
+      for (let tries = 0; tries < LEVELS && taken.has(pick); tries++) pick = (pick + 1) % LEVELS;
+      level.set(s, pick);
+    });
+    const reaches = seeds.map((s, i) => 40 + (level.get(s) ?? i % LEVELS) * 26);
 
     const layout = () => {
       const widths = paintAtlas(canvas, seeds);

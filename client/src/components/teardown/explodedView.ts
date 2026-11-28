@@ -53,8 +53,20 @@ const CALLOUT_RANK: Record<string, 1 | 2 | 3> = {
 
 const MAX_RANK: Record<DeviceTier, number> = { low: 1, mid: 2, high: 3 };
 
-/** Whether a part is named unprompted on this class of device. */
-export function isCalledOut(label: string, tier: DeviceTier): boolean {
+/**
+ * The names a small canvas has room for. A phone draws the machine about
+ * 350 pixels wide, and six names at eleven pixels each cover more of that
+ * drawing than they explain. These four are far enough apart on the machine
+ * to stay apart on the screen: one above, one at each end, one in the middle.
+ */
+const NARROW_CALLOUTS = new Set(["System cover", "Drive carriers", "Processors and heatsinks", "Power supplies"]);
+
+/** Canvas width, in CSS pixels, below which only NARROW_CALLOUTS are named. */
+export const NARROW_CANVAS = 480;
+
+/** Whether a part is named unprompted on this class of device and canvas. */
+export function isCalledOut(label: string, tier: DeviceTier, narrow = false): boolean {
+  if (narrow) return NARROW_CALLOUTS.has(label);
   const rank = CALLOUT_RANK[label];
   return rank !== undefined && rank <= MAX_RANK[tier];
 }

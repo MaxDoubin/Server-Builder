@@ -25,7 +25,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { configureGltf } from "../racks/gltfLoaders";
 import { useDeviceTier } from "@/lib/motion/useDeviceTier";
 import { CHASSIS_MATCH, TEARDOWN_PARTS, waveProgress, type TeardownPart } from "./teardownParts";
-import { EXPLODED_VIEW_ENABLED, isCalledOut, measureCallouts } from "./explodedView";
+import { EXPLODED_VIEW_ENABLED, NARROW_CANVAS, isCalledOut, measureCallouts } from "./explodedView";
 import { ExplodedCallouts } from "./ExplodedCallouts";
 
 export const MODEL_URL = "/models/vendor/dell/poweredge-r760.glb";
@@ -159,7 +159,8 @@ export function TeardownModel({
     [scene, tracked],
   );
   const { tier } = useDeviceTier();
-  const calledOut = useCallback((label: string) => isCalledOut(label, tier), [tier]);
+  const narrow = useThree((s) => s.size.width < NARROW_CANVAS);
+  const calledOut = useCallback((label: string) => isCalledOut(label, tier, narrow), [tier, narrow]);
 
   useFrame(() => {
     const p = progressRef.current;
