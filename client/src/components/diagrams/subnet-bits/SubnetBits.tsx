@@ -272,7 +272,13 @@ export function SubnetBits({ ip, prefix, onPrefixChange }: SubnetBitsProps) {
 
   useEffect(() => {
     const m = motion.current;
-    return () => cancelAnimationFrame(m.raf);
+    return () => {
+      // Reset the handle too: a remount (StrictMode does one in development)
+      // must see no loop running, or it never starts one.
+      cancelAnimationFrame(m.raf);
+      m.raf = 0;
+      m.last = 0;
+    };
   }, []);
 
   // A new layout or address needs the dynamic attributes written again,
@@ -571,9 +577,9 @@ export function SubnetBits({ ip, prefix, onPrefixChange }: SubnetBitsProps) {
 
       <figcaption className="mt-6 font-mono-tight text-xs leading-relaxed text-[hsl(var(--brand-ash))]">
         Drag the boundary, or focus it and use the arrow keys. Bits left of it are the network and
-        bits right of it are the host. The bar is the block the boundary started in: moving right
-        cuts it into equal children, one for every value of the bits the boundary has crossed, with
-        your address&rsquo;s child lit. Moving left merges them.
+        bits right of it are the host. Moving it right cuts the block it started in into equal
+        children, one for every value of the bits it crosses, and the bar shows them with your
+        address&rsquo;s child lit. Moving it left merges blocks instead.
       </figcaption>
     </figure>
   );
