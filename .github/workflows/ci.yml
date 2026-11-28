@@ -153,6 +153,14 @@ jobs:
       - name: Storage access is wrapped
         run: node scripts-ci/check-storage-guards.mjs
 
+      # With WebGL off, or only in software, a react-three-fiber scene throws
+      # or crawls and leaves a blank box. Every <Canvas must be reached only
+      # through a module that uses client/src/lib/render/ (RenderGate,
+      # WebGLBoundary, capability). On main before it, eight canvas files
+      # were not. Source-only, so it runs before the build.
+      - name: WebGL mounts are capability gated
+        run: node scripts-ci/check-webgl-gated.mjs
+
       # The cinematic pages have two palettes now, both built by redefining
       # thirteen brand tokens, and that only reaches colours that ask for a
       # token. A literal written into a class is invisible to it and stays as

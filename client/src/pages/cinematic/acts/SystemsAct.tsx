@@ -3,9 +3,11 @@ import { useScrollScene } from "@/lib/motion/useScrollScene";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { useHeavySceneAllowed } from "@/lib/motion/useHeavySceneAllowed";
 
-// The capability gate lives in this lazy module, not here, so the entry
-// bundle carries none of it; it fetches three.js only for hardware WebGL.
-const GatedRackScene = lazy(() => import("./GatedRackScene"));
+const ContinuousRackScene = lazy(() =>
+  import("@/components/cinematic/rack3d/ContinuousRackScene").then((m) => ({
+    default: m.ContinuousRackScene,
+  })),
+);
 
 function ScenePoster() {
   return (
@@ -417,7 +419,7 @@ export function SystemsAct() {
 
       <div className="absolute inset-0">
         <Suspense fallback={<ScenePoster />}>
-          <GatedRackScene progressRef={progressRef} poster={<ScenePoster />} />
+          <ContinuousRackScene progressRef={progressRef} />
         </Suspense>
       </div>
 

@@ -1,16 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { RenderGate } from "@/lib/render/RenderGate";
-import { SceneFallback } from "@/lib/render/SceneFallback";
 import { Link } from "wouter";
 import { CinematicLayout } from "@/components/cinematic/CinematicLayout";
 import { useSEO } from "@/lib/useSEO";
 import { TEARDOWN_PARTS } from "@/components/teardown/teardownParts";
-
-// LoadProgress reads drei's loading store, so importing it statically would
-// pull three.js into this page even where the gate never mounts a scene.
-const LoadProgress = lazy(() =>
-  import("@/components/racks/LoadProgress").then((m) => ({ default: m.LoadProgress })),
-);
+import { LoadProgress } from "@/components/racks/LoadProgress";
 
 /*
   The viewer pulls in three.js, so it is loaded only when this page is, and
@@ -102,24 +95,20 @@ export function CinematicTeardown() {
           <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
             <div className="relative overflow-hidden rounded-lg border border-[hsl(var(--brand-iron)/0.6)] bg-[hsl(var(--brand-void))]">
               <div className="relative aspect-[16/10] w-full">
-                <RenderGate fallback={<SceneFallback what="The exploded R760" />}>
-                  <Suspense
-                    fallback={
-                      <div className="flex h-full items-center justify-center font-mono-tight text-xs text-[hsl(var(--brand-ash))]">
-                        Loading four megabytes of Dell...
-                      </div>
-                    }
-                  >
-                    <TeardownViewer
-                      progressRef={progressRef}
-                      selected={selected}
-                      onSelect={setSelected}
-                    />
-                  </Suspense>
-                  <Suspense fallback={null}>
-                    <LoadProgress label="parts" />
-                  </Suspense>
-                </RenderGate>
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center font-mono-tight text-xs text-[hsl(var(--brand-ash))]">
+                      Loading four megabytes of Dell...
+                    </div>
+                  }
+                >
+                  <TeardownViewer
+                    progressRef={progressRef}
+                    selected={selected}
+                    onSelect={setSelected}
+                  />
+                </Suspense>
+                <LoadProgress label="parts" />
               </div>
 
               {/*

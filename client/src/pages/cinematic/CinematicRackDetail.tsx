@@ -17,7 +17,6 @@ import { CinematicLayout } from "@/components/cinematic/CinematicLayout";
 import { useSEO } from "@/lib/useSEO";
 import { publishedWatts, rackBySlug, unitsUsed } from "@/lib/racks";
 import { RackElevation } from "@/components/racks/RackElevation";
-import { RenderGate } from "@/lib/render/RenderGate";
 
 /*
   three.js is a large dependency and the elevation is the primary drawing,
@@ -213,29 +212,16 @@ export function CinematicRackDetail() {
                   </button>
                 ))}
               </div>
-              {/*
-                Without hardware WebGL both 3D views fall back to the
-                elevation, which is the same rack drawn in 2D, so the page
-                keeps its drawing and never downloads three.js.
-              */}
               {view === "elevation" ? (
                 <RackElevation rack={rack} selectedId={selectedId} onSelect={(id) => select(id)} />
+              ) : view === "model" && heroModel ? (
+                <Suspense fallback={<ModelLoading />}>
+                  <HeroRackModel model={heroModel} selectedId={selectedId} onSelect={(id) => select(id)} />
+                </Suspense>
               ) : (
-                <RenderGate
-                  fallback={
-                    <RackElevation rack={rack} selectedId={selectedId} onSelect={(id) => select(id)} />
-                  }
-                >
-                  {view === "model" && heroModel ? (
-                    <Suspense fallback={<ModelLoading />}>
-                      <HeroRackModel model={heroModel} selectedId={selectedId} onSelect={(id) => select(id)} />
-                    </Suspense>
-                  ) : (
-                    <Suspense fallback={<ModelLoading />}>
-                      <Rack3DView rack={rack} />
-                    </Suspense>
-                  )}
-                </RenderGate>
+                <Suspense fallback={<ModelLoading />}>
+                  <Rack3DView rack={rack} />
+                </Suspense>
               )}
             </div>
 
