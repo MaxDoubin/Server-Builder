@@ -3,7 +3,7 @@
  * @/lib/toolkit/subnet-calculator, shared with the prefix boundary figure.
  */
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useMemo, useState } from "react";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
   calculate,
@@ -15,6 +15,14 @@ import {
   toBits,
 } from "@/lib/toolkit/subnet-calculator";
 import { ToolPanel, ToolResult, ToolShell } from "./ToolShell";
+
+/** Switch for the draggable prefix boundary under the address field. */
+const SHOW_PREFIX_BOUNDARY = true;
+
+// Its own chunk, so the calculator opens without it and it costs the entry bundle nothing.
+const SubnetBits = lazy(() =>
+  import("@/components/diagrams/subnet-bits/SubnetBits").then((m) => ({ default: m.SubnetBits })),
+);
 
 /* ------------------------------------------------------------------ view */
 
@@ -144,6 +152,18 @@ export function SubnetCalculator() {
 
         {result ? (
           <>
+            {SHOW_PREFIX_BOUNDARY ? (
+              <ToolPanel title="Prefix boundary">
+                <Suspense fallback={<div aria-hidden="true" className="min-h-[15rem]" />}>
+                  <SubnetBits
+                    ip={result.ip}
+                    prefix={result.prefix}
+                    onPrefixChange={(prefix) => setRaw(`${ipToString(result.ip)}/${prefix}`)}
+                  />
+                </Suspense>
+              </ToolPanel>
+            ) : null}
+
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <ToolPanel title="Range">
                 <ToolResult
