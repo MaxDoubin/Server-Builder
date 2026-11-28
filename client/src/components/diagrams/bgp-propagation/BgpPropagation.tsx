@@ -292,7 +292,7 @@ export function BgpPropagation({ maxWidth = 760, className }: BgpPropagationProp
   };
 
   const button =
-    "shrink-0 rounded border border-[hsl(var(--brand-iron))] px-3 py-2 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]";
+    "shrink-0 rounded border border-[hsl(var(--brand-iron))] px-3 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]";
 
   return (
     <figure className={`mx-auto w-full ${className ?? ""}`} style={style} data-testid="bgp-propagation">
@@ -343,21 +343,20 @@ export function BgpPropagation({ maxWidth = 760, className }: BgpPropagationProp
             BGP convergence, time compressed
           </span>
           <span className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => controls.current.back()} className={button} data-testid="bgp-back">
+            <button type="button" onClick={() => controls.current.back()} className={`py-2 ${button}`} data-testid="bgp-back">
               Back
             </button>
             {motionAllowed && (
               <button
                 type="button"
                 onClick={() => controls.current.toggle()}
-                aria-pressed={!playing}
-                className={button}
+                className={`py-2 ${button}`}
                 data-testid="bgp-play"
               >
                 {playing ? "Pause" : "Play"}
               </button>
             )}
-            <button type="button" onClick={() => controls.current.step()} className={button} data-testid="bgp-step">
+            <button type="button" onClick={() => controls.current.step()} className={`py-2 ${button}`} data-testid="bgp-step">
               Step
             </button>
           </span>
