@@ -207,7 +207,7 @@ export function OomPressure({ maxWidth = 760 }: OomPressureProps) {
   const style = { maxWidth: typeof maxWidth === "number" ? `${maxWidth}px` : maxWidth };
 
   return (
-    <figure className="mx-auto w-full" style={style} data-testid="oom-pressure" data-variant={variant}>
+    <figure className="mx-auto w-full" style={style} data-testid="oom-pressure" data-variant={variant} data-running={running}>
       <div
         ref={wrapRef}
         className="overflow-hidden rounded-md border border-[hsl(var(--brand-iron))] bg-[hsl(var(--brand-graphite))]"
