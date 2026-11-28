@@ -75,7 +75,9 @@ export function PostFigureNetfilter({ slug, contentRef, contentKey }: Props) {
 
     const el = document.createElement("div");
     // not-prose: the article's typography rules must not restyle the figure.
-    el.className = "not-prose my-10";
+    // min-h holds the figure's room (about 880px with its caption) while its
+    // chunk loads, so the article under it does not jump when it arrives.
+    el.className = "not-prose my-10 min-h-[55rem]";
     anchor.insertAdjacentElement("afterend", el);
     setHost(el);
 

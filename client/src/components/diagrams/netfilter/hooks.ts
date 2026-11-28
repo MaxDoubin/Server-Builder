@@ -96,7 +96,7 @@ export const JOURNEYS: Readonly<Record<JourneyId, Journey>> = {
     to: "network",
     steps: ["routeOut", "output", "postrouting"],
     summary:
-      "Made by a local process. Its route is chosen first, then it passes output and postrouting. It never touches prerouting, input or forward.",
+      "Made by a local process. Its route is chosen first, then it passes output and postrouting. It never touches prerouting, input or forward, so no rule there can see it.",
   },
 };
 

@@ -520,7 +520,7 @@ export default function NetfilterHooks() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => (selected ? restart() : setJourney(id))}
                   onKeyDown={onRadioKey}
-                  className={`min-h-[36px] border px-3 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))] ${
+                  className={`min-h-[36px] border px-2 font-mono-tight text-[0.625rem] uppercase tracking-[0.12em] sm:px-3 sm:tracking-[0.2em] transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))] ${
                     i === 0 ? "rounded-l" : "-ml-px"
                   } ${i === JOURNEY_ORDER.length - 1 ? "rounded-r" : ""} ${
                     selected
@@ -537,7 +537,7 @@ export default function NetfilterHooks() {
             <button
               type="button"
               onClick={restart}
-              className="min-h-[36px] rounded border border-[hsl(var(--brand-iron))] px-3 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]"
+              className="min-h-[36px] rounded border border-[hsl(var(--brand-iron))] px-2 font-mono-tight text-[0.625rem] uppercase tracking-[0.12em] sm:px-3 sm:tracking-[0.2em] text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]"
               data-testid="netfilter-replay"
             >
               Replay
