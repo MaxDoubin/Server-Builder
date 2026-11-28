@@ -33,9 +33,9 @@ export const TOKEN = {
 
 /** Outlines centered on the origin, pointing along +x. */
 const SHAPE: Record<Exclude<Role, "down">, string> = {
-  designated: "M -5.5 0 a 5.5 5.5 0 1 0 11 0 a 5.5 5.5 0 1 0 -11 0 Z",
-  root: "M 8.5 0 L -4 -6.5 L -4 6.5 Z",
-  alternate: "M -5 -5 H 5 V 5 H -5 Z",
+  designated: "M -6.2 0 a 6.2 6.2 0 1 0 12.4 0 a 6.2 6.2 0 1 0 -12.4 0 Z",
+  root: "M 9.5 0 L -4.5 -7.2 L -4.5 7.2 Z",
+  alternate: "M -5.6 -5.6 H 5.6 V 5.6 H -5.6 Z",
 };
 
 interface GlyphProps {

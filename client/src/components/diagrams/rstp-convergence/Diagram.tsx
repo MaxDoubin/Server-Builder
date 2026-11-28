@@ -20,7 +20,15 @@ const PILL_H = 18;
 /** How far a BPDU starts and stops from the plate edge, clear of the port mark. */
 const PILL_CLEAR = 20;
 /** Where the cable half begins, past the port mark. */
-const CABLE_CLEAR = 6;
+const CABLE_CLEAR = 7;
+/**
+ * BPDUs travelling opposite ways keep to their own side of the cable instead
+ * of overlapping: each rides to the right of its direction of travel. A tag
+ * is wider than it is tall, so beside a vertical cable the lane has to be
+ * wider.
+ */
+const LANE_BESIDE_HORIZONTAL = PILL_H / 2 + 4;
+const LANE_BESIDE_VERTICAL = PILL_W / 2 + 4;
 
 const angleOf = (dx: number, dy: number) => (Math.atan2(dy, dx) * 180) / Math.PI;
 
@@ -87,9 +95,9 @@ export function Diagram({ lay, frame, label }: Props) {
               const x1 = s.x + s.dx * CABLE_CLEAR;
               const y1 = s.y + s.dy * CABLE_CLEAR;
               return (
-                <g key={bridge as number} strokeWidth={2.5} strokeLinecap="butt">
-                  <line x1={x1} y1={y1} x2={mid.x} y2={mid.y} stroke={TOKEN.amber} strokeDasharray="5 4" opacity={1 - view.fill} />
-                  <line x1={x1} y1={y1} x2={mid.x} y2={mid.y} stroke={TOKEN.signal} opacity={view.fill} />
+                <g key={bridge as number} strokeLinecap="butt">
+                  <line x1={x1} y1={y1} x2={mid.x} y2={mid.y} stroke={TOKEN.amber} strokeWidth={1.75} strokeDasharray="4 4" opacity={0.9 * (1 - view.fill)} />
+                  <line x1={x1} y1={y1} x2={mid.x} y2={mid.y} stroke={TOKEN.signal} strokeWidth={2.75} opacity={view.fill} />
                 </g>
               );
             })}
@@ -193,8 +201,9 @@ export function Diagram({ lay, frame, label }: Props) {
         const y1 = from.y + from.dy * PILL_CLEAR;
         const x2 = to.x + to.dx * PILL_CLEAR;
         const y2 = to.y + to.dy * PILL_CLEAR;
-        const x = x1 + (x2 - x1) * p.at;
-        const y = y1 + (y2 - y1) * p.at;
+        const lane = from.dx === 0 ? LANE_BESIDE_VERTICAL : LANE_BESIDE_HORIZONTAL;
+        const x = x1 + (x2 - x1) * p.at - from.dy * lane;
+        const y = y1 + (y2 - y1) * p.at + from.dx * lane;
         const style = PILL[p.kind];
         return (
           <g key={p.id} transform={`translate(${x} ${y})`} opacity={p.opacity}>

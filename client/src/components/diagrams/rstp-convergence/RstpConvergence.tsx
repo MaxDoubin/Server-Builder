@@ -78,7 +78,7 @@ function beatAt(t: number): number {
   return i < 0 ? STOPS.length - 1 : i;
 }
 
-const BUTTON =
+const btnClass =
   "min-h-9 rounded border border-[hsl(var(--brand-iron))] px-3 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] " +
   "text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]";
@@ -254,11 +254,11 @@ export function RstpConvergence() {
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <div className="flex items-center gap-2">
           {motionAllowed && (
-            <button type="button" onClick={toggle} className={BUTTON} data-testid="rstp-play">
+            <button type="button" onClick={toggle} className={btnClass} data-testid="rstp-play">
               {playLabel}
             </button>
           )}
-          <button type="button" onClick={step} className={BUTTON} data-testid="rstp-step">
+          <button type="button" onClick={step} className={btnClass} data-testid="rstp-step">
             Step
           </button>
         </div>

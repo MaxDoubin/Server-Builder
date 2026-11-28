@@ -54,8 +54,8 @@ const CORNER: [number, number][] = [
 ];
 
 export function layout(width: number, height: number): Layout {
-  const plateW = Math.round(Math.max(66, Math.min(96, width * 0.125)));
-  const plateH = Math.round(plateW * 0.62);
+  const plateW = Math.round(Math.max(68, Math.min(104, width * 0.14)));
+  const plateH = Math.round(plateW * 0.6);
   const padX = Math.max(26, width * 0.06);
   const padY = Math.max(32, height * 0.13);
   const left = padX + plateW / 2;
