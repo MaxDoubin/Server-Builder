@@ -99,7 +99,8 @@ function captionFor(
 
 export function CidrNumberline({ blocks }: { blocks: Block[] }) {
   const [mode, setMode] = useState<ScaleMode>("even");
-  const [zoom, setZoom] = useState("");
+  /** null until the reader picks: "" is a choice of every block. */
+  const [zoom, setZoom] = useState<string | null>(null);
   const reduced = useReducedMotion();
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = useWidth(wrapRef);
@@ -121,8 +122,24 @@ export function CidrNumberline({ blocks }: { blocks: Block[] }) {
     }
     return [...seen];
   }, [nestings]);
+  // Until a block is chosen, a to-scale view fits every block, unless that
+  // would leave some of them narrower than a bar can be drawn. Then it opens
+  // on the outermost block that holds others, which is the view that shows
+  // containment at true size. The select shows what was picked either way, and
+  // the caption says it, so this is a starting point and not a hidden setting.
+  const startZoom = useMemo(() => {
+    if (mode !== "linear" || zoom !== null) return "";
+    for (const nesting of nestings) {
+      const fit = layoutLine(nesting, buildAxis(nesting, "linear", null), width);
+      if (fit.stats.hairlines === 0) continue;
+      const holder = nesting.bars.find((b) => b.parent < 0 && b.levels > 1) ?? nesting.bars[0];
+      return zoomKey(holder);
+    }
+    return "";
+  }, [mode, zoom, nestings, width]);
   // A zoom whose block has since been edited away falls back to the whole line.
-  const activeZoom = zoomChoices.some(([key]) => key === zoom) ? zoom : "";
+  const wanted = zoom ?? startZoom;
+  const activeZoom = zoomChoices.some(([key]) => key === wanted) ? wanted : "";
 
   const rows = useMemo(
     () =>

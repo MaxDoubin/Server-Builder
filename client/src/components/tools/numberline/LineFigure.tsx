@@ -15,7 +15,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { BAR, FRAME, SPAN, TICK, reconcile, step, type Entity } from "./motion";
-import { PAD_X, type Line } from "./layout";
+import { LABEL_INSET, PAD_X, type Line } from "./layout";
 import type { ScaleMode } from "@/lib/toolkit/cidr-numberline";
 
 /*
@@ -78,7 +78,14 @@ export function LineFigure({ line, mode, label, describedBy, reduced }: Props) {
     redraw((n) => n + 1);
   }, [line, reduced]);
 
-  useLayoutEffect(() => () => cancelAnimationFrame(frameId.current), []);
+  // Zero, not just canceled: the effect above only starts a loop when none is recorded as running.
+  useLayoutEffect(
+    () => () => {
+      cancelAnimationFrame(frameId.current);
+      frameId.current = 0;
+    },
+    [],
+  );
 
   const all = [...entities.current.values()];
   const frame = entities.current.get("frame");
@@ -189,7 +196,7 @@ export function LineFigure({ line, mode, label, describedBy, reduced }: Props) {
               ) : null}
               {labelAlpha > 0.01 ? (
                 <text
-                  x={x + 8}
+                  x={x + LABEL_INSET}
                   y={labelY}
                   opacity={alpha * labelAlpha}
                   className={TEXT}

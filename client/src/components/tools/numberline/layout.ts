@@ -63,8 +63,8 @@ const LABEL_ROOM = 26;
 export const MIN_BAR = 3;
 /** Width of one character at the label size, for deciding what fits. The face is monospaced. */
 const CHAR = 6.2;
-/** The bar's own text needs this much clear space on each side. */
-const LABEL_INSET = 8;
+/** The bar's own text starts this far in, and needs the same clear space after it. */
+export const LABEL_INSET = 7;
 /** How far past the frame a bar that runs on is allowed to be drawn. It is clipped there. */
 const OVERRUN = 60;
 
