@@ -64,11 +64,11 @@ export interface Layout {
 /** Below this the wide arrangement does not fit. */
 export const WIDE_FROM = 560;
 
-/** Snap to the pixel centre so one-pixel lines stay sharp. */
+/** Snap to the pixel center so one-pixel lines stay sharp. */
 const px = (v: number): number => Math.round(v) + 0.5;
 
 function path(...pts: Pt[]): Path {
-  // Drop points that sit on the line between their neighbours, so a lane
+  // Drop points that sit on the line between their neighbors, so a lane
   // that needs no bend is two points, not three.
   const kept = pts.filter((p, i) => {
     const a = pts[i - 1];

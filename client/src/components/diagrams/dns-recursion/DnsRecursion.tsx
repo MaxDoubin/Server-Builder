@@ -38,21 +38,13 @@ const ALT =
 const BUTTON =
   "min-h-9 rounded border border-[hsl(var(--brand-iron))] px-3 py-1.5 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]";
 
-/** Dev only: `?dnst=12.5` freezes the figure at that second, for frame capture. */
-function readDevTime(): number | null {
-  const raw = new URLSearchParams(window.location.search).get("dnst");
-  const value = raw === null ? Number.NaN : parseFloat(raw);
-  return Number.isFinite(value) ? value : null;
-}
-
 export function DnsRecursion({ maxWidth = 760 }: { maxWidth?: number }) {
   const motionAllowed = useHeavySceneAllowed();
-  const devTime = import.meta.env.DEV ? readDevTime() : null;
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [t, setT] = useState(() => devTime ?? (motionAllowed ? 0 : END));
-  const [playing, setPlaying] = useState(() => devTime === null && motionAllowed);
+  const [t, setT] = useState(() => (motionAllowed ? 0 : END));
+  const [playing, setPlaying] = useState(motionAllowed);
   const [announce, setAnnounce] = useState("");
 
   // The loop reads the clock and intent from refs so that pausing never
@@ -195,6 +187,22 @@ export function DnsRecursion({ maxWidth = 760 }: { maxWidth?: number }) {
     setAnnounce("");
     setPlaying(true);
   };
+
+  // Dev only, compiled out of production: `window.__dnsRecursionSeek(seconds)`
+  // pauses the figure on that second so frames can be captured one by one.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const seekable = window as unknown as { __dnsRecursionSeek?: (seconds: number) => void };
+    seekable.__dnsRecursionSeek = (seconds) => {
+      stopAtRef.current = null;
+      playingRef.current = false;
+      setPlaying(false);
+      commit(seconds);
+    };
+    return () => {
+      delete seekable.__dnsRecursionSeek;
+    };
+  }, [commit]);
 
   const layout = useMemo(() => (width > 0 ? makeLayout(width) : null), [width]);
   const frame = useMemo(() => frameAt(t), [t]);
