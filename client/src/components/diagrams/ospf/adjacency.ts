@@ -385,7 +385,10 @@ export function buildLinkScene(): Scene {
     }
 
     if (kind === "LSR") {
-      note(t, `${name(r)} receives a Link State Request. It answers with the full LSAs in a Link State Update.`);
+      note(
+        t,
+        `${name(r)} receives a Link State Request for ${lsas.length === 1 ? "the last LSA" : "two LSAs"} and answers with ${lsas.length === 1 ? "it" : "them"}, in full, in a Link State Update.`,
+      );
       engine.at(t + THINK, (now) => send(r, "LSU", { lsas }, now));
       return;
     }
@@ -414,7 +417,12 @@ export function buildLinkScene(): Scene {
       return;
     }
 
-    note(t, `${name(r)} receives the acknowledgment. ${name(r)} keeps the adjacency at Full.`);
+    note(
+      t,
+      st[peer].state === "Full"
+        ? `The last update is acknowledged. The adjacency is Full on both sides.`
+        : `${name(peer)} acknowledges the first update with a Link State Acknowledgment.`,
+    );
   };
 
   // RT1's interface comes up and it starts sending Hellos.

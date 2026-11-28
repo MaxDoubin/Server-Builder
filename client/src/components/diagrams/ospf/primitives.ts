@@ -42,6 +42,8 @@ export interface Surface {
   w: number;
   h: number;
   narrow: boolean;
+  /** Drawing scale: small on a phone, a little larger where there is room. */
+  u: number;
   /** Base text size in px: follows the reader's root font size. */
   fs: number;
   family: string;
@@ -119,11 +121,8 @@ export function drawMark(s: Surface, index: number, x: number, y: number, r: num
 }
 
 export function cardSize(s: Surface): { w: number; h: number } {
-  return s.narrow ? { w: 56, h: 28 } : { w: 64, h: 32 };
+  return { w: Math.round(64 * s.u), h: Math.round(32 * s.u) };
 }
-
-/** LSA slots in a card line up with the slots of the databases. */
-const SLOT_PITCH = 9;
 
 /**
  * A packet, centered on (cx, cy). The name is the packet type. Below it is
@@ -131,17 +130,17 @@ const SLOT_PITCH = 9;
  * requests dashed, full LSAs solid, a Hello's neighbor list as router marks
  * and its DR and BDR fields as a heavy and a light box.
  */
-export function drawCard(s: Surface, kind: PacketKind, payload: Payload, cx: number, cy: number, alpha = 1) {
-  const { ctx } = s;
+export function drawCard(s: Surface, kind: PacketKind, payload: Payload, cx: number, cy: number) {
+  const { ctx, u } = s;
   const { w, h } = cardSize(s);
   const left = cx - w / 2;
   const top = cy - h / 2;
   const right = left + w;
-  const rowTwo = top + h - 9;
+  const rowTwo = top + h - 9 * u;
+  /** LSA slots in a card line up with the slots of the databases. */
+  const pitch = 9 * u;
 
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  roundedRect(ctx, left, top, w, h, 5);
+  roundedRect(ctx, left, top, w, h, 5 * u);
   ctx.fillStyle = color(s, "plate");
   ctx.fill();
   ctx.lineWidth = 1;
@@ -152,14 +151,14 @@ export function drawCard(s: Surface, kind: PacketKind, payload: Payload, cx: num
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillStyle = color(s, "ink");
-  ctx.fillText(kind, left + 6, top + 9.5);
+  ctx.fillText(kind, left + 6 * u, top + 9.5 * u);
 
   if (payload.bits) {
     // I, M and MS, left to right: filled when set.
     payload.bits.forEach((set, i) => {
-      const x = right - 25 + i * 7;
+      const x = right - 25 * u + i * 7 * u;
       ctx.beginPath();
-      ctx.rect(x, top + 7, 5, 5);
+      ctx.rect(x, top + 7 * u, 5 * u, 5 * u);
       if (set) {
         ctx.fillStyle = color(s, "ink");
         ctx.fill();
@@ -176,30 +175,30 @@ export function drawCard(s: Surface, kind: PacketKind, payload: Payload, cx: num
     if (seen.length === 0) {
       ctx.beginPath();
       ctx.setLineDash([1.5, 2.5]);
-      ctx.arc(left + 8, rowTwo, 3, 0, Math.PI * 2);
+      ctx.arc(left + 8 * u, rowTwo, 3 * u, 0, Math.PI * 2);
       ctx.lineWidth = 1;
       ctx.strokeStyle = color(s, "dim");
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    seen.forEach((router, i) => drawMark(s, router, left + 8 + i * 9, rowTwo, 2.6, true));
+    seen.forEach((router, i) => drawMark(s, router, left + 8 * u + i * pitch, rowTwo, 2.6 * u, true));
     // DR then BDR: a heavy box and a light one, empty while they read 0.0.0.0.
     ([
-      [payload.dr, right - 21, 1.8],
-      [payload.bdr, right - 8, 1],
+      [payload.dr, right - 21 * u, 1.8],
+      [payload.bdr, right - 8 * u, 1],
     ] as const).forEach(([router, x, weight]) => {
       ctx.beginPath();
-      ctx.rect(x - 4.5, rowTwo - 4.5, 9, 9);
+      ctx.rect(x - 4.5 * u, rowTwo - 4.5 * u, 9 * u, 9 * u);
       ctx.lineWidth = weight;
       ctx.strokeStyle = color(s, weight > 1 ? "accent" : "dim");
       ctx.stroke();
-      if (router >= 0) drawMark(s, router, x, rowTwo, 2.2, true);
+      if (router >= 0) drawMark(s, router, x, rowTwo, 2.2 * u, true);
     });
   } else if (payload.lsas) {
     for (const lsa of payload.lsas) {
-      const x = left + 6 + lsa * SLOT_PITCH;
+      const x = left + 6 * u + lsa * pitch;
       ctx.beginPath();
-      ctx.rect(x, rowTwo - 4.5, 6.5, 9);
+      ctx.rect(x, rowTwo - 4.5 * u, 6.5 * u, 9 * u);
       if (kind === "LSU") {
         ctx.fillStyle = color(s, "dim");
         ctx.fill();
@@ -212,5 +211,4 @@ export function drawCard(s: Surface, kind: PacketKind, payload: Payload, cx: num
       }
     }
   }
-  ctx.restore();
 }

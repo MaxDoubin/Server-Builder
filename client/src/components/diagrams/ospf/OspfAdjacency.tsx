@@ -56,7 +56,7 @@ export interface OspfAdjacencyProps {
 
 const SCENE_LABELS = ["Link", "Segment"];
 
-const BUTTON =
+const buttonClass =
   "inline-flex h-8 items-center justify-center rounded border border-[hsl(var(--brand-iron))] px-3 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))] aria-pressed:border-[hsl(var(--brand-signal))] aria-pressed:text-[hsl(var(--brand-bone))]";
 
 export function OspfAdjacency({ maxWidth = 760 }: OspfAdjacencyProps) {
@@ -143,7 +143,7 @@ export function OspfAdjacency({ maxWidth = 760 }: OspfAdjacencyProps) {
     const layout = () => {
       const width = wrap.clientWidth;
       if (width <= 0) return;
-      const height = width < 520 ? 300 : Math.min(340, Math.max(300, Math.round(width * 0.43)));
+      const height = width < 520 ? 300 : Math.min(330, Math.max(290, Math.round(width * 0.4)));
       // Sharp on a phone, but never more than four pixels per CSS pixel.
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.style.height = `${height}px`;
@@ -253,7 +253,7 @@ export function OspfAdjacency({ maxWidth = 760 }: OspfAdjacencyProps) {
               <button
                 key={label}
                 type="button"
-                className={BUTTON}
+                className={buttonClass}
                 aria-pressed={view.scene === i}
                 onClick={() => controls.current.scene(i)}
               >
@@ -263,14 +263,14 @@ export function OspfAdjacency({ maxWidth = 760 }: OspfAdjacencyProps) {
           </div>
           <div role="group" aria-label="Playback" className="flex gap-2">
             {motionAllowed && (
-              <button type="button" className={BUTTON} onClick={() => controls.current.toggle()}>
+              <button type="button" className={buttonClass} onClick={() => controls.current.toggle()}>
                 {mode === "play" ? "Pause" : "Play"}
               </button>
             )}
-            <button type="button" className={BUTTON} onClick={() => controls.current.back()}>
+            <button type="button" className={buttonClass} onClick={() => controls.current.back()}>
               Back
             </button>
-            <button type="button" className={BUTTON} onClick={() => controls.current.step()}>
+            <button type="button" className={buttonClass} onClick={() => controls.current.step()}>
               Step
             </button>
           </div>
@@ -280,7 +280,7 @@ export function OspfAdjacency({ maxWidth = 760 }: OspfAdjacencyProps) {
             It is announced only when paused or stepping: a loop that spoke every
             packet aloud would be unusable with a screen reader. */}
         <p
-          className="min-h-[6.6em] sm:min-h-[4.9em]"
+          className="min-h-[6.6em] sm:min-h-[3.3em]"
           aria-live={mode === "play" ? "off" : "polite"}
           data-testid="ospf-caption"
         >

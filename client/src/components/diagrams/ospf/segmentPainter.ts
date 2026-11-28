@@ -56,15 +56,15 @@ export function createSegmentPainter(scene: Scene) {
 
   return {
     draw(s: Surface, t: number) {
-      const { ctx } = s;
-      const { narrow } = s;
+      const { ctx, narrow, u } = s;
       const card = cardSize(s);
-      const margin = narrow ? 16 : 40;
-      const boxW = narrow ? 46 : 56;
-      const boxH = narrow ? 34 : 38;
+      const margin = narrow ? 14 : 40;
+      // Wider than the cards, so a Hello that is going into a router is hidden.
+      const boxW = card.w + 2;
+      const boxH = Math.round(36 * u);
       const gap = (s.w - 2 * margin - boxW) / (n - 1);
       const xs = scene.routers.map((_, i) => margin + boxW / 2 + i * gap);
-      const rise = Math.min(0.3 * gap, 40);
+      const rise = Math.min(0.3 * gap, 46);
       const stub = card.h + 12;
       const labelRoom = 22;
       const content = (n - 1) * rise + labelRoom + boxH + stub + 46;
@@ -250,7 +250,7 @@ export function createSegmentPainter(scene: Scene) {
         ctx.stroke();
 
         // The router's mark, and its priority.
-        drawMark(s, r, cx - boxW * 0.22, boxTop + boxH / 2, 6, false);
+        drawMark(s, r, cx - boxW * 0.22, boxTop + boxH / 2, 6 * u, false);
         ctx.font = font(s, s.fs + 2, 600);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";

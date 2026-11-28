@@ -1,11 +1,15 @@
 /**
  * Scene one: two routers on a link.
  *
- * Each router has a column of its seven neighbor states with a marker that
- * slides down it, and a row of LSA slots for its database. Packets cross the
+ * Each router has its seven neighbor states in a ladder with a marker that
+ * slides along it, and a row of LSA slots for its database. Packets cross the
  * link in two lanes, one per direction, and come out of one router and go
  * into the other, which is why the routers are drawn last. Cause comes
  * before effect: a card lands, the router rings once, then the marker moves.
+ *
+ * Where there is room the ladders stand in a column beside each router. On a
+ * phone there is not, so they lie along the top and bottom instead and the
+ * routers get the whole width between them for the link.
  *
  * Every number here is read off the scene, which the simulation built from
  * the RFC's rules, so nothing in the drawing is scripted separately from
@@ -34,8 +38,71 @@ interface Sweep {
   to: number;
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** One router's ladder: where each station is, and where its name is written. */
+interface Ladder {
+  stations: Point[];
+  labels: Point[];
+  align: CanvasTextAlign;
+  labelFont: number;
+  /** Where the router's mark goes, when the ladder is not beside the router. */
+  tag: Point | null;
+}
+
 const PULSE = 0.6;
 const LINK_UP_FADE = 0.9;
+/** Monospace advance as a fraction of the font size. */
+const ADVANCE = 0.6;
+const LONGEST_STATE = Math.max(...NEIGHBOR_STATES.map((n) => n.length));
+const TOTAL_CHARS = NEIGHBOR_STATES.reduce((n, state) => n + state.length, 0);
+
+/** Ladders in a column beside each router, for a canvas with room. */
+function columnLadders(s: Surface, margin: number): Ladder[] {
+  const rowH = Math.round(26 * s.u);
+  const top = (s.h - 6 * rowH) / 2;
+  return [0, 1].map((r) => {
+    const rail = r === 0 ? margin + 5 : s.w - margin - 5;
+    const labelX = r === 0 ? rail + 11 : rail - 11;
+    return {
+      stations: NEIGHBOR_STATES.map((_, i) => ({ x: rail, y: top + i * rowH })),
+      labels: NEIGHBOR_STATES.map((_, i) => ({ x: labelX, y: top + i * rowH + 0.5 })),
+      align: r === 0 ? "left" : "right",
+      labelFont: s.fs,
+      tag: null,
+    };
+  });
+}
+
+/** Ladders along the top and bottom edge, for a phone. */
+function stripLadders(s: Surface, margin: number): Ladder[] {
+  const start = margin + 20;
+  const avail = s.w - margin - start;
+  // Shrink the type, to no less than 10px, before the labels run together.
+  const labelFont = Math.max(10, Math.min(s.fs, Math.floor((avail - 6 * 6) / (TOTAL_CHARS * ADVANCE))));
+  const widths = NEIGHBOR_STATES.map((n) => n.length * ADVANCE * labelFont);
+  const gap = (avail - widths.reduce((a, b) => a + b, 0)) / 6;
+  let cursor = start;
+  const centers = widths.map((w) => {
+    const c = cursor + w / 2;
+    cursor += w + gap;
+    return c;
+  });
+  return [0, 1].map((r) => {
+    const rail = r === 0 ? 26 : s.h - 26;
+    const labelY = r === 0 ? rail + 16 : rail - 16;
+    return {
+      stations: centers.map((x) => ({ x, y: rail })),
+      labels: centers.map((x) => ({ x, y: labelY })),
+      align: "center",
+      labelFont,
+      tag: { x: margin + 7, y: rail },
+    };
+  });
+}
 
 export function createLinkPainter(scene: Scene) {
   // Consecutive moves at one instant (Down, Init, 2-Way, ExStart for a single
@@ -66,21 +133,17 @@ export function createLinkPainter(scene: Scene) {
 
   return {
     draw(s: Surface, t: number) {
-      const { ctx } = s;
-      const { narrow } = s;
+      const { ctx, narrow, u } = s;
       const margin = narrow ? 8 : 24;
-      const railOff = 5;
-      const labelGap = 11;
-      const colW = railOff + labelGap + s.fs * 0.62 * 8;
       const card = cardSize(s);
-      const laneDy = card.h / 2 + 3;
-      const boxW = narrow ? 46 : 62;
+      const laneDy = card.h / 2 + 3 * u;
+      // Wider than the cards, so a card that is inside a router is hidden.
+      const boxW = card.w + 2;
       const boxH = 2 * laneDy + card.h;
-      const x1 = margin + colW + (narrow ? 6 : 36) + boxW / 2;
-      const xs = [x1, s.w - x1];
-      const rowH = narrow ? 25 : 28;
-      const ladderTop = (s.h - 6 * rowH) / 2;
-      const clusterH = boxH + 44;
+      const ladders = narrow ? stripLadders(s, margin) : columnLadders(s, margin);
+      const reach = narrow ? margin + boxW / 2 + 4 : margin + 5 + 11 + s.fs * ADVANCE * LONGEST_STATE + 36 + boxW / 2;
+      const xs = [reach, s.w - reach];
+      const clusterH = boxH + 46;
       const boxCy = s.h / 2 - clusterH / 2 + boxH / 2;
       const laneY = [boxCy - laneDy, boxCy + laneDy];
       const idY = boxCy + boxH / 2 + 15;
@@ -104,34 +167,38 @@ export function createLinkPainter(scene: Scene) {
       }
 
       // Ladders.
-      scene.routers.forEach((_, r) => {
-        const left = r === 0;
-        const railX = left ? margin + railOff : s.w - margin - railOff;
-        const labelX = left ? railX + labelGap : railX - labelGap;
+      ladders.forEach((ladder, r) => {
         const pos = markerPos(r, t);
-        const yAt = (i: number) => ladderTop + i * rowH;
+        const lower = Math.min(Math.floor(pos), 5);
+        const marker = {
+          x: lerp(ladder.stations[lower].x, ladder.stations[lower + 1].x, pos - lower),
+          y: lerp(ladder.stations[lower].y, ladder.stations[lower + 1].y, pos - lower),
+        };
+        const first = ladder.stations[0];
+        const last = ladder.stations[6];
 
         ctx.beginPath();
-        ctx.moveTo(railX, yAt(0));
-        ctx.lineTo(railX, yAt(6));
+        ctx.moveTo(first.x, first.y);
+        ctx.lineTo(last.x, last.y);
         ctx.lineWidth = 1;
         ctx.strokeStyle = color(s, "iron");
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(railX, yAt(0));
-        ctx.lineTo(railX, yAt(pos));
+        ctx.moveTo(first.x, first.y);
+        ctx.lineTo(marker.x, marker.y);
         ctx.lineWidth = 2;
         ctx.strokeStyle = color(s, "accent", 0.9);
         ctx.stroke();
 
-        ctx.textAlign = left ? "left" : "right";
+        ctx.textAlign = ladder.align;
         ctx.textBaseline = "middle";
         NEIGHBOR_STATES.forEach((state, i) => {
           const near = clamp01(1 - Math.abs(pos - i));
           const passed = i < pos - 0.001;
           const current = near > 0.5;
+          const dot = ladder.stations[i];
           ctx.beginPath();
-          ctx.arc(railX, yAt(i), 3, 0, Math.PI * 2);
+          ctx.arc(dot.x, dot.y, 3, 0, Math.PI * 2);
           if (passed || current) {
             ctx.fillStyle = color(s, current ? "accent" : "dim", 0.9);
             ctx.fill();
@@ -142,22 +209,24 @@ export function createLinkPainter(scene: Scene) {
             ctx.strokeStyle = color(s, "iron");
             ctx.stroke();
           }
-          ctx.font = font(s, s.fs, current ? 600 : 400);
+          ctx.font = font(s, ladder.labelFont, current ? 600 : 400);
           ctx.fillStyle = color(s, current ? "ink" : passed ? "dim" : "ash", current ? 1 : passed ? 0.8 : 0.7);
-          ctx.fillText(state, labelX, yAt(i) + 0.5);
+          ctx.fillText(state, ladder.labels[i].x, ladder.labels[i].y);
         });
 
         // The marker: where this router is right now.
-        const y = yAt(pos);
         ctx.beginPath();
-        ctx.arc(railX, y, 5.5, 0, Math.PI * 2);
+        ctx.arc(marker.x, marker.y, 5.5, 0, Math.PI * 2);
         ctx.fillStyle = color(s, "accent");
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(railX, y, 9, 0, Math.PI * 2);
+        ctx.arc(marker.x, marker.y, 9, 0, Math.PI * 2);
         ctx.lineWidth = 1;
         ctx.strokeStyle = color(s, "accent", 0.35);
         ctx.stroke();
+
+        // Along a strip, the router's mark says which router it belongs to.
+        if (ladder.tag) drawMark(s, r, ladder.tag.x, ladder.tag.y, 5, false, "dim");
       });
 
       // Packets in flight, under the routers so they leave and enter by the ports.
@@ -191,12 +260,12 @@ export function createLinkPainter(scene: Scene) {
         ctx.strokeStyle = color(s, "dim", 0.9);
         ctx.stroke();
 
-        drawMark(s, r, cx, boxCy - 11, 7, false);
+        drawMark(s, r, cx, boxCy - 11 * u, 7 * u, false);
         ctx.font = font(s, s.fs, 600);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = color(s, "ink");
-        ctx.fillText(router.name, cx, boxCy + 15);
+        ctx.fillText(router.name, cx, boxCy + 15 * u);
         ctx.font = font(s, s.fs - 1);
         ctx.fillStyle = color(s, "ash");
         ctx.fillText(router.id, cx, idY);
@@ -224,9 +293,9 @@ export function createLinkPainter(scene: Scene) {
         }
 
         // The database: one slot per LSA.
-        const slotW = narrow ? 8 : 10;
-        const slotH = narrow ? 12 : 14;
-        const slotGap = narrow ? 3 : 4;
+        const slotW = Math.round(10 * u);
+        const slotH = Math.round(14 * u);
+        const slotGap = Math.round(4 * u);
         const rowW = scene.lsaCount * slotW + (scene.lsaCount - 1) * slotGap;
         for (let lsa = 0; lsa < scene.lsaCount; lsa++) {
           let status = scene.initialLsdb[r][lsa];

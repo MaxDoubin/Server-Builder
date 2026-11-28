@@ -37,6 +37,7 @@ export function createPainter(ctx: CanvasRenderingContext2D, timeline: Timeline)
     w: 0,
     h: 0,
     narrow: false,
+    u: 1,
     fs: 11,
     family: "monospace",
     palette: DARK,
@@ -48,8 +49,9 @@ export function createPainter(ctx: CanvasRenderingContext2D, timeline: Timeline)
       surface.w = width;
       surface.h = height;
       surface.narrow = width < 520;
+      surface.u = surface.narrow ? 0.875 : 1.15;
       // Text follows the reader's text size, never smaller than 11px.
-      surface.fs = Math.max(11, Math.round(rootPx * 0.6875));
+      surface.fs = Math.max(11, Math.round(rootPx * 0.6875 * (surface.narrow ? 1 : 1.1)));
       surface.family = family;
       dpr = ratio;
     },
