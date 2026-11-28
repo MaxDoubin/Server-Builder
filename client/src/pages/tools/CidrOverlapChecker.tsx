@@ -9,7 +9,7 @@
  * only reads the fields and renders.
  */
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { Suspense, lazy, useDeferredValue, useMemo, useState } from "react";
 import { CopyButton } from "@/components/ui/copy-button";
 import { pluralise } from "@/lib/plural";
 import {
@@ -26,6 +26,16 @@ import {
 } from "@/lib/toolkit/cidr-overlap-checker";
 import { formatIp, parseIp } from "@/lib/toolkit/ip-address-classifier";
 import { ToolPanel, ToolResult, ToolShell } from "./ToolShell";
+
+/**
+ * The address line under the result. It is its own chunk, fetched after the
+ * tool is on screen, and the tool is complete without it. Set this to false
+ * to take the line off the page; nothing else refers to it.
+ */
+const SHOW_ADDRESS_LINE = true;
+const CidrNumberline = lazy(() =>
+  import("@/components/tools/numberline/CidrNumberline").then((m) => ({ default: m.CidrNumberline })),
+);
 
 /** Rows drawn in the blocks table. The counts and the copy text include everything. */
 const MAX_ROWS = 200;
@@ -284,6 +294,15 @@ export function CidrOverlapChecker() {
             ) : null}
           </ToolPanel>
         </div>
+
+        {SHOW_ADDRESS_LINE && total > 0 ? (
+          <ToolPanel title="Address line">
+            {/* Holds the line's place while its chunk loads, so the page below does not jump. */}
+            <Suspense fallback={<div className="min-h-[140px]" aria-hidden="true" />}>
+              <CidrNumberline blocks={parsed.blocks} />
+            </Suspense>
+          </ToolPanel>
+        ) : null}
 
         {analysis.overlapPairs > 0 ? (
           <ToolPanel title="Overlapping pairs">
