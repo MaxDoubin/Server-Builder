@@ -25,7 +25,7 @@ import { buildScript, describeStop } from "./connection";
 import { createDiagram } from "./diagram";
 import { createPlayer, type Phase, type Player } from "./player";
 
-const BUTTON =
+const buttonClasses =
   "inline-flex min-h-[1.75rem] items-center rounded border border-[hsl(var(--brand-iron))] px-3 py-1 font-mono-tight text-[0.625rem] uppercase tracking-[0.2em] text-[hsl(var(--brand-bone-dim))] transition-colors hover:text-[hsl(var(--brand-bone))] aria-disabled:opacity-40 aria-disabled:hover:text-[hsl(var(--brand-bone-dim))]";
 
 export function TcpConnection() {
@@ -91,7 +91,9 @@ export function TcpConnection() {
           onScreen = entries[entries.length - 1]?.isIntersecting ?? false;
           wake();
         },
-        { threshold: 0.25 },
+        // Half of it showing, so the opening is not played to a figure that is
+        // still mostly below the fold.
+        { threshold: 0.5 },
       );
       viewObserver.observe(panel);
     }
@@ -141,7 +143,7 @@ export function TcpConnection() {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {motionAllowed && (
-            <button type="button" onClick={onPlay} className={BUTTON} data-testid="tcp-play">
+            <button type="button" onClick={onPlay} className={buttonClasses} data-testid="tcp-play">
               {playing ? "Pause" : atEnd ? "Replay" : "Play"}
             </button>
           )}
@@ -149,7 +151,7 @@ export function TcpConnection() {
             type="button"
             onClick={() => !atStart && playerRef.current?.step(-1)}
             aria-disabled={atStart}
-            className={BUTTON}
+            className={buttonClasses}
             data-testid="tcp-back"
           >
             Back
@@ -158,7 +160,7 @@ export function TcpConnection() {
             type="button"
             onClick={() => !atEnd && playerRef.current?.step(1)}
             aria-disabled={atEnd}
-            className={BUTTON}
+            className={buttonClasses}
             data-testid="tcp-step"
           >
             Step
@@ -171,7 +173,7 @@ export function TcpConnection() {
             setDropSynAck((drop) => !drop);
           }}
           aria-pressed={dropSynAck}
-          className={`${BUTTON} ${dropSynAck ? "border-[hsl(var(--brand-signal))] text-[hsl(var(--brand-bone))]" : ""}`}
+          className={`${buttonClasses} ${dropSynAck ? "border-[hsl(var(--brand-signal))] text-[hsl(var(--brand-bone))]" : ""}`}
           data-testid="tcp-drop"
         >
           Drop the SYN-ACK
