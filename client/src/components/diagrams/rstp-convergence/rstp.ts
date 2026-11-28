@@ -255,7 +255,7 @@ export function simulate(topology: Topology, cutLink: number): Trace {
   const advertise = (b: Bridge, p: Port) => send(b, p, p.state === "discarding" && canPropose(b));
 
   /** Recompute the root, the root port and every role, then say what changed. */
-  const recompute = (b: Bridge): { rootChanged: boolean } => {
+  const recompute = (b: Bridge) => {
     const before = { root: b.root, cost: b.cost };
 
     let best: Vec | null = null;
@@ -313,7 +313,6 @@ export function simulate(topology: Topology, cutLink: number): Trace {
       if (infoChanged && !sendBpdu.includes(p)) sendBpdu.push(p);
     }
     for (const p of sendBpdu) advertise(b, p);
-    return { rootChanged };
   };
 
   const receive = (b: Bridge, link: number, msg: Msg) => {

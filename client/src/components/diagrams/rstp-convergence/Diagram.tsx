@@ -22,7 +22,7 @@ const PILL_CLEAR = 20;
 /** Where the cable half begins, past the port mark. */
 const CABLE_CLEAR = 7;
 /**
- * BPDUs travelling opposite ways keep to their own side of the cable instead
+ * BPDUs traveling opposite ways keep to their own side of the cable instead
  * of overlapping: each rides to the right of its direction of travel. A tag
  * is wider than it is tall, so beside a vertical cable the lane has to be
  * wider.
