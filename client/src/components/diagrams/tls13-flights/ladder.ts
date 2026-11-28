@@ -271,7 +271,7 @@ export function createLadder(
     const x0 = railX(side) + dir * (RAIL_OUTER + KEY_GAP);
     const y = TOP + atY;
     const bowR = 4.6;
-    const alpha = 0.55 + 0.45 * emphasis;
+    const alpha = 0.82 + 0.18 * emphasis;
     ctx.save();
     ctx.globalAlpha = smooth(reveal);
     ctx.strokeStyle = rgba(color, alpha);
