@@ -282,8 +282,11 @@ export function CinematicResume() {
                     Top 1 percent of competitors in the Fall 2025 Individual Game
                   </Bullet>
                   <Bullet>
-                    Helped lead South Career and Technical Academy to 7th nationally among high schools in
-                    the Fall 2025 Cyber Power Rankings, with an all-freshman team
+                    Led South Career and Technical Academy to 3rd nationally among high schools in the
+                    Fall 2026 Cyber Power Rankings, after 7th in Fall 2025 with an all-freshman team
+                  </Bullet>
+                  <Bullet>
+                    3rd among high school teams in the Fall 2026 Team Game
                   </Bullet>
                   <Bullet>
                     Categories: open source intelligence, cryptography, log analysis, hash cracking,

@@ -167,7 +167,7 @@ function HighlightsCopy({ counters }: { counters?: CounterRefs }) {
           Top <span ref={counters?.rack}>{counters ? "0" : "1"}</span>%
         </Stat>
         <Stat label="School Rank · Nationally">
-          #<span ref={counters?.ram}>{counters ? "0" : "7"}</span>
+          #<span ref={counters?.ram}>{counters ? "0" : "3"}</span>
         </Stat>
         <Stat label="Percussionist · Nevada">
           #<span ref={counters?.u}>{counters ? "0" : "1"}</span>
@@ -355,7 +355,7 @@ export function SystemsAct() {
         );
       };
       countUp(1, rackCountRef);
-      countUp(7, ramCountRef);
+      countUp(3, ramCountRef);
       countUp(1, uCountRef);
 
       const proxy = { p: 0 };
