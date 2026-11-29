@@ -218,7 +218,7 @@ export const siteConfig = {
       org: "South CTA Cyber Club",
       details: [
         "Leads cybersecurity preparation, training, and student engagement since 2025",
-        "Helped guide South CTA to 7th nationally among high schools with an all-freshman team in the Fall 2025 Cyber Power Rankings",
+        "Led South CTA to 3rd nationally among high schools in the Fall 2026 Cyber Power Rankings, after helping it to 7th with an all-freshman team in Fall 2025",
       ],
     },
     {
@@ -332,7 +332,17 @@ export const siteConfig = {
         "Placed in the top 1 percent of competitors in the National Cyber League Fall 2025 Individual Game, across open source intelligence, cryptography, log analysis, password cracking, network forensics and web exploitation.",
     },
     {
-      title: "7th Among U.S. High Schools",
+      title: "3rd Among U.S. High Schools",
+      description:
+        "Led South Career and Technical Academy to 3rd nationally among high schools in the Fall 2026 Cyber Power Rankings. Cyber Skyline compiles the rankings from each school's top team, its top individual, and the participation of its students. The school's top team ranked 2nd and the school ranked 1st in participation.",
+    },
+    {
+      title: "3rd Among High School Teams, NCL Fall 2026 Team Game",
+      description:
+        "Placed 3rd among high school teams on the all-modules leaderboard of the National Cyber League Fall 2026 Team Game, playing as the team ~|\\Th3_El!t3$/|~. The team was 1st in Scanning and Reconnaissance and 2nd in Enumeration and Exploitation, Forensics, and Password Cracking.",
+    },
+    {
+      title: "7th Among U.S. High Schools, Fall 2025",
       description:
         "South Career and Technical Academy placed 7th nationally among high schools in the Fall 2025 Cyber Power Rankings with an all-freshman team. Cyber Skyline compiles the rankings from each school's top team, its top individual, and the participation of its students. The school ranked 6th on the individual component.",
     },
@@ -455,7 +465,7 @@ export const siteConfig = {
       id: "competition",
       title: "Competitive Cybersecurity",
       description:
-        "National Cyber League and Cyber Skyline competition across OSINT, cryptography, log analysis, hash cracking, network forensics, and web exploitation. Top 1 percent in the Fall 2025 Individual Game, at a school placing 7th nationally among high schools with an all-freshman team.",
+        "National Cyber League and Cyber Skyline competition across OSINT, cryptography, log analysis, hash cracking, network forensics, and web exploitation. Top 1 percent in the Fall 2025 Individual Game, at a school that placed 3rd nationally among high schools in the Fall 2026 Cyber Power Rankings, up from 7th the year before.",
       tech: ["OSINT", "Cryptography", "Forensics", "Web Exploitation"],
       category: "security",
       link: "/ncl",

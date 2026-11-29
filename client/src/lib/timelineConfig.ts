@@ -119,6 +119,20 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         href: "/certifications",
       },
       {
+        title: "South CTA finishes 3rd among U.S. high schools",
+        when: "Fall 2026",
+        description:
+          "Led the school to 3rd nationally among high schools in the Fall 2026 Cyber Power Rankings, which Cyber Skyline compiles from each school's top team, top individual and participation. The school's top team ranked 2nd and its participation ranked 1st.",
+        href: "/ncl",
+      },
+      {
+        title: "3rd among high school teams, NCL Fall 2026 Team Game",
+        when: "Fall 2026",
+        description:
+          "Placed 3rd among high school teams on the all-modules leaderboard of the Team Game, playing as ~|\\Th3_El!t3$/|~, with 1st place in Scanning and Reconnaissance and 2nd in Enumeration and Exploitation, Forensics and Password Cracking.",
+        href: "/ncl",
+      },
+      {
         title: "1st place, NCL Fall 2026 Gymnasium",
         when: "Fall 2026",
         description:
