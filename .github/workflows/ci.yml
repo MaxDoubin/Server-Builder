@@ -214,6 +214,11 @@ jobs:
       - name: IndexNow dry run
         run: npx tsx script/indexnow.ts --dry-run
 
+      # URL arguments, the change selectors and the POST body, with a fake
+      # fetch. Sends nothing, to any host.
+      - name: IndexNow arguments and selectors
+        run: npx tsx scripts-ci/check-indexnow-args.ts
+
       - name: Bundle budget
         run: node scripts-ci/check-bundle-budget.mjs
 

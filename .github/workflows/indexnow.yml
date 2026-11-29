@@ -1,0 +1,187 @@
+# Tell IndexNow search engines (Bing, Yandex, Seznam, Naver) about the pages a
+# production deploy added or changed, without anyone typing a command.
+#
+# WHAT TRIGGERS IT. Cloudflare Pages deploys from git and, on this repository,
+# reports through a check suite named for its GitHub App, not through a GitHub
+# Deployment, so there is no deployment_status event to listen for. A check
+# suite that completes successfully on main from that app is the signal that
+# the production deploy is live. The job's `if` pins the app by slug (a name
+# can be copied by any app, a slug cannot) and the branch, so a preview deploy
+# of a pull request, which is not live at maxdoubin.com, never submits.
+#
+# WHAT IT SENDS. Not the whole sitemap on every deploy, which is what IndexNow
+# asks engines not to do. It builds the commit that was deployed and sends:
+#   - sitemap URLs that are new, or whose lastmod differs, compared with the
+#     sitemap of the previous deploy (kept in the Actions cache), and
+#   - the post pages whose markdown changed since the commit of that previous
+#     deploy, so an edit that left the lastmod alone is still announced, even
+#     when a run in between was replaced or failed.
+# With no earlier sitemap to compare against (first run, or the cache expired
+# after a week without a deploy) it falls back to URLs dated in the last two
+# days instead of sending nothing.
+#
+# WHAT IT CANNOT SEE. A page with no lastmod in the sitemap (the tools, labs
+# and study pages) can be added but not noticed as edited. Announce one by
+# hand: run this workflow from the Actions tab with its URL, or locally
+# `npm run indexnow:submit -- /tools/the-page`.
+#
+# Pull requests that touch this file or the script run it as a dry run, so a
+# mistake here shows up before it is merged. A dry run sends nothing and does
+# not update the stored sitemap.
+#
+# Google does not use IndexNow. Nothing here reaches Google.
+
+name: IndexNow
+
+on:
+  check_suite:
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "URLs or paths to send, separated by spaces. Leave empty to send every URL in the sitemap."
+        required: false
+        default: ""
+      dry_run:
+        description: "Print what would be sent and send nothing."
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - ".github/workflows/indexnow.yml"
+      - "script/indexnow.ts"
+      - "scripts-ci/check-indexnow*"
+
+permissions:
+  contents: read
+
+# Deploy runs go one at a time, because the stored sitemap is the baseline for
+# the next one. GitHub keeps only the newest of the runs waiting in a group, so
+# a deploy run can be replaced by a newer deploy run, and that is safe: the
+# newer run compares against the last baseline that was actually saved and
+# covers every commit since. Pull request and manual runs get a group of their
+# own so they can never take the place of a waiting deploy run.
+concurrency:
+  group: indexnow-${{ github.event_name == 'check_suite' && 'deploy' || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "20"
+
+jobs:
+  submit:
+    name: Submit changed URLs
+    # A manual run builds the branch it was started from, and an empty URL list
+    # sends the whole sitemap, so started from a feature branch it would
+    # announce pages that are not live. Only main may be dispatched.
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'check_suite' &&
+       github.event.check_suite.app.slug == 'cloudflare-workers-and-pages' &&
+       github.event.check_suite.conclusion == 'success' &&
+       github.event.check_suite.head_branch == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the deployed commit
+        uses: actions/checkout@v4
+        with:
+          # The commit Cloudflare deployed, which is not necessarily the tip
+          # of main by now. Two commits of history so HEAD^..HEAD is a diff.
+          ref: ${{ github.event.check_suite.head_sha || github.sha }}
+          fetch-depth: 2
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
+      # The build writes the sitemap of exactly this commit, which is what
+      # Cloudflare just published. Reading the live sitemap instead would
+      # depend on edge caches having caught up.
+      - name: Build
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+      # The sitemap and commit of the previous deploy. The key never matches exactly, so
+      # restore-keys picks the newest cache with this prefix.
+      - name: Restore the previous deploy's sitemap
+        if: github.event_name != 'workflow_dispatch'
+        id: previous
+        uses: actions/cache/restore@v4
+        with:
+          path: .indexnow
+          key: indexnow-sitemap-none
+          restore-keys: indexnow-sitemap-
+
+      - name: Submit to IndexNow
+        env:
+          EVENT: ${{ github.event_name }}
+          DISPATCH_URLS: ${{ github.event.inputs.urls }}
+          DISPATCH_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          HAVE_BASELINE: ${{ steps.previous.outputs.cache-matched-key != '' }}
+        run: |
+          set -euo pipefail
+          args=()
+
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            # Typed by a person: send what they listed, or the whole sitemap.
+            # The URLs come from an environment variable, never from the
+            # command text, so what is typed cannot become shell.
+            [ "$DISPATCH_DRY_RUN" = "true" ] || args+=(--submit)
+            read -r -a listed <<< "$DISPATCH_URLS"
+            args+=("${listed[@]}")
+          else
+            # Only a deploy of main submits. A pull request run is a dry run.
+            [ "$EVENT" = "check_suite" ] && args+=(--submit)
+
+            # Posts edited since the last deploy that was handled, which is
+            # the previous commit only when no run was skipped in between.
+            range="HEAD^..HEAD"
+            if [ "$HAVE_BASELINE" = "true" ] && [ -s .indexnow/head-sha ]; then
+              previous="$(cat .indexnow/head-sha)"
+              # A diff of two commits needs both trees and no history between them.
+              if git fetch --no-tags --depth=1 origin "$previous" 2>/dev/null; then
+                range="$previous..HEAD"
+              fi
+            fi
+            args+=(--changed-posts-in "$range")
+
+            if [ "$HAVE_BASELINE" = "true" ] && [ -f .indexnow/sitemap.xml ]; then
+              args+=(--diff-from .indexnow/sitemap.xml)
+            else
+              echo "No earlier sitemap to compare with, so using URLs dated in the last two days."
+              args+=(--since "$(date -u -d '2 days ago' +%F)")
+            fi
+          fi
+
+          echo "npx tsx script/indexnow.ts ${args[*]}"
+          npx tsx script/indexnow.ts "${args[@]}"
+
+      # Only after a successful send, so a failed run is compared again from
+      # the same baseline next time instead of the changes being forgotten.
+      - name: Keep this deploy's sitemap and commit as the next baseline
+        if: github.event_name == 'check_suite'
+        run: |
+          mkdir -p .indexnow
+          cp dist/public/sitemap.xml .indexnow/sitemap.xml
+          git rev-parse HEAD > .indexnow/head-sha
+
+      - name: Save the baseline
+        if: github.event_name == 'check_suite'
+        uses: actions/cache/save@v4
+        with:
+          path: .indexnow
+          key: indexnow-sitemap-${{ github.run_id }}
