@@ -20,7 +20,7 @@
  * The key is public by design, so reading and printing it here is fine.
  *
  * It also holds the automation to the same rule. .github/workflows/indexnow.yml
- * sends after a deploy of main and on a person's manual run, and nowhere else:
+ * sends after a push to main, once Cloudflare reports the deploy, and on a person's manual run, and nowhere else:
  * a pull request, or a preview deploy, must never announce URLs that are not
  * live yet.
  *
@@ -111,16 +111,18 @@ if (!existsSync(WORKFLOW)) {
   problems.push(`${WORKFLOW} is missing. It is what announces a deploy's new and changed pages.`);
 } else {
   const workflow = readFileSync(WORKFLOW, "utf8");
-  // A name can be copied by any app; the slug cannot. And a preview deploy of
-  // a pull request is not live at the host, so it must not send.
-  if (!workflow.includes("github.event.check_suite.app.slug == 'cloudflare-workers-and-pages'")) {
-    problems.push(`${WORKFLOW} must trigger only for the Cloudflare Pages app (github.event.check_suite.app.slug).`);
+  // The send has to follow a push to main and nothing else: a preview deploy of
+  // a pull request is not live at the host, so it must not announce anything.
+  if (!/^on:\s*\n\s+push:\s*\n\s+branches:\s*\n\s+- main\s*$/m.test(workflow)) {
+    problems.push(`${WORKFLOW} must be triggered by a push to main only (on: push: branches: - main).`);
   }
-  if (!workflow.includes("github.event.check_suite.conclusion == 'success'")) {
-    problems.push(`${WORKFLOW} must trigger only for a successful deploy (github.event.check_suite.conclusion).`);
-  }
-  if (!workflow.includes("github.event.check_suite.head_branch == 'main'")) {
-    problems.push(`${WORKFLOW} must trigger only for a deploy of main (github.event.check_suite.head_branch).`);
+  // And only once Cloudflare's own check run says the deploy is live. A name can
+  // be copied by any app; the slug cannot.
+  if (
+    !workflow.includes('select(.app.slug == "cloudflare-workers-and-pages")') ||
+    !workflow.includes("success) exit 0")
+  ) {
+    problems.push(`${WORKFLOW} must wait for a successful Cloudflare Pages check run (pinned by app slug) before it sends.`);
   }
   // A manual run builds the branch it was started from, so one started from a
   // feature branch would announce pages that are not live.
@@ -129,18 +131,18 @@ if (!existsSync(WORKFLOW)) {
   }
   // Runs that are not deploys must not share the deploy group: GitHub keeps
   // one waiting run per group, and a pull request run would replace a deploy.
-  if (!/group:\s*indexnow-\$\{\{\s*github\.event_name == 'check_suite' && 'deploy' \|\| github\.run_id\s*\}\}/.test(workflow)) {
+  if (!/group:\s*indexnow-\$\{\{\s*github\.event_name == 'push' && 'deploy' \|\| github\.run_id\s*\}\}/.test(workflow)) {
     problems.push(`${WORKFLOW} must keep deploy runs in their own concurrency group, separate from pull request and manual runs.`);
   }
   // --submit may be added in exactly two places: a person's manual run, unless
-  // they asked for a dry run, and a deploy of main. A pull request run adds neither.
+  // they asked for a dry run, and a push to main. A pull request run adds neither.
   const adders = workflow.split("\n").filter((line) => !line.trim().startsWith("#") && line.includes("--submit"));
   const guarded = (line, pattern) => pattern.test(line.trim());
   const dispatchOk = adders.some((l) => guarded(l, /^\[ "\$DISPATCH_DRY_RUN" = "true" \] \|\| args\+=\(--submit\)$/));
-  const deployOk = adders.some((l) => guarded(l, /^\[ "\$EVENT" = "check_suite" \] && args\+=\(--submit\)$/));
+  const deployOk = adders.some((l) => guarded(l, /^\[ "\$EVENT" = "push" \] && args\+=\(--submit\)$/));
   if (adders.length !== 2 || !dispatchOk || !deployOk) {
     problems.push(
-      `${WORKFLOW} must add --submit only on a manual run that is not a dry run, and on a check_suite event. Found ${adders.length} line(s) with --submit.`,
+      `${WORKFLOW} must add --submit only on a manual run that is not a dry run, and on a push to main. Found ${adders.length} line(s) with --submit.`,
     );
   }
 }
