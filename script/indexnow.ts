@@ -28,17 +28,33 @@
  * nothing: no request to any host, not even a preflight. Sending needs an
  * explicit --submit. scripts-ci/check-indexnow.mjs keeps it that way.
  *
- *   npx tsx script/indexnow.ts                       # dry run (the default)
- *   npx tsx script/indexnow.ts --dry-run             # same, spelled out
- *   npx tsx script/indexnow.ts --since 2026-11-01    # only URLs with a newer lastmod
+ *   npx tsx script/indexnow.ts                       # dry run, every URL in the sitemap
+ *   npx tsx script/indexnow.ts --submit              # really send every URL in the sitemap
+ *   npx tsx script/indexnow.ts --submit /blog/x /tools/y
+ *                                                    # really send just these (paths or full URLs)
+ *   npx tsx script/indexnow.ts --since 2026-11-01    # only sitemap URLs with a newer lastmod
+ *   npx tsx script/indexnow.ts --diff-from old.xml   # only sitemap URLs new or re-dated since old.xml
+ *   npx tsx script/indexnow.ts --changed-posts-in HEAD^..HEAD
+ *                                                    # also the posts whose .md changed in that git range
  *   npx tsx script/indexnow.ts --sitemap path.xml    # default: dist/public/sitemap.xml
- *   npx tsx script/indexnow.ts --submit              # really send, after a deploy
+ *
+ * URLs given as arguments are sent exactly as given and the sitemap is not
+ * read, so a single page can be re-announced without a build. The three
+ * selectors (--since, --diff-from, --changed-posts-in) narrow the sitemap to
+ * what changed, and can be combined: their results are added together. Listed
+ * URLs are added to whatever a selector chose.
+ *
+ * .github/workflows/indexnow.yml runs this after every production deploy
+ * (--diff-from the sitemap of the previous deploy, plus --changed-posts-in the
+ * deploy's commit), so a new or edited post is announced without anyone
+ * typing a command.
  *
  * Submitting reads no environment variable, no token and no credential, and
  * the only things it prints are the host, the key file URL, counts, a few
  * sample URLs and each response's status code.
  */
 
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -106,6 +122,88 @@ export function changedSince(entries: SitemapEntry[], since: number) {
     else if (time >= since) kept.push(entry);
   }
   return { kept, undated };
+}
+
+/**
+ * Entries that are new, or whose lastmod differs, compared with an earlier
+ * sitemap. A URL that has only just gained or lost a lastmod counts as
+ * changed. A URL that disappeared is not reported: it is gone, and engines
+ * drop it when they next fetch it and get a 404.
+ */
+export function changedFrom(entries: SitemapEntry[], baseline: SitemapEntry[]) {
+  const before = new Map(baseline.map((e) => [e.loc, e.lastmod]));
+  const added: SitemapEntry[] = [];
+  const redated: SitemapEntry[] = [];
+  for (const entry of entries) {
+    if (!before.has(entry.loc)) added.push(entry);
+    else if (before.get(entry.loc) !== entry.lastmod) redated.push(entry);
+  }
+  return { kept: [...added, ...redated], added: added.length, redated: redated.length };
+}
+
+/** Flags that take a value, so the argument after one is never a URL. */
+const VALUE_FLAGS = new Set(["--sitemap", "--since", "--diff-from", "--changed-posts-in"]);
+const KNOWN_FLAGS = new Set(["--submit", "--dry-run", ...VALUE_FLAGS]);
+
+/** Separate the flags from the URLs given as arguments. */
+export function splitArgs(args: string[]): { flags: string[]; urls: string[] } {
+  const flags: string[] = [];
+  const urls: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (!arg.startsWith("--")) {
+      urls.push(arg);
+      continue;
+    }
+    flags.push(arg);
+    if (VALUE_FLAGS.has(arg)) i += 1;
+  }
+  return { flags, urls };
+}
+
+/**
+ * A URL given on the command line, made absolute and checked. A path such as
+ * /blog/post is taken to be on this site. Anything else must already be an
+ * https URL on the host, because IndexNow answers 422 to the whole batch if
+ * one URL is on another host, and a typo should stop here instead.
+ */
+export function normalizeUrl(input: string): string {
+  const raw = input.trim();
+  let url: URL;
+  try {
+    url = new URL(raw.startsWith("/") ? `${SITE}${raw}` : raw);
+  } catch {
+    throw new Error(`"${input}" is not a URL. Use https://${HOST}/path or a path that starts with /.`);
+  }
+  if (url.protocol !== "https:" || url.host !== HOST || url.username || url.password) {
+    throw new Error(`"${input}" is not on https://${HOST}. IndexNow rejects a batch that holds a URL from another host.`);
+  }
+  url.hash = "";
+  return url.href;
+}
+
+/** A post's markdown file is client/src/content/posts/<slug>.md, and its page is /blog/<slug>. */
+const POST_FILE = /^client\/src\/content\/posts\/([a-z0-9][a-z0-9-]*)\.md$/;
+
+export function postUrlsFromPaths(paths: string[]): string[] {
+  return paths.flatMap((file) => {
+    const slug = file.match(POST_FILE)?.[1];
+    return slug ? [`${SITE}/blog/${slug}`] : [];
+  });
+}
+
+/**
+ * The post pages whose markdown was added or modified in a git range.
+ * Deleted files are left out (--diff-filter=AM), and the caller keeps only
+ * the ones the sitemap lists, so a draft is never announced.
+ */
+export function changedPostUrls(range: string): string[] {
+  const out = execFileSync(
+    "git",
+    ["diff", "--name-only", "--diff-filter=AM", range, "--", "client/src/content/posts"],
+    { encoding: "utf8" },
+  );
+  return postUrlsFromPaths(out.split("\n").filter(Boolean));
 }
 
 /** Split into batches no larger than `size`. */
@@ -213,40 +311,89 @@ function flagValue(args: string[], flag: string): string | undefined {
   return value;
 }
 
-const KNOWN_FLAGS = new Set(["--submit", "--dry-run", "--sitemap", "--since"]);
-
 async function main(args: string[]) {
-  const unknown = args.filter((a) => a.startsWith("--") && !KNOWN_FLAGS.has(a));
+  const { flags, urls: listed } = splitArgs(args);
+  const unknown = flags.filter((a) => !KNOWN_FLAGS.has(a));
   if (unknown.length) throw new Error(`unknown option ${unknown.join(", ")}`);
 
   const mode = resolveMode(args);
 
-  const sitemapPath = flagValue(args, "--sitemap") ?? DEFAULT_SITEMAP;
-  let xml: string;
-  try {
-    xml = readFileSync(sitemapPath, "utf8");
-  } catch {
-    throw new Error(`cannot read ${sitemapPath}. Run "npm run build" first, or pass --sitemap <path>.`);
-  }
-
-  let entries = parseSitemap(xml);
-  if (entries.length === 0) throw new Error(`${sitemapPath} lists no URLs, so there is nothing to submit.`);
-
-  const offHost = entries.filter((e) => !e.loc.startsWith(`${SITE}/`));
-  if (offHost.length) {
-    console.log(`skipping ${offHost.length} URL(s) that are not on ${HOST}, which IndexNow would reject with 422`);
-    entries = entries.filter((e) => e.loc.startsWith(`${SITE}/`));
-  }
-
   const sinceArg = flagValue(args, "--since");
-  let undated = 0;
-  if (sinceArg !== undefined) {
-    const since = Date.parse(sinceArg);
-    if (Number.isNaN(since)) throw new Error(`--since "${sinceArg}" is not a date. Use ISO 8601, e.g. 2026-11-01.`);
-    ({ kept: entries, undated } = changedSince(entries, since));
+  const diffFromArg = flagValue(args, "--diff-from");
+  const postsRange = flagValue(args, "--changed-posts-in");
+  const sitemapArg = flagValue(args, "--sitemap");
+  const selecting = sinceArg !== undefined || diffFromArg !== undefined || postsRange !== undefined;
+
+  // URLs typed as arguments are sent as given, and the sitemap is not read,
+  // unless a selector asks for what changed. Then the two are added together.
+  if (listed.length && sitemapArg !== undefined && !selecting) {
+    throw new Error("--sitemap has no effect when URLs are given as arguments, because the sitemap is not read.");
+  }
+  const explicit = listed.map(normalizeUrl);
+
+  const sitemapPath = sitemapArg ?? DEFAULT_SITEMAP;
+  const sources: string[] = [];
+  let urls: string[] = explicit;
+  if (explicit.length) sources.push(`${explicit.length} URL(s) given as arguments`);
+
+  if (!listed.length || selecting) {
+    let xml: string;
+    try {
+      xml = readFileSync(sitemapPath, "utf8");
+    } catch {
+      throw new Error(`cannot read ${sitemapPath}. Run "npm run build" first, or pass --sitemap <path>.`);
+    }
+
+    let entries = parseSitemap(xml);
+    if (entries.length === 0) throw new Error(`${sitemapPath} lists no URLs, so there is nothing to submit.`);
+
+    const offHost = entries.filter((e) => !e.loc.startsWith(`${SITE}/`));
+    if (offHost.length) {
+      console.log(`skipping ${offHost.length} URL(s) that are not on ${HOST}, which IndexNow would reject with 422`);
+      entries = entries.filter((e) => e.loc.startsWith(`${SITE}/`));
+    }
+    const listedInSitemap = new Set(entries.map((e) => e.loc));
+
+    if (!selecting) {
+      urls = [...urls, ...entries.map((e) => e.loc)];
+      sources.push(`every URL in ${sitemapPath}`);
+    } else {
+      const chosen: string[] = [];
+      if (sinceArg !== undefined) {
+        const since = Date.parse(sinceArg);
+        if (Number.isNaN(since)) throw new Error(`--since "${sinceArg}" is not a date. Use ISO 8601, e.g. 2026-11-01.`);
+        const { kept, undated } = changedSince(entries, since);
+        chosen.push(...kept.map((e) => e.loc));
+        sources.push(`${kept.length} sitemap URL(s) with a lastmod on or after ${sinceArg} (${undated} with no lastmod left out)`);
+      }
+      if (diffFromArg !== undefined) {
+        let baselineXml: string;
+        try {
+          baselineXml = readFileSync(diffFromArg, "utf8");
+        } catch {
+          throw new Error(`cannot read ${diffFromArg}, the sitemap to compare against.`);
+        }
+        const { kept, added, redated } = changedFrom(entries, parseSitemap(baselineXml));
+        chosen.push(...kept.map((e) => e.loc));
+        sources.push(`${added} new and ${redated} re-dated sitemap URL(s) compared with ${diffFromArg}`);
+      }
+      if (postsRange !== undefined) {
+        let candidates: string[] = [];
+        try {
+          candidates = changedPostUrls(postsRange);
+        } catch (err) {
+          console.log(`could not read git range ${postsRange} (${err instanceof Error ? err.message.split("\n")[0] : String(err)}), so no edited posts were added`);
+        }
+        // A post that is not in the sitemap is a draft or was removed.
+        const live = candidates.filter((u) => listedInSitemap.has(u));
+        chosen.push(...live);
+        sources.push(`${live.length} post(s) whose markdown changed in ${postsRange}`);
+      }
+      urls = [...urls, ...chosen];
+    }
   }
 
-  const urls = [...new Set(entries.map((e) => e.loc))];
+  urls = [...new Set(urls)];
   const key = findKey();
   const keyLocation = `${SITE}/${key}.txt`;
   const payloads: Payload[] = chunk(urls, MAX_URLS_PER_REQUEST).map((urlList) => ({
@@ -259,10 +406,7 @@ async function main(args: string[]) {
   console.log(`IndexNow ${mode === "submit" ? "SUBMIT" : "DRY RUN"}`);
   console.log(`  host         ${HOST}`);
   console.log(`  key location ${keyLocation}`);
-  console.log(`  sitemap      ${sitemapPath}`);
-  if (sinceArg !== undefined) {
-    console.log(`  since        ${sinceArg} (${undated} URL(s) with no lastmod left out)`);
-  }
+  for (const source of sources) console.log(`  from         ${source}`);
   console.log(`  URLs         ${urls.length} in ${payloads.length} batch(es) of at most ${MAX_URLS_PER_REQUEST}`);
   for (const url of urls.slice(0, 5)) console.log(`    ${url}`);
   if (urls.length > 5) console.log(`    ... and ${urls.length - 5} more`);

@@ -19,6 +19,11 @@
  *
  * The key is public by design, so reading and printing it here is fine.
  *
+ * It also holds the automation to the same rule. .github/workflows/indexnow.yml
+ * sends after a deploy of main and on a person's manual run, and nowhere else:
+ * a pull request, or a preview deploy, must never announce URLs that are not
+ * live yet.
+ *
  * Usage: node scripts-ci/check-indexnow.mjs
  */
 
@@ -94,6 +99,42 @@ for (const name of ["indexnow", "indexnow:dry"]) {
   }
 }
 
+/* 3. The explicit send command exists, and the deploy workflow can only send for a real deploy. */
+
+const submitCommand = scripts["indexnow:submit"];
+if (typeof submitCommand !== "string" || !submitCommand.includes(SCRIPT) || !submitCommand.includes("--submit")) {
+  problems.push(`package.json script "indexnow:submit" must run ${SCRIPT} with --submit, so there is one typed way to send.`);
+}
+
+const WORKFLOW = ".github/workflows/indexnow.yml";
+if (!existsSync(WORKFLOW)) {
+  problems.push(`${WORKFLOW} is missing. It is what announces a deploy's new and changed pages.`);
+} else {
+  const workflow = readFileSync(WORKFLOW, "utf8");
+  // A name can be copied by any app; the slug cannot. And a preview deploy of
+  // a pull request is not live at the host, so it must not send.
+  if (!workflow.includes("github.event.check_suite.app.slug == 'cloudflare-workers-and-pages'")) {
+    problems.push(`${WORKFLOW} must trigger only for the Cloudflare Pages app (github.event.check_suite.app.slug).`);
+  }
+  if (!workflow.includes("github.event.check_suite.conclusion == 'success'")) {
+    problems.push(`${WORKFLOW} must trigger only for a successful deploy (github.event.check_suite.conclusion).`);
+  }
+  if (!workflow.includes("github.event.check_suite.head_branch == 'main'")) {
+    problems.push(`${WORKFLOW} must trigger only for a deploy of main (github.event.check_suite.head_branch).`);
+  }
+  // --submit may be added in exactly two places: a person's manual run, unless
+  // they asked for a dry run, and a deploy of main. A pull request run adds neither.
+  const adders = workflow.split("\n").filter((line) => !line.trim().startsWith("#") && line.includes("--submit"));
+  const guarded = (line, pattern) => pattern.test(line.trim());
+  const dispatchOk = adders.some((l) => guarded(l, /^\[ "\$DISPATCH_DRY_RUN" = "true" \] \|\| args\+=\(--submit\)$/));
+  const deployOk = adders.some((l) => guarded(l, /^\[ "\$EVENT" = "check_suite" \] && args\+=\(--submit\)$/));
+  if (adders.length !== 2 || !dispatchOk || !deployOk) {
+    problems.push(
+      `${WORKFLOW} must add --submit only on a manual run that is not a dry run, and on a check_suite event. Found ${adders.length} line(s) with --submit.`,
+    );
+  }
+}
+
 if (problems.length) {
   console.error(`\ncheck-indexnow: ${problems.length} problem${problems.length === 1 ? "" : "s"}\n`);
   for (const problem of problems) console.error(`  ${problem}`);
@@ -101,4 +142,6 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log(`check-indexnow: key file ${valid[0]} holds its own name (${built}); ${SCRIPT} defaults to dry-run.`);
+console.log(
+  `check-indexnow: key file ${valid[0]} holds its own name (${built}); ${SCRIPT} defaults to dry-run; the deploy workflow sends only for main.`,
+);

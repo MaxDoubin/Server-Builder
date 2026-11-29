@@ -10,6 +10,7 @@
     "check": "tsc",
     "indexnow": "tsx script/indexnow.ts",
     "indexnow:dry": "tsx script/indexnow.ts --dry-run",
+    "indexnow:submit": "tsx script/indexnow.ts --submit",
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
