@@ -197,9 +197,9 @@ export function CinematicNcl() {
                 the Fall 2026 season I placed first in the Gymnasium (rank 1 of 6,518), the
                 preseason practice round, as the first student to reach 100 percent completion
                 with 100 percent accuracy. As president of the South CTA Cyber Club,
-                As president of the South CTA Cyber Club, I led the school to 3rd
-                nationally among high schools in the Fall 2026 Cyber Power Rankings,
-                up from 7th in Fall 2025 with an all-freshman team. That ranking
+                I led the school to 3rd nationally among high schools in the Fall
+                2026 Cyber Power Rankings, up from 7th in Fall 2025 with an
+                all-freshman team. That ranking
                 blends a school's top team, its top individual and its
                 participation, so it is not a team result on its own: the school's
                 top team ranked 2nd and its participation ranked 1st. My own team,
