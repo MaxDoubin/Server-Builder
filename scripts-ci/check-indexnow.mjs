@@ -122,6 +122,16 @@ if (!existsSync(WORKFLOW)) {
   if (!workflow.includes("github.event.check_suite.head_branch == 'main'")) {
     problems.push(`${WORKFLOW} must trigger only for a deploy of main (github.event.check_suite.head_branch).`);
   }
+  // A manual run builds the branch it was started from, so one started from a
+  // feature branch would announce pages that are not live.
+  if (!workflow.includes("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'")) {
+    problems.push(`${WORKFLOW} must allow a manual run only from main (github.ref == 'refs/heads/main').`);
+  }
+  // Runs that are not deploys must not share the deploy group: GitHub keeps
+  // one waiting run per group, and a pull request run would replace a deploy.
+  if (!/group:\s*indexnow-\$\{\{\s*github\.event_name == 'check_suite' && 'deploy' \|\| github\.run_id\s*\}\}/.test(workflow)) {
+    problems.push(`${WORKFLOW} must keep deploy runs in their own concurrency group, separate from pull request and manual runs.`);
+  }
   // --submit may be added in exactly two places: a person's manual run, unless
   // they asked for a dry run, and a deploy of main. A pull request run adds neither.
   const adders = workflow.split("\n").filter((line) => !line.trim().startsWith("#") && line.includes("--submit"));

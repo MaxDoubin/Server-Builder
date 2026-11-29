@@ -13,8 +13,9 @@
 # asks engines not to do. It builds the commit that was deployed and sends:
 #   - sitemap URLs that are new, or whose lastmod differs, compared with the
 #     sitemap of the previous deploy (kept in the Actions cache), and
-#   - the post pages whose markdown changed in the deploy's commit, so an edit
-#     that left the lastmod alone is still announced.
+#   - the post pages whose markdown changed since the commit of that previous
+#     deploy, so an edit that left the lastmod alone is still announced, even
+#     when a run in between was replaced or failed.
 # With no earlier sitemap to compare against (first run, or the cache expired
 # after a week without a deploy) it falls back to URLs dated in the last two
 # days instead of sending nothing.
@@ -54,10 +55,14 @@ on:
 permissions:
   contents: read
 
-# One at a time, and none dropped for being second: the stored sitemap is the
-# baseline for the next run, so runs must not overlap.
+# Deploy runs go one at a time, because the stored sitemap is the baseline for
+# the next one. GitHub keeps only the newest of the runs waiting in a group, so
+# a deploy run can be replaced by a newer deploy run, and that is safe: the
+# newer run compares against the last baseline that was actually saved and
+# covers every commit since. Pull request and manual runs get a group of their
+# own so they can never take the place of a waiting deploy run.
 concurrency:
-  group: indexnow
+  group: indexnow-${{ github.event_name == 'check_suite' && 'deploy' || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -66,9 +71,14 @@ env:
 jobs:
   submit:
     name: Submit changed URLs
+    # A manual run builds the branch it was started from, and an empty URL list
+    # sends the whole sitemap, so started from a feature branch it would
+    # announce pages that are not live. Only main may be dispatched.
     if: >-
-      github.event_name != 'check_suite' ||
-      (github.event.check_suite.app.slug == 'cloudflare-workers-and-pages' &&
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'check_suite' &&
+       github.event.check_suite.app.slug == 'cloudflare-workers-and-pages' &&
        github.event.check_suite.conclusion == 'success' &&
        github.event.check_suite.head_branch == 'main')
     runs-on: ubuntu-latest
@@ -77,7 +87,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           # The commit Cloudflare deployed, which is not necessarily the tip
-          # of main by now. Two commits of history so HEAD^..HEAD is the diff.
+          # of main by now. Two commits of history so HEAD^..HEAD is a diff.
           ref: ${{ github.event.check_suite.head_sha || github.sha }}
           fetch-depth: 2
 
@@ -105,7 +115,7 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
 
-      # The sitemap of the previous deploy. The key never matches exactly, so
+      # The sitemap and commit of the previous deploy. The key never matches exactly, so
       # restore-keys picks the newest cache with this prefix.
       - name: Restore the previous deploy's sitemap
         if: github.event_name != 'workflow_dispatch'
@@ -136,7 +146,19 @@ jobs:
           else
             # Only a deploy of main submits. A pull request run is a dry run.
             [ "$EVENT" = "check_suite" ] && args+=(--submit)
-            args+=(--changed-posts-in HEAD^..HEAD)
+
+            # Posts edited since the last deploy that was handled, which is
+            # the previous commit only when no run was skipped in between.
+            range="HEAD^..HEAD"
+            if [ "$HAVE_BASELINE" = "true" ] && [ -s .indexnow/head-sha ]; then
+              previous="$(cat .indexnow/head-sha)"
+              # A diff of two commits needs both trees and no history between them.
+              if git fetch --no-tags --depth=1 origin "$previous" 2>/dev/null; then
+                range="$previous..HEAD"
+              fi
+            fi
+            args+=(--changed-posts-in "$range")
+
             if [ "$HAVE_BASELINE" = "true" ] && [ -f .indexnow/sitemap.xml ]; then
               args+=(--diff-from .indexnow/sitemap.xml)
             else
@@ -150,11 +172,12 @@ jobs:
 
       # Only after a successful send, so a failed run is compared again from
       # the same baseline next time instead of the changes being forgotten.
-      - name: Keep this deploy's sitemap as the next baseline
+      - name: Keep this deploy's sitemap and commit as the next baseline
         if: github.event_name == 'check_suite'
         run: |
           mkdir -p .indexnow
           cp dist/public/sitemap.xml .indexnow/sitemap.xml
+          git rev-parse HEAD > .indexnow/head-sha
 
       - name: Save the baseline
         if: github.event_name == 'check_suite'
