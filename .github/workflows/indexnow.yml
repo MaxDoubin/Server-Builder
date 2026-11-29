@@ -1,16 +1,20 @@
 # Tell IndexNow search engines (Bing, Yandex, Seznam, Naver) about the pages a
 # production deploy added or changed, without anyone typing a command.
 #
-# WHAT TRIGGERS IT. Cloudflare Pages deploys from git and, on this repository,
-# reports through a check suite named for its GitHub App, not through a GitHub
-# Deployment, so there is no deployment_status event to listen for. A check
-# suite that completes successfully on main from that app is the signal that
-# the production deploy is live. The job's `if` pins the app by slug (a name
-# can be copied by any app, a slug cannot) and the branch, so a preview deploy
-# of a pull request, which is not live at maxdoubin.com, never submits.
+# WHAT TRIGGERS IT. A push to main, which is also what starts the Cloudflare
+# Pages deploy. This job builds the pushed commit while Cloudflare builds it
+# too, then waits for Cloudflare's own check run on that commit to finish
+# successfully before it announces anything, so a page is never announced
+# before it is live and a failed deploy announces nothing.
+#
+# WHY NOT TRIGGER ON CLOUDFLARE'S CHECK SUITE. It was tried first. Cloudflare
+# reports through a check suite, which can start a workflow, but GitHub runs
+# such a workflow with a read-only cache ("Cache mode: read"), so the baseline
+# below could never be saved and every run fell back to guessing. A push run
+# can write the cache.
 #
 # WHAT IT SENDS. Not the whole sitemap on every deploy, which is what IndexNow
-# asks engines not to do. It builds the commit that was deployed and sends:
+# asks engines not to do. It sends:
 #   - sitemap URLs that are new, or whose lastmod differs, compared with the
 #     sitemap of the previous deploy (kept in the Actions cache), and
 #   - the post pages whose markdown changed since the commit of that previous
@@ -18,7 +22,7 @@
 #     when a run in between was replaced or failed.
 # With no earlier sitemap to compare against (first run, or the cache expired
 # after a week without a deploy) it falls back to URLs dated in the last two
-# days instead of sending nothing.
+# days, and to the commits in this push, instead of sending nothing.
 #
 # WHAT IT CANNOT SEE. A page with no lastmod in the sitemap (the tools, labs
 # and study pages) can be added but not noticed as edited. Announce one by
@@ -34,8 +38,9 @@
 name: IndexNow
 
 on:
-  check_suite:
-    types: [completed]
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       urls:
@@ -54,6 +59,8 @@ on:
 
 permissions:
   contents: read
+  # To read Cloudflare's check run on the pushed commit.
+  checks: read
 
 # Deploy runs go one at a time, because the stored sitemap is the baseline for
 # the next one. GitHub keeps only the newest of the runs waiting in a group, so
@@ -62,7 +69,7 @@ permissions:
 # covers every commit since. Pull request and manual runs get a group of their
 # own so they can never take the place of a waiting deploy run.
 concurrency:
-  group: indexnow-${{ github.event_name == 'check_suite' && 'deploy' || github.run_id }}
+  group: indexnow-${{ github.event_name == 'push' && 'deploy' || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -73,22 +80,18 @@ jobs:
     name: Submit changed URLs
     # A manual run builds the branch it was started from, and an empty URL list
     # sends the whole sitemap, so started from a feature branch it would
-    # announce pages that are not live. Only main may be dispatched.
+    # announce pages that are not live. Only main may be dispatched. A push can
+    # only be a push to main, by the trigger above.
     if: >-
       github.event_name == 'pull_request' ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'check_suite' &&
-       github.event.check_suite.app.slug == 'cloudflare-workers-and-pages' &&
-       github.event.check_suite.conclusion == 'success' &&
-       github.event.check_suite.head_branch == 'main')
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the deployed commit
+      - name: Check out the pushed commit
         uses: actions/checkout@v4
         with:
-          # The commit Cloudflare deployed, which is not necessarily the tip
-          # of main by now. Two commits of history so HEAD^..HEAD is a diff.
-          ref: ${{ github.event.check_suite.head_sha || github.sha }}
+          # Two commits of history so HEAD^..HEAD is a diff.
           fetch-depth: 2
 
       - name: Set up Node
@@ -108,15 +111,42 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # The build writes the sitemap of exactly this commit, which is what
-      # Cloudflare just published. Reading the live sitemap instead would
-      # depend on edge caches having caught up.
+      # Cloudflare publishes. Reading the live sitemap instead would depend on
+      # edge caches having caught up.
       - name: Build
         run: npm run build
         env:
           NODE_OPTIONS: --max-old-space-size=4096
 
-      # The sitemap and commit of the previous deploy. The key never matches exactly, so
-      # restore-keys picks the newest cache with this prefix.
+      # Cloudflare adds its check run to the commit when its deploy finishes,
+      # so until then it is absent. Wait for it, pinned by the app's slug (a
+      # name can be copied by any app, a slug cannot), and announce nothing if
+      # the deploy did not succeed.
+      - name: Wait for the Cloudflare Pages deploy
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages")]
+                    | if length == 0 then "missing"
+                      else (max_by(.started_at) | if .status != "completed" then "running" else .conclusion end)
+                      end')"
+            echo "attempt $attempt: Cloudflare Pages is $state"
+            case "$state" in
+              success) exit 0 ;;
+              missing|running) sleep 20 ;;
+              *) echo "The deploy ended as $state, so nothing is announced."; exit 1 ;;
+            esac
+          done
+          echo "No finished deploy after 20 minutes, so nothing is announced."
+          exit 1
+
+      # The sitemap and commit of the previous deploy. The key never matches
+      # exactly, so restore-keys picks the newest cache with this prefix.
       - name: Restore the previous deploy's sitemap
         if: github.event_name != 'workflow_dispatch'
         id: previous
@@ -129,6 +159,7 @@ jobs:
       - name: Submit to IndexNow
         env:
           EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
           DISPATCH_URLS: ${{ github.event.inputs.urls }}
           DISPATCH_DRY_RUN: ${{ github.event.inputs.dry_run }}
           HAVE_BASELINE: ${{ steps.previous.outputs.cache-matched-key != '' }}
@@ -144,18 +175,22 @@ jobs:
             read -r -a listed <<< "$DISPATCH_URLS"
             args+=("${listed[@]}")
           else
-            # Only a deploy of main submits. A pull request run is a dry run.
-            [ "$EVENT" = "check_suite" ] && args+=(--submit)
+            # Only a push to main submits. A pull request run is a dry run.
+            [ "$EVENT" = "push" ] && args+=(--submit)
 
-            # Posts edited since the last deploy that was handled, which is
-            # the previous commit only when no run was skipped in between.
-            range="HEAD^..HEAD"
+            # Posts edited since the last deploy that was handled. With no
+            # record of one, the commits in this push, and failing that the
+            # last commit only.
+            previous=""
             if [ "$HAVE_BASELINE" = "true" ] && [ -s .indexnow/head-sha ]; then
               previous="$(cat .indexnow/head-sha)"
-              # A diff of two commits needs both trees and no history between them.
-              if git fetch --no-tags --depth=1 origin "$previous" 2>/dev/null; then
-                range="$previous..HEAD"
-              fi
+            elif [ "$EVENT" = "push" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+              previous="$BEFORE"
+            fi
+            range="HEAD^..HEAD"
+            # A diff of two commits needs both trees and no history between them.
+            if [ -n "$previous" ] && git fetch --no-tags --depth=1 origin "$previous" 2>/dev/null; then
+              range="$previous..HEAD"
             fi
             args+=(--changed-posts-in "$range")
 
@@ -173,14 +208,14 @@ jobs:
       # Only after a successful send, so a failed run is compared again from
       # the same baseline next time instead of the changes being forgotten.
       - name: Keep this deploy's sitemap and commit as the next baseline
-        if: github.event_name == 'check_suite'
+        if: github.event_name == 'push'
         run: |
           mkdir -p .indexnow
           cp dist/public/sitemap.xml .indexnow/sitemap.xml
           git rev-parse HEAD > .indexnow/head-sha
 
       - name: Save the baseline
-        if: github.event_name == 'check_suite'
+        if: github.event_name == 'push'
         uses: actions/cache/save@v4
         with:
           path: .indexnow
