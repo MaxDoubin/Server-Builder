@@ -6875,6 +6875,7 @@ Buy a shelf with IOM6 modules, populate every bay or fill the gaps with blanks, 
     slug: "perc-h755-hba-mode",
     title: "PERC H755 HBA Mode: No Pure HBA, Only Per-Disk Non-RAID",
     date: "2026-10-17",
+    updated: "2026-12-03",
     tags: ["dell", "storage", "hardware", "servers"],
     excerpt:
       "Dell's documents show no HBA mode for the PERC H755. Here is what per-disk Non-RAID gives you, why some guides claim eHBA, and which card to buy instead.",
@@ -6902,7 +6903,7 @@ The older PERC H730 is covered in [PERC H730 HBA mode](/blog/perc-h730-hba-mode)
 
 Dell's enhanced HBA mode, called eHBA, is documented for PERC 10 cards. Dell's knowledge base defines it as "a new operating mode available with H740P, H745, and H745P MX cards." It requires [PERC firmware 50.5.0.1750 or later](https://www.dell.com/support/kbdoc/en-us/000131170/poweredge-server-how-to-create-virtual-disk-in-ehba-mode-for-perc-10). The steps say "Once reboot the system, the Controller Mode should be in eHBA mode." Afterward, "All hard drives show as Non-RAID Disk."
 
-[ProDisk Network](https://www.prodisknetwork.com/blog/dell-perc-raid-controller-guide) labels eHBA as "PERC 10/11, e.g., H740P/H745," which is broader than Dell's list. Dell's knowledge base names H740P, H745 and H745P MX, and the H755 is not among them, so check Dell's list for your exact card before you change any mode.
+[ProDisk Network](https://www.prodisknetwork.com/blog/dell-perc-raid-controller-guide) labeled eHBA as "PERC 10/11, e.g., H740P/H745," in an earlier version of its Dell PERC guide, which was broader than Dell's list. ProDisk has since corrected the guide. As of December 2026 it limits eHBA to PERC 10, lists the H740P, H745 and H745P MX on firmware 50.5.0.1750 or later, and says the PERC 11 cards (H750, H755 and H355) have no HBA or eHBA mode, which matches Dell's knowledge base. Other third-party guides may still apply the label more broadly, so check Dell's list for your exact card before you change any mode.
 
 Forum reports point the same way, though they are not Dell statements. On the TrueNAS forum, a member replied on June 14, 2023: "No, of course not. It's still a [RAID](/blog/raid-levels-comparison) card. Get rid of it and use a true HBA" ([TrueNAS community](https://www.truenas.com/community/threads/dell-perc-h755-compatibility.110584/)). A Level1Techs user wrote on December 10, 2024: "Not happenin with that controller and do not recommend IT mode in prod" ([Level1Techs Forums](https://forum.level1techs.com/t/dell-r760xs-with-perc-h755-hba-mode/221430)). In a Proxmox forum thread from December 18, 2023, an owner reported running Ceph on six servers with the H355. The thread asks "Has anyone implemented PERC H755 as JBOD / Non-Raid?", but no post in it confirms an H755 in HBA or non-RAID mode ([Proxmox Forum](https://forum.proxmox.com/threads/ask-perc-h755-or-h355.138354/)).
 
