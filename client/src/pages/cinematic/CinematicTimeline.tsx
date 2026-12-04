@@ -68,7 +68,7 @@ export function CinematicTimeline() {
                             : {})}
                           className="mt-2 inline-flex min-h-[24px] items-center gap-2 break-words py-1 font-mono-tight text-[0.625rem] uppercase tracking-[0.24em] text-[hsl(var(--brand-signal))] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]"
                         >
-                          {entry.external ? "Read the article" : "More"}
+                          {entry.linkLabel ?? (entry.external ? "Read the article" : "More")}
                           <span aria-hidden>{entry.external ? "↗" : "→"}</span>
                         </a>
                       ) : null}

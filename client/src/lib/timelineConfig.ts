@@ -15,6 +15,8 @@ export interface TimelineEntry {
   when?: string;
   href?: string;
   external?: boolean;
+  /** Text of the link when "Read the article" or "More" does not fit what it opens. */
+  linkLabel?: string;
 }
 
 export interface TimelineGroup {
@@ -45,6 +47,15 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
     id: "y2026",
     label: "2026",
     entries: [
+      {
+        title: "3rd place, Congressional App Challenge, NV-3",
+        when: "December 2026",
+        description:
+          "Placed 3rd in Congresswoman Susie Lee's 2026 Congressional App Challenge for Nevada's 3rd Congressional District with Home Radar, a free, open-source home network security appliance. Home Radar's source is on GitHub.",
+        href: "https://github.com/MaxDoubin/HomeRadar",
+        external: true,
+        linkLabel: "View Home Radar on GitHub",
+      },
       {
         title: "1st place, CCSD capture the flag tournament at CyberWeek@UNLV",
         description:

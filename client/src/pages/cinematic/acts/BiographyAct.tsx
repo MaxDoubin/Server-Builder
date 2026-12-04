@@ -29,6 +29,7 @@ const PILLARS: Pillar[] = [
       "Top 1% in the National Cyber League Fall 2025 Individual Game",
       "Led South CTA to 3rd among U.S. high schools in the Fall 2026 Cyber Power Rankings, after 7th in Fall 2025 with an all-freshman team",
       "3rd place among high school teams in the National Cyber League Fall 2026 Team Game",
+      "3rd place in Congresswoman Susie Lee's 2026 Congressional App Challenge (NV-3) with Home Radar, a free, open-source home network security appliance",
       "Active on Cyber Skyline across OSINT, cryptography, log analysis, hash cracking, network forensics, and web exploitation",
       "Oracle Cloud Infrastructure Architect Associate, Multicloud Foundations Associate and Data Center Operations Foundations Associate (2026)",
       "CompTIA Tech+ (April 2026); Security+, Network+, and CCNA in progress",
