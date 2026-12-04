@@ -413,11 +413,12 @@ export const postIndex: PostMeta[] = [
     slug: "perc-h755-hba-mode",
     title: "PERC H755 HBA Mode: No Pure HBA, Only Per-Disk Non-RAID",
     date: "2026-10-17",
+    updated: "2026-12-03",
     tags: ["dell","storage","hardware","servers"],
     excerpt: "Dell's documents show no HBA mode for the PERC H755. Here is what per-disk Non-RAID gives you, why some guides claim eHBA, and which card to buy instead.",
     coverImage: "/images/blog/perc-h755-hba-mode.jpg",
     coverCredit: {"author":"Dmitry Nosachev","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0/","sourceUrl":"https://commons.wikimedia.org/wiki/File:LSI_Logic_MegaRAID_SATA_300-8X_SATA_RAID_controller.jpg"},
-    wordCount: 1783,
+    wordCount: 1835,
   },
   {
     slug: "poweredge-r540-vs-r740",
