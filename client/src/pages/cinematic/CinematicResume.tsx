@@ -271,6 +271,29 @@ export function CinematicResume() {
               </div>
               <div className="resume-entry">
                 <h3 className="font-display text-base font-medium text-[hsl(var(--brand-bone))]">
+                  Congressional App Challenge · NV-3
+                </h3>
+                <ul className="mt-2 space-y-1">
+                  <Bullet>
+                    3rd place in Congresswoman Susie Lee&apos;s 2026 Congressional App Challenge for
+                    Nevada&apos;s 3rd Congressional District, December 2026
+                  </Bullet>
+                  <Bullet>
+                    Built{" "}
+                    <a
+                      href="https://github.com/MaxDoubin/HomeRadar"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-words text-[hsl(var(--brand-bone))] underline-offset-4 hover:text-[hsl(var(--brand-signal))] hover:underline"
+                    >
+                      Home Radar
+                    </a>
+                    , a free, open-source home network security appliance
+                  </Bullet>
+                </ul>
+              </div>
+              <div className="resume-entry">
+                <h3 className="font-display text-base font-medium text-[hsl(var(--brand-bone))]">
                   National Cyber League · Cyber Skyline
                 </h3>
                 <ul className="mt-2 space-y-1">

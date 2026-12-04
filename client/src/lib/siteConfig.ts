@@ -317,6 +317,11 @@ export const siteConfig = {
         "Placed first in the National Cyber League's Fall 2026 Gymnasium, the preseason practice round, ranked 1 of 6,518 and the first student to reach 100 percent completion with 100 percent accuracy.",
     },
     {
+      title: "3rd Place, Congressional App Challenge, NV-3",
+      description:
+        "Placed 3rd in Congresswoman Susie Lee's 2026 Congressional App Challenge for Nevada's 3rd Congressional District, announced in December 2026, with Home Radar, a free, open-source home network security appliance. The Congressional App Challenge is the U.S. House of Representatives' annual coding competition for students.",
+    },
+    {
       title: "Keynote Panelist, A4LE Southwest Region Conference",
       description:
         "The student on the keynote panel at the Association for Learning Environments' 2026 Southwest Region Conference in Las Vegas, Lighting the Way: Shaping the Future of Learning. The keynote, Jeanine Collins's The Architecture of Trust, took place at South Career and Technical Academy on April 30, 2026 and featured a panel of a learner, a school leader and a system leader.",

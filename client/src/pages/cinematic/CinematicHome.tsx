@@ -67,6 +67,7 @@ export function CinematicHome() {
         "Top 1% · National Cyber League Fall 2025 Individual Game",
         "South CTA ranked 3rd among U.S. high schools in the Fall 2026 Cyber Power Rankings",
         "3rd place among high school teams · National Cyber League Fall 2026 Team Game",
+        "3rd place · Congressional App Challenge, Nevada's 3rd Congressional District, 2026",
         "South CTA ranked 7th among U.S. high schools in the Fall 2025 Cyber Power Rankings, with an all-freshman team",
         "#1 Percussionist · State of Nevada, 2024",
         "PBS Varsity Quiz · State finalist, 2026",
