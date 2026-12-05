@@ -132,11 +132,11 @@ export const keyInTheRepo: Scenario = {
           kind: "terminal",
           title: "Where that key was in use",
           lines: [
-            "$ grep -rl AKIAI4Q7 --include='*.yml' --include='*.env' .",
+            "$ grep -rl AKIAIOSF --include='*.yml' --include='*.env' .",
             "ci/nightly-upload.yml",
             "ops/backup-to-s3.sh",
             "",
-            "$ aws iam get-access-key-last-used --access-key-id AKIAI4Q7XXXXXXXXXXXX",
+            "$ aws iam get-access-key-last-used --access-key-id AKIAIOSFODNN7EXAMPLE",
             "  LastUsedDate:  2026-09-08T02:00:11Z",
             "  ServiceName:   s3",
             "  Region:        eu-west-2",
