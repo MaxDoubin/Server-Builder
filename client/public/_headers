@@ -37,12 +37,24 @@
   # browsers that never implemented frame-ancestors.
   X-Frame-Options: DENY
 
-  # No page here asks for a camera, a mic, or a location, so refuse for this
-  # document and every embed. interest-cohort is the historical FLoC opt-out,
-  # kept because some crawlers and scanners still look for it; browsing-topics
-  # is the API that actually replaced it. Unknown feature names are ignored by
-  # the parser, so listing both is safe.
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=(), browsing-topics=()
+  # No page here asks for a camera, a mic, a location, a payment sheet, or any
+  # of the device APIs below (client/src has no use of WebUSB, Web Serial,
+  # Web Bluetooth, WebHID, Web MIDI, screen capture, motion sensors, WebXR or
+  # WebAuthn assertions), so refuse them for this document and every embed.
+  # Clipboard and audio are deliberately NOT listed: several pages copy to the
+  # clipboard and several play sound. interest-cohort is the historical
+  # FLoC opt-out, kept because some crawlers and scanners still look for it;
+  # browsing-topics is the API that actually replaced it. Unknown feature names
+  # are ignored by the parser, so listing both is safe.
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), publickey-credentials-get=(), interest-cohort=(), browsing-topics=()
+
+  # Put this site in its own browsing context group. A window another origin
+  # opened, or one this site opens, then has no handle on it (no opener
+  # reference, no cross-window timing side channels). Nothing here uses
+  # window.open or a popup flow, and every outbound link already carries
+  # noopener, so nothing depends on the opener. COEP is left off on purpose:
+  # it is not needed for this and would block the Google Fonts stylesheet.
+  Cross-Origin-Opener-Policy: same-origin
 
   # Content-Security-Policy. Directive by directive:
   #
@@ -95,10 +107,18 @@
   #                             client-side state, no cookies and no
   #                             localStorage. Loading is only half of it: the
   #                             reports need the connect-src entry below.
-  #   style-src                 Tailwind ships a stylesheet, but framer-motion
-  #                             and GSAP animate by writing element.style on
-  #                             every frame, which counts as inline style. The
-  #                             Google Fonts origin serves the @font-face sheet.
+  #   style-src                 Tailwind ships a stylesheet. 'unsafe-inline' is
+  #                             here because the prerendered HTML itself carries
+  #                             inline styles: three <style> blocks on every page
+  #                             (client/index.html) and style="" attributes in
+  #                             the blog figures (8 on one post). Scripts writing
+  #                             element.style through the CSSOM, as framer-motion
+  #                             and GSAP do, are NOT blocked by style-src, so they
+  #                             are not the reason. To drop 'unsafe-inline': hash
+  #                             the three <style> blocks and move the figure
+  #                             style="" attributes into classes. Scripts stay
+  #                             locked down either way. The Google Fonts origin
+  #                             serves the @font-face sheet.
   #   font-src                  the font files themselves come from gstatic.
   #                             data: covers any inlined face.
   #   img-src                   own images plus data: (inlined SVG/PNG) and
