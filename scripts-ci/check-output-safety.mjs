@@ -65,17 +65,24 @@ const LD_BLOCK = /<script\s+type="application\/ld\+json"\s*>([\s\S]*?)<\/script>
 /** A start tag and its attribute text. Text between tags never matches: code samples
  *  escape "<", so a quoted href="javascript:..." in a post is not inside a tag. */
 const TAG = /<([a-zA-Z][\w:-]*)\b([^<>]*)>/g;
-const URL_ATTR = /\s(href|src|action|formaction|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
-const BAD_SCHEME = /^[\s\u0000-\u001f]*(javascript|vbscript|data\s*:\s*text\/html)/i;
+const URL_ATTR = /\s(href|src|action|formaction|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))/gi;
+const BAD_SCHEME = /^[\u0000- ]*(javascript|vbscript|data:text\/html)/i;
 const BAD_ELEMENT = /<(iframe|object|embed|form|base)[\s>/]/gi;
 
-/** Decode the few entities an attacker would use to hide a scheme. */
-const decode = (s) =>
+/**
+ * What a browser would make of an attribute value: decode the entities an
+ * attacker would use to hide a scheme, then drop ASCII tab, carriage return and
+ * line feed wherever they sit. The URL parser removes those anywhere in the
+ * string, so java&#x09;script:alert(1) is a javascript: URL, while a test that
+ * only forgives whitespace at the front would call it clean.
+ */
+const normalize = (s) =>
   s
     .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d)))
     .replace(/&colon;/gi, ":")
-    .replace(/&tab;|&newline;/gi, "");
+    .replace(/&tab;|&newline;/gi, "")
+    .replace(/[\t\n\r]/g, "");
 
 const problems = [];
 let pages = 0;
@@ -103,7 +110,7 @@ for (const file of htmlFiles(DIST)) {
   for (const tag of html.matchAll(TAG)) {
     for (const m of tag[2].matchAll(URL_ATTR)) {
       urls += 1;
-      const value = decode(m[2] ?? m[3] ?? "");
+      const value = normalize(m[2] ?? m[3] ?? m[4] ?? "");
       if (BAD_SCHEME.test(value)) {
         problems.push(`${rel}: ${m[1]}="${value.slice(0, 60)}" is a script-capable URL`);
       }
