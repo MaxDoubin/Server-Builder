@@ -39,8 +39,12 @@ jobs:
     name: Typecheck
     runs-on: ubuntu-latest
     steps:
+      # Nothing in this job pushes or fetches over the network, so the token
+      # does not need to sit in .git/config while pull request code runs.
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -60,7 +64,10 @@ jobs:
 
       - name: Install dependencies
         if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund
+        # --ignore-scripts: no dependency's install script runs on the runner.
+        # The root package.json has none, and esbuild takes its binary from the
+        # platform package either way, so the build is the same.
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: tsc --noEmit
         run: npx tsc --noEmit
@@ -77,8 +84,12 @@ jobs:
     name: Build and checks
     runs-on: ubuntu-latest
     steps:
+      # Nothing in this job pushes or fetches over the network, so the token
+      # does not need to sit in .git/config while pull request code runs.
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -94,7 +105,10 @@ jobs:
 
       - name: Install dependencies
         if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund
+        # --ignore-scripts: no dependency's install script runs on the runner.
+        # The root package.json has none, and esbuild takes its binary from the
+        # platform package either way, so the build is the same.
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       # Cheap, and it needs no build output, so run it before the slow step.
       - name: Image budget

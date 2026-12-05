@@ -108,7 +108,10 @@ jobs:
 
       - name: Install dependencies
         if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund
+        # --ignore-scripts: no dependency's install script runs on the runner.
+        # The root package.json has none, and esbuild takes its binary from the
+        # platform package either way, so the build is the same.
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       # The build writes the sitemap of exactly this commit, which is what
       # Cloudflare publishes. Reading the live sitemap instead would depend on
