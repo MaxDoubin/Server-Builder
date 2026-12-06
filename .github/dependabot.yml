@@ -1,0 +1,31 @@
+# Version updates. Monthly and grouped on purpose: this is a one-person site
+# with a PR-per-change habit, and a weekly stream of single-package PRs would
+# bury the changes that matter. Each ecosystem opens at most one PR a month
+# (limit 3 covers the occasional split into minor and major).
+#
+# Security alerts are a repository setting, not something this file turns on.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # The workflows use only GitHub's own actions pinned to a major tag. This
+  # keeps those tags current and is where a switch to commit SHAs would be
+  # proposed from.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns:
+          - "*"
