@@ -89,19 +89,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the pushed commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Two commits of history so HEAD^..HEAD is a diff.
           fetch-depth: 2
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}
@@ -153,7 +153,7 @@ jobs:
       - name: Restore the previous deploy's sitemap
         if: github.event_name != 'workflow_dispatch'
         id: previous
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .indexnow
           key: indexnow-sitemap-none
@@ -219,7 +219,7 @@ jobs:
 
       - name: Save the baseline
         if: github.event_name == 'push'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .indexnow
           key: indexnow-sitemap-${{ github.run_id }}
