@@ -63,10 +63,12 @@ function* htmlFiles(dir) {
 
 const LD_BLOCK = /<script\s+type="application\/ld\+json"\s*>([\s\S]*?)<\/script>/gi;
 /** A start tag and its attribute text. Text between tags never matches: code samples
- *  escape "<", so a quoted href="javascript:..." in a post is not inside a tag. */
-const TAG = /<([a-zA-Z][\w:-]*)\b([^<>]*)>/g;
+ *  escape "<", so a quoted href="javascript:..." in a post is not inside a tag. Quoted
+ *  values are consumed whole, so a ">" inside one (title=">") does not end the tag early
+ *  and hide the attributes after it. */
+const TAG = /<([a-zA-Z][\w:-]*)\b((?:[^<>"']|"[^"]*"|'[^']*')*)>/g;
 const URL_ATTR = /\s(href|src|action|formaction|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+))/gi;
-const BAD_SCHEME = /^[\u0000- ]*(javascript|vbscript|data:text\/html)/i;
+const BAD_SCHEME = /^[\x00-\x20]*(?:(?:javascript|vbscript):|data:text\/html)/i;
 const BAD_ELEMENT = /<(iframe|object|embed|form|base)[\s>/]/gi;
 
 /**
