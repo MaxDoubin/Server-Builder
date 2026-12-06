@@ -17,3 +17,24 @@ __pycache__/
 
 # Workflow agents check out isolated worktrees here; they are not part of the site.
 .claude/worktrees/
+
+# Secrets and local files that must never be committed. A search of the whole
+# history (December 2026) found none ever committed; this keeps it that way.
+# The throwaway keys under scripts-ci/toolkit-tests/fixtures belong to the
+# certificate, SSH and JWT tools' tests and stay trackable (last rule).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+*.sql
+*.bak
+*.har
+*.log
+.vscode/
+.idea/
+.claude/settings.local.json
+!scripts-ci/toolkit-tests/fixtures/**
