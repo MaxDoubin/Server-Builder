@@ -11,6 +11,14 @@ updates:
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3
+    # Major versions (React 19, Tailwind 4, Vite 8, Zod 4, plugin-react 6) are
+    # migrations, not patches: each one changes how the site builds or renders
+    # and needs a person to read the changelog and look at the pages. They are
+    # done on purpose, in their own PR, not as something a bot proposes.
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
     groups:
       npm-minor-and-patch:
         update-types:
