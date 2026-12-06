@@ -48,6 +48,11 @@
  * Event-handler attributes and unhashed inline scripts are check-csp-hash's
  * job and are not repeated here.
  *
+ * This is a lint, not a sanitizer. It catches the ways markup gets into a post
+ * by accident and the ordinary ways of hiding a scheme; the CSP in _headers is
+ * what actually refuses to run it. A gap here is a reason to extend this file,
+ * not a hole in the site.
+ *
  * Usage: node scripts-ci/check-output-safety.mjs [dir]   (after npm run build)
  *        dir defaults to dist/public
  */
@@ -76,19 +81,51 @@ const BAD_ELEMENTS = new Set(["iframe", "object", "embed", "form", "base"]);
 const BAD_SCHEME = /^[\x00-\x20]*(?:(?:javascript|vbscript):|data:text\/html)/i;
 
 /**
- * What a browser would make of an attribute value: decode the entities an
- * attacker would use to hide a scheme, then drop ASCII tab, carriage return and
- * line feed wherever they sit. The URL parser removes those anywhere in the
- * string, so java&#x09;script:alert(1) is a javascript: URL, while a test that
- * only forgives whitespace at the front would call it clean.
+ * Named character references that matter when reading a URL. There is no named
+ * reference for an ASCII letter or digit, so the only characters an attacker
+ * can hide behind a name in "javascript:", "vbscript:" or "data:text/html" are
+ * the punctuation and whitespace below (":" and "/" are the ones in those
+ * schemes and media type; tab and newline are stripped by the URL parser).
+ * The rest are here so that a decoded "&" or quote is not mistaken for text.
+ * A name that is not in the table is left as written, which is what a browser
+ * does with an unknown reference.
  */
-const normalize = (s) =>
-  s
-    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&colon;/gi, ":")
-    .replace(/&tab;|&newline;/gi, "")
-    .replace(/[\t\n\r]/g, "");
+const NAMED = {
+  colon: ":", sol: "/", Tab: "\t", NewLine: "\n", period: ".", comma: ",", semi: ";",
+  lpar: "(", rpar: ")", equals: "=", quest: "?", num: "#", percnt: "%", plus: "+",
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: String.fromCharCode(0xa0),
+};
+/** The few references a browser decodes even without the closing semicolon. */
+const LEGACY = new Set(["amp", "lt", "gt", "quot", "nbsp"]);
+
+/**
+ * Decode character references once, in a single pass, as a browser does in an
+ * attribute value. One pass matters: "&amp;colon;" is the text "&colon;", not a
+ * colon, and decoding in several passes would turn it into one. A numeric
+ * reference outside Unicode, or a surrogate, or zero, becomes U+FFFD instead of
+ * throwing.
+ */
+function decodeEntities(s) {
+  return s.replace(/&(?:#[xX]([0-9a-fA-F]+)|#([0-9]+)|([A-Za-z][A-Za-z0-9]*));?/g, (whole, hex, dec, name) => {
+    if (name !== undefined) {
+      const ch = NAMED[name];
+      return ch !== undefined && (whole.endsWith(";") || LEGACY.has(name)) ? ch : whole;
+    }
+    const cp = hex !== undefined ? parseInt(hex, 16) : parseInt(dec, 10);
+    return cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)
+      ? String.fromCharCode(0xfffd)
+      : String.fromCodePoint(cp);
+  });
+}
+
+/**
+ * What a browser would make of an attribute value: decode the character
+ * references, then drop ASCII tab, carriage return and line feed wherever they
+ * sit. The URL parser removes those anywhere in the string, so
+ * java&#x09;script:alert(1) is a javascript: URL, while a test that only
+ * forgives whitespace at the front would call it clean.
+ */
+const normalize = (s) => decodeEntities(s).replace(/[\t\n\r]/g, "");
 
 const problems = [];
 let pages = 0;
