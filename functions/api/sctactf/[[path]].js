@@ -17,7 +17,14 @@ const CODE_ALPHABET = "ACDEFGHJKLMNPQRTUVWXY3479"; // no O/0, I/1, S/5, B/8
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      // Function responses do not pass through client/public/_headers, so this
+      // has to be set here. The body is always JSON, never something to sniff.
+      "x-content-type-options": "nosniff",
+      ...extra,
+    },
   });
 
 const bad = (reason, status = 400) => json({ ok: false, reason }, status);
@@ -336,6 +343,8 @@ export async function onRequest(context) {
 
     return json({ ok: false, reason: `No route ${method} /api/sctactf/${route}` }, 404);
   } catch (err) {
-    return json({ ok: false, reason: "Server error: " + (err && err.message ? err.message : String(err)) }, 500);
+    // The message can carry SQL or table names, so it goes to the log, not to the browser.
+    console.error("sctactf api error", route, err && err.message ? err.message : String(err));
+    return json({ ok: false, reason: "Server error. Try again in a moment." }, 500);
   }
 }
