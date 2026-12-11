@@ -1,7 +1,7 @@
 -- South CTA CTF  ·  Cloudflare D1 schema
 -- Apply in the Cloudflare dashboard: D1, the sctactf database, Console, paste, Execute.
 -- Or:  wrangler d1 execute sctactf --remote --file=schema.sql
--- Safe to run more than once. (The config table also holds a 'secret' row: the Function
+-- Safe to run more than once. (The config table also holds a "secret" row: the Function
 -- creates it at random the first time someone gets in, and it never leaves the database.)
 
 CREATE TABLE IF NOT EXISTS config (
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS teams (
 );
 
 -- A view-only code for a projector or an observer. It can read the board and nothing else.
--- A code is unique across teams AND dashboards; the Function checks both tables before it
+-- A code is unique across teams AND dashboards, the Function checks both tables before it
 -- assigns one.
 CREATE TABLE IF NOT EXISTS dashboards (
   id         TEXT PRIMARY KEY,
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS challenges (
   flag        TEXT NOT NULL,
   ignore_case INTEGER NOT NULL DEFAULT 1,
   visible     INTEGER NOT NULL DEFAULT 1,
-  -- 1 = no flag: the team presses a button and gets the points. flag is '' for these.
+  -- 1 = no flag: the team presses a button and gets the points. flag is "" for these.
   click       INTEGER NOT NULL DEFAULT 0,
   created_at  INTEGER NOT NULL
 );
