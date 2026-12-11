@@ -31,6 +31,8 @@ __pycache__/
 *.pfx
 .npmrc
 *.sql
+# ...except the CTF's schema and example seed, which are source, not dumps.
+!sctactf/*.sql
 *.bak
 *.har
 *.log

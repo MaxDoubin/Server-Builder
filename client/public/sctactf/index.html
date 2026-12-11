@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>South CTA CTF</title>
+<meta name="description" content="Live scoreboard for the South CTA capture-the-flag event. Join with your team code and submit flags.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@600;700;900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky header with live status, tabbed body. The board is a cumulative-score
+   chart above a ranked table; challenges are a category-grouped grid of submit cards. */
+:root{
+  color-scheme: light;
+  --bg:#eceef2;
+  --surface:#ffffff;
+  --surface-2:#f5f7fa;
+  --ink:#141820;
+  --muted:#5c6572;
+  --line:#d5dae1;
+  --line-soft:#e5e9ee;
+  --accent:#2a4fd6;
+  --accent-ink:#ffffff;
+  --accent-soft:#e2e9fd;
+  --good:#0f7a48;
+  --good-soft:#dbf2e6;
+  --bad:#b32d2d;
+  --bad-soft:#fbe4e4;
+  --warn:#8a5a00;
+  --warn-soft:#fbeed2;
+  --gold:#b2860f;
+  --silver:#78818f;
+  --bronze:#9c5f2c;
+  --shadow:0 1px 2px rgba(20,24,32,.06), 0 8px 24px -12px rgba(20,24,32,.18);
+  --font-display:'Chivo','Helvetica Neue',Arial,sans-serif;
+  --font-body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --font-mono:'IBM Plex Mono','SFMono-Regular',Menlo,Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#0f1217;
+    --surface:#171b22;
+    --surface-2:#1d222b;
+    --ink:#e7eaf0;
+    --muted:#99a3b1;
+    --line:#2b323d;
+    --line-soft:#232932;
+    --accent:#7d97ff;
+    --accent-ink:#0f1217;
+    --accent-soft:#1d2742;
+    --good:#4cc98b;
+    --good-soft:#102e1f;
+    --bad:#f0787d;
+    --bad-soft:#381b1d;
+    --warn:#d9a640;
+    --warn-soft:#352a12;
+    --gold:#d8a93a;
+    --silver:#9aa4b2;
+    --bronze:#c2854f;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0f1217;
+  --surface:#171b22;
+  --surface-2:#1d222b;
+  --ink:#e7eaf0;
+  --muted:#99a3b1;
+  --line:#2b323d;
+  --line-soft:#232932;
+  --accent:#7d97ff;
+  --accent-ink:#0f1217;
+  --accent-soft:#1d2742;
+  --good:#4cc98b;
+  --good-soft:#102e1f;
+  --bad:#f0787d;
+  --bad-soft:#381b1d;
+  --warn:#d9a640;
+  --warn-soft:#352a12;
+  --gold:#d8a93a;
+  --silver:#9aa4b2;
+  --bronze:#c2854f;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.7);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--font-body);font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+
+header.top{position:sticky;top:0;z-index:40;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0}
+.brand{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 220px}
+.brand h1{font-size:21px;font-weight:900;letter-spacing:-.01em;line-height:1.15;overflow-wrap:anywhere}
+.brand .sub{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.status-cluster{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.pill.live{background:var(--good-soft);color:var(--good);border-color:color-mix(in srgb,var(--good) 30%,transparent)}
+.pill.frozen{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.pill.closed{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}
+.pill.team{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.pill.live .dot{animation:blip 2s ease-in-out infinite}
+@keyframes blip{0%,100%{opacity:1}50%{opacity:.25}}
+.clock{font-family:var(--font-mono);font-size:12px;font-variant-numeric:tabular-nums}
+
+nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;cursor:pointer;padding:9px 12px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs button:hover{color:var(--ink)}
+
+main{padding:20px 0 64px}
+section[hidden]{display:none}
+.stack{display:flex;flex-direction:column;gap:18px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line-soft)}
+.card-head h2{font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.card-head .note{font-size:12.5px;color:var(--muted)}
+.card-body{padding:16px}
+
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:620px){.podium{grid-template-columns:1fr}}
+.pod{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.pod::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--medal)}
+.pod .place{font-family:var(--font-display);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--medal)}
+.pod .nm{font-family:var(--font-display);font-size:19px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.pod .pts{font-family:var(--font-mono);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
+.pod .meta{font-size:12px;color:var(--muted)}
+
+.tablewrap{overflow-x:auto}
+table.board{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.board th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.board td{padding:11px 12px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+table.board tr:last-child td{border-bottom:0}
+.rank{font-family:var(--font-mono);font-weight:600;font-size:15px;width:1%;white-space:nowrap}
+.rank.r1{color:var(--gold)}.rank.r2{color:var(--silver)}.rank.r3{color:var(--bronze)}
+.tname{display:flex;align-items:center;gap:9px;font-weight:600;min-width:160px}
+.swatch{width:9px;height:22px;border-radius:3px;flex:none}
+.you{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:2px 6px;border-radius:4px}
+td.pts{font-family:var(--font-mono);font-weight:600;font-size:16px;text-align:right;white-space:nowrap}
+td.num{font-family:var(--font-mono);text-align:right;color:var(--muted);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line-soft);color:var(--muted)}
+.chip.first{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 30%,transparent)}
+
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .grid{stroke:var(--line-soft);stroke-width:1}
+.chart .axis{fill:var(--muted);font-size:11px;font-family:var(--font-mono)}
+.chart .line{fill:none;stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+.chart .endlabel{font-family:var(--font-display);font-size:11.5px;font-weight:700}
+
+.catgroup{display:flex;flex-direction:column;gap:10px}
+.cathead{display:flex;align-items:center;gap:10px;margin-top:4px}
+.cathead h3{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cathead .rule{flex:1;height:1px;background:var(--line)}
+.grid-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.ch{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:9px;box-shadow:var(--shadow)}
+.ch.solved{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+.ch-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ch-title{font-family:var(--font-display);font-size:16px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.ptbadge{font-family:var(--font-mono);font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);white-space:nowrap;flex:none}
+.ch-desc{font-size:13.5px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.ch-solvers{font-size:12px;color:var(--muted)}
+.submit-row{display:flex;gap:6px}
+input[type="text"],input[type="number"],input[type="datetime-local"],textarea,select{background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
+input[type="text"]:focus,textarea:focus{background:var(--surface)}
+.submit-row input{font-family:var(--font-mono);font-size:13px}
+button.go{background:var(--accent);color:var(--accent-ink);border:0;border-radius:7px;padding:8px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
+button.go:hover{filter:brightness(1.08)}
+button.go:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap}
+button.ghost:hover{background:var(--surface-2)}
+button.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.msg{font-size:12.5px;font-weight:600}
+.msg.ok{color:var(--good)}
+.msg.err{color:var(--bad)}
+.solvedbar{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--good);background:var(--good-soft);border-radius:7px;padding:8px 10px}
+
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.field.wide{grid-column:1/-1}
+.row-list{display:flex;flex-direction:column;gap:8px}
+.lrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:8px}
+.lrow .grow{flex:1 1 180px;min-width:0}
+.lrow .nm{font-weight:600;overflow-wrap:anywhere}
+.lrow .sm{font-size:12px;color:var(--muted)}
+code.codechip{font-family:var(--font-mono);font-size:14px;font-weight:600;letter-spacing:.12em;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 9px}
+.inline-actions{display:flex;gap:6px;flex-wrap:wrap}
+.hintbox{font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:8px;padding:10px 12px}
+.checkline{display:flex;align-items:flex-start;gap:8px;font-size:13.5px}
+.checkline input{width:auto;margin-top:4px;flex:none}
+.logline{font-family:var(--font-mono);font-size:12px;padding:6px 12px;border-bottom:1px solid var(--line-soft);display:flex;gap:10px;flex-wrap:wrap}
+.logline:last-child{border-bottom:0}
+.logline .t{color:var(--muted);white-space:nowrap}
+.logline .v{color:var(--bad);overflow-wrap:anywhere}
+
+.empty{text-align:center;color:var(--muted);padding:34px 16px;font-size:14px}
+.empty strong{display:block;color:var(--ink);font-family:var(--font-display);font-size:17px;margin-bottom:4px}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r);background:var(--warn-soft);color:var(--warn);font-size:13.5px;font-weight:500;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}
+.banner.bad{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}
+.joinbox{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.joinbox .field{flex:1 1 200px}
+
+body.projector header.top nav.tabs,
+body.projector .no-proj{display:none}
+body.projector{font-size:17px}
+body.projector .wrap{max-width:1500px}
+body.projector table.board td{padding:15px 14px}
+body.projector .tname{font-size:22px}
+body.projector td.pts{font-size:24px}
+body.projector .rank{font-size:22px}
+body.projector .pod .nm{font-size:26px}
+body.projector .pod .pts{font-size:38px}
+body.projector .brand h1{font-size:30px}</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <div class="brand">
+        <h1 id="evName">South CTA CTF</h1>
+        <div class="sub" id="evSub">Loading the scoreboard…</div>
+      </div>
+      <div class="status-cluster">
+        <span class="pill live" id="statusPill"><span class="dot"></span><span id="statusText">Loading</span></span>
+        <span class="clock" id="clock"></span>
+        <span class="pill team no-proj" id="teamPill" hidden></span>
+        <button class="ghost no-proj" id="projBtn" type="button">Projector</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" id="tabs">
+      <button type="button" role="tab" id="tab-board" aria-selected="true">Scoreboard</button>
+      <button type="button" role="tab" id="tab-play" aria-selected="false">Challenges</button>
+      <button type="button" role="tab" id="tab-admin" aria-selected="false">Admin</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="view-board" class="stack">
+    <div id="boardBanner"></div>
+    <div class="podium" id="podium"></div>
+    <div class="card" id="chartCard" hidden>
+      <div class="card-head"><h2>Score over time</h2><span class="note" id="chartNote"></span></div>
+      <div class="card-body"><svg class="chart" id="chart" viewBox="0 0 860 230" role="img" aria-label="Cumulative points per team over time"></svg></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Standings</h2><span class="note" id="boardNote"></span></div>
+      <div class="tablewrap">
+        <table class="board">
+          <thead>
+            <tr><th>#</th><th>Team</th><th style="text-align:right">Solves</th><th style="text-align:right">Points</th><th style="text-align:right">Last solve</th></tr>
+          </thead>
+          <tbody id="boardBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="boardEmpty" hidden><strong>No teams yet</strong>Add teams in the Admin tab, then hand out their join codes.</div>
+    </div>
+  </section>
+
+  <section id="view-play" class="stack" hidden>
+    <div class="card" id="joinCard">
+      <div class="card-head"><h2>Your team</h2><span class="note">Enter the join code your teacher gave you</span></div>
+      <div class="card-body">
+        <div class="joinbox">
+          <div class="field">
+            <label for="joinCode">Join code</label>
+            <input type="text" id="joinCode" placeholder="e.g. K4T9" autocomplete="off" spellcheck="false" style="font-family:var(--font-mono);letter-spacing:.14em;text-transform:uppercase">
+          </div>
+          <button class="go" id="joinBtn" type="button">Join team</button>
+        </div>
+        <div class="msg err" id="joinMsg" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div id="playBanner"></div>
+    <div id="challengeList" class="stack"></div>
+  </section>
+
+  <section id="view-admin" class="stack" hidden>
+
+    <div class="card" id="lockCard">
+      <div class="card-head"><h2>Organiser</h2><span class="note">Only you have this passphrase</span></div>
+      <div class="card-body">
+        <div class="joinbox">
+          <div class="field">
+            <label for="adminKey">Passphrase</label>
+            <input type="password" id="adminKey" autocomplete="current-password" placeholder="Set as the ADMIN_KEY secret">
+          </div>
+          <button class="go" id="unlockBtn" type="button">Unlock</button>
+        </div>
+        <div class="msg err" id="lockMsg" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div id="adminPanel" hidden class="stack">
+
+      <div class="card">
+        <div class="card-head"><h2>Event</h2><span class="note">Everyone sees these</span></div>
+        <div class="card-body stack">
+          <div class="formgrid">
+            <div class="field"><label for="cfgName">Event name</label><input type="text" id="cfgName" placeholder="South CTA CTF"></div>
+            <div class="field"><label for="cfgSub">Subtitle</label><input type="text" id="cfgSub" placeholder="Period 3"></div>
+            <div class="field"><label for="cfgEnds">Ends at (optional)</label><input type="datetime-local" id="cfgEnds"></div>
+          </div>
+          <div class="checkline"><input type="checkbox" id="cfgOpen"><label for="cfgOpen">Submissions open</label></div>
+          <div class="checkline"><input type="checkbox" id="cfgFreeze"><label for="cfgFreeze">Freeze the public board. Teams keep scoring, but everyone except you sees the standings as they were the moment you froze it.</label></div>
+          <div><button class="go" id="cfgSave" type="button">Save event settings</button> <span class="msg" id="cfgMsg"></span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Teams</h2><span class="note" id="teamCount"></span></div>
+        <div class="card-body stack">
+          <div class="joinbox">
+            <div class="field"><label for="newTeam">Team name</label><input type="text" id="newTeam" placeholder="Null Pointers"></div>
+            <button class="go" id="addTeam" type="button">Add team</button>
+          </div>
+          <div class="row-list" id="teamList"></div>
+          <div class="hintbox">Hand each team its code. A student opens this page, types the code once on the Challenges tab, and that browser remembers it.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Challenges</h2><span class="note" id="chalCount"></span></div>
+        <div class="card-body stack">
+          <div class="formgrid">
+            <div class="field"><label for="nTitle">Title</label><input type="text" id="nTitle" placeholder="Base64 Breakfast"></div>
+            <div class="field"><label for="nCat">Category</label><input type="text" id="nCat" placeholder="Crypto" list="catlist"><datalist id="catlist"></datalist></div>
+            <div class="field"><label for="nPts">Points</label><input type="number" id="nPts" value="100" min="0" step="5"></div>
+            <div class="field wide"><label for="nDesc">Description</label><textarea id="nDesc" rows="3" placeholder="What the team has to do. Paste ciphertext, a link or a hint here."></textarea></div>
+            <div class="field wide"><label for="nFlag">Flag</label><input type="text" id="nFlag" placeholder="flag{sunny_side_up}" style="font-family:var(--font-mono)"></div>
+          </div>
+          <div class="checkline"><input type="checkbox" id="nCase" checked><label for="nCase">Ignore capitalisation when checking</label></div>
+          <div><button class="go" id="addChal" type="button">Add challenge</button> <span class="msg" id="chalMsg"></span></div>
+          <div class="row-list" id="chalList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Wrong guesses</h2><span class="note">Only you can read these</span></div>
+        <div class="card-body" style="padding:0"><div id="attemptLog"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Reset</h2><span class="note">Clears scores, keeps teams and challenges</span></div>
+        <div class="card-body">
+          <button class="ghost danger" id="resetBtn" type="button">Clear every solve and wrong guess</button>
+          <span class="msg" id="resetMsg"></span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
