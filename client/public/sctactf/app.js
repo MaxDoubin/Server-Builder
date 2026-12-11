@@ -14,11 +14,11 @@ var DASH_COLORS = ["#7d97ff","#4cc98b","#ff9a5c","#c78bff","#4cc3e8","#e6c14a","
 
 var S = {
   config:{}, teams:[], dashboards:[], challenges:[], solves:[], attempts:[],
+  mine:null,       // this team's own solves while the board is frozen (the server sends them then)
   role:null,       // null (the code screen), "team", "dashboard" or "admin"
   code:null,       // the code this device entered
   token:"",        // the server's proof that this code already got in once
   myTeam:null,     // {id, name} when role is "team"
-  mine:null,       // this team's own solves while the board is frozen (the shared list hides them)
   dashName:"",
   tab:"board",
   loaded:false, lastError:null,
@@ -39,8 +39,8 @@ function stateSig(){
     S.solves.map(function(x){ return x.teamId+":"+x.chalId+":"+x.at; }).sort().join(","),
     S.teams.map(function(t){ return t.id+":"+t.name+":"+(t.code||""); }).join(","),
     S.dashboards.map(function(d){ return d.id+":"+d.name+":"+(d.code||""); }).join(","),
-    S.challenges.map(function(c){ return [c.id,c.title,c.category,c.points,c.visible,c.click,c.flag||"",c.ignoreCase,c.description||""].join(":"); }).join(","),
-    S.mine ? S.mine.map(function(x){ return x.chalId; }).sort().join(",") : "-",
+    S.challenges.map(function(c){ return [c.id,c.title,c.category,c.points,c.visible,c.click?1:0,c.flag||"",c.ignoreCase,c.description||""].join(":"); }).join(","),
+    S.mine ? S.mine.map(function(x){ return x.chalId+":"+x.at; }).sort().join(",") : "-",
     JSON.stringify(S.config),
     S.attempts.length + ":" + (S.attempts[0] ? S.attempts[0].at : 0),
     S.lastError || "",
@@ -57,6 +57,14 @@ function snapshotDrafts(){
     else if(el.value) out[el.id] = {v: el.value, all:false};
   });
   return out;
+}
+
+/* What this team has solved. While the board is frozen the public solves stop at the freeze,
+   so the server sends the team's own list separately and the play view goes by that. */
+function mySolves(){
+  if(!S.myTeam) return [];
+  if(S.mine) return S.mine;
+  return S.solves.filter(function(s){ return s.teamId === S.myTeam.id; });
 }
 
 function $(id){ return document.getElementById(id); }
@@ -96,8 +104,8 @@ function saveSession(){
 /* Leaving wipes what this device knew, including the page itself: an organiser who
    walks away must not leave flags and codes sitting in hidden parts of the page. */
 function signOut(why){
-  S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.mine = null; S.dashName = "";
-  S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = [];
+  S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
+  S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
   S.enterMsg = why || "";
   cfgDirty = false;
@@ -147,11 +155,11 @@ function applyState(d){
   S.dashboards = d.dashboards || [];
   S.challenges = d.challenges || [];
   S.solves = d.solves || [];
+  S.mine = Array.isArray(d.mine) ? d.mine : null;
   if(d.attempts) S.attempts = d.attempts;
   if(d.me && d.me.kind === "team" && S.myTeam && (d.me.name !== S.myTeam.name || d.me.id !== S.myTeam.id)){
     S.myTeam = {id: d.me.id, name: d.me.name}; saveSession();
   }
-  if(d.me && d.me.kind === "team") S.mine = d.me.solves || null;
   if(d.me && d.me.kind === "dashboard" && d.me.name !== S.dashName){ S.dashName = d.me.name; saveSession(); }
   S.loaded = true;
 }
@@ -214,12 +222,6 @@ function teamColor(id){
   return pal[(i<0?0:i) % pal.length];
 }
 function myTeamId(){ return S.myTeam ? S.myTeam.id : null; }
-// What this team has solved. Normally that is read off the shared list, but a frozen board
-// leaves recent solves out of it, so the server sends this team its own list as well.
-function mySolves(){
-  if(!S.myTeam) return [];
-  return S.mine || S.solves.filter(function(s){ return s.teamId === S.myTeam.id; });
-}
 function visibleChallenges(){ return S.challenges.filter(function(c){ return c.visible !== 0; }); }
 
 // The server already applied the freeze cut to the public feed, so these are the solves to show.
@@ -677,7 +679,6 @@ async function sendFlag(c, flag, btn, idleText, msg, inp){
       var p = Number(res.data.points)||0;
       say("msg ok", "Correct. +" + p + (p===1?" point.":" points."));
       if(inp) inp.value = "";
-      if(res.data.mine) S.mine = res.data.mine;
       if(res.data.state){ applyState(res.data.state); lastSig = stateSig(); render(); }
       else pull();
     } else {
