@@ -14,6 +14,7 @@ var DASH_COLORS = ["#7d97ff","#4cc98b","#ff9a5c","#c78bff","#4cc3e8","#e6c14a","
 
 var S = {
   config:{}, teams:[], dashboards:[], challenges:[], solves:[], attempts:[],
+  mine:null,       // this team's own solves while the board is frozen (the server sends them then)
   role:null,       // null (the code screen), "team", "dashboard" or "admin"
   code:null,       // the code this device entered
   token:"",        // the server's proof that this code already got in once
@@ -38,7 +39,8 @@ function stateSig(){
     S.solves.map(function(x){ return x.teamId+":"+x.chalId+":"+x.at; }).sort().join(","),
     S.teams.map(function(t){ return t.id+":"+t.name+":"+(t.code||""); }).join(","),
     S.dashboards.map(function(d){ return d.id+":"+d.name+":"+(d.code||""); }).join(","),
-    S.challenges.map(function(c){ return [c.id,c.title,c.category,c.points,c.visible,c.flag||"",c.ignoreCase,c.description||""].join(":"); }).join(","),
+    S.challenges.map(function(c){ return [c.id,c.title,c.category,c.points,c.visible,c.click?1:0,c.flag||"",c.ignoreCase,c.description||""].join(":"); }).join(","),
+    S.mine ? S.mine.map(function(x){ return x.chalId+":"+x.at; }).sort().join(",") : "-",
     JSON.stringify(S.config),
     S.attempts.length + ":" + (S.attempts[0] ? S.attempts[0].at : 0),
     S.lastError || "",
@@ -55,6 +57,14 @@ function snapshotDrafts(){
     else if(el.value) out[el.id] = {v: el.value, all:false};
   });
   return out;
+}
+
+/* What this team has solved. While the board is frozen the public solves stop at the freeze,
+   so the server sends the team's own list separately and the play view goes by that. */
+function mySolves(){
+  if(!S.myTeam) return [];
+  if(S.mine) return S.mine;
+  return S.solves.filter(function(s){ return s.teamId === S.myTeam.id; });
 }
 
 function $(id){ return document.getElementById(id); }
@@ -95,7 +105,7 @@ function saveSession(){
    walks away must not leave flags and codes sitting in hidden parts of the page. */
 function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
-  S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = [];
+  S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
   S.enterMsg = why || "";
   cfgDirty = false;
@@ -145,6 +155,7 @@ function applyState(d){
   S.dashboards = d.dashboards || [];
   S.challenges = d.challenges || [];
   S.solves = d.solves || [];
+  S.mine = Array.isArray(d.mine) ? d.mine : null;
   if(d.attempts) S.attempts = d.attempts;
   if(d.me && d.me.kind === "team" && S.myTeam && (d.me.name !== S.myTeam.name || d.me.id !== S.myTeam.id)){
     S.myTeam = {id: d.me.id, name: d.me.name}; saveSession();
@@ -600,7 +611,7 @@ function renderPlay(){
     var bar = document.createElement("div"); bar.className = "lrow no-proj";
     var g = document.createElement("div"); g.className = "grow";
     var n = document.createElement("div"); n.className = "nm"; n.textContent = "Playing as " + S.myTeam.name;
-    var myS = S.solves.filter(function(x){ return x.teamId === S.myTeam.id; });
+    var myS = mySolves();
     var sm = document.createElement("div"); sm.className = "sm";
     sm.textContent = nSolvesText(myS.length) + "  ·  "
       + nPoints(myS.reduce(function(a,x){ return a+(Number(x.points)||0); }, 0));
@@ -681,7 +692,7 @@ async function sendFlag(c, flag, btn, idleText, msg, inp){
 
 function challengeCard(c){
   var mine = S.myTeam;
-  var solvedByMe = !!(mine && S.solves.some(function(s){ return s.chalId===c.id && s.teamId===mine.id; }));
+  var solvedByMe = !!(mine && mySolves().some(function(s){ return s.chalId===c.id; }));
   var solvers = S.solves.filter(function(s){ return s.chalId===c.id; });
   var fb = firstBloodFor(c.id);
   var pts = Number(c.points)||0;

@@ -126,6 +126,22 @@ async function publicState(db) {
   };
 }
 
+/**
+ * While the board is frozen, the public feed hides every solve after the freeze, the team's
+ * own included. A team still needs to know what it has solved, or its play view would keep
+ * offering challenges it already has. So a team gets its own solves alongside, as `mine`.
+ * It is only its own: the frozen standings for everyone else stay exactly as they were.
+ */
+async function withMine(db, payload, teamId) {
+  const c = payload.config || {};
+  if (!(c.freeze && c.frozenAt) || !teamId) return payload;
+  const rows = await db
+    .prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, at FROM solves WHERE team_id = ?")
+    .bind(teamId)
+    .all();
+  return { ...payload, mine: rows.results };
+}
+
 /** Everything, for the Admin tab: codes, flags, hidden challenges, wrong guesses. */
 async function adminState(db) {
   const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR] = await db.batch([
@@ -329,6 +345,8 @@ export async function onRequest(context) {
         })));
       }
       const me = r.who.kind === "team" ? { kind: "team", id: r.who.id, name: r.who.name } : { kind: "dashboard", name: r.who.name };
+      // The shared cache entry never carries one team's solves; they are added per request.
+      if (r.who.kind === "team") payload = await withMine(db, payload, r.who.id);
       return json({ me, ...payload });
     }
 
@@ -379,7 +397,7 @@ export async function onRequest(context) {
           .prepare("INSERT OR IGNORE INTO solves (team_id, challenge_id, points, at) VALUES (?, ?, ?, ?)")
           .bind(team.id, chal.id, chal.points, Date.now())
           .run();
-        return json({ ok: true, points: chal.points, state: await publicState(db) });
+        return json({ ok: true, points: chal.points, state: await withMine(db, await publicState(db), team.id) });
       }
       if (!guess) return bad("Type a flag first.");
 
@@ -413,7 +431,7 @@ export async function onRequest(context) {
       ]);
 
       // Hand back fresh state so the solver sees it immediately, ahead of the cache.
-      return json({ ok: true, points: chal.points, state: await publicState(db) });
+      return json({ ok: true, points: chal.points, state: await withMine(db, await publicState(db), team.id) });
     }
 
     /* ---------- admin ---------- */
