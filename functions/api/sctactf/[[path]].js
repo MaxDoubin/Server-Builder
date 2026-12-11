@@ -126,6 +126,19 @@ async function publicState(db) {
   };
 }
 
+/**
+ * A team's own solves, unfiltered. While the board is frozen the shared payload hides every
+ * solve made after the freeze, including from the team that made it, so its own devices
+ * would keep offering a challenge it already has. Each team is told its own truth separately.
+ */
+async function ownSolves(db, teamId) {
+  const r = await db
+    .prepare("SELECT challenge_id AS chalId, points, at FROM solves WHERE team_id = ?")
+    .bind(teamId)
+    .all();
+  return r.results;
+}
+
 /** Everything, for the Admin tab: codes, flags, hidden challenges, wrong guesses. */
 async function adminState(db) {
   const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR] = await db.batch([
@@ -163,8 +176,20 @@ export async function onRequest(context) {
   const route = segs.join("/");
   const method = request.method.toUpperCase();
 
+  // This API is for the page on this origin and nothing else. A browser attaches Origin to
+  // every cross-site POST, and a JSON content type forces a preflight that fails because
+  // no CORS headers are ever sent. Together they stop another website from using a
+  // visitor's browser to fire requests here, for example to burn a classroom's wrong-code
+  // allowance. Codes travel in the request itself, never in a cookie, so there is no
+  // ambient login for a forged request to borrow in the first place.
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) return bad("Cross-site requests are not accepted.", 403);
+
   let body = {};
   if (method === "POST") {
+    if (!/^application\/json\b/i.test(request.headers.get("content-type") || "")) {
+      return bad("Send JSON.", 415);
+    }
     const declared = Number(request.headers.get("content-length") || 0);
     if (declared > MAX_BODY) return bad("That request is too large.", 413);
     const text = await request.text();
@@ -295,6 +320,14 @@ export async function onRequest(context) {
 
   const TABLES = { team: "teams", dashboard: "dashboards" };
 
+  /** The reply to a solve: fresh state, so the solver sees it at once, ahead of the cache. */
+  async function scored(teamId, pts) {
+    const state = await publicState(db);
+    const reply = { ok: true, points: pts, state };
+    if (state.config && state.config.freeze) reply.mine = await ownSolves(db, teamId);
+    return reply;
+  }
+
   try {
     /* ---------- anyone with a code ---------- */
 
@@ -329,6 +362,7 @@ export async function onRequest(context) {
         })));
       }
       const me = r.who.kind === "team" ? { kind: "team", id: r.who.id, name: r.who.name } : { kind: "dashboard", name: r.who.name };
+      if (me.kind === "team" && payload.config && payload.config.freeze) me.solves = await ownSolves(db, r.who.id);
       return json({ me, ...payload });
     }
 
@@ -379,7 +413,7 @@ export async function onRequest(context) {
           .prepare("INSERT OR IGNORE INTO solves (team_id, challenge_id, points, at) VALUES (?, ?, ?, ?)")
           .bind(team.id, chal.id, chal.points, Date.now())
           .run();
-        return json({ ok: true, points: chal.points, state: await publicState(db) });
+        return json(await scored(team.id, chal.points));
       }
       if (!guess) return bad("Type a flag first.");
 
@@ -412,8 +446,7 @@ export async function onRequest(context) {
           .bind(team.id, chal.id, chal.points, Date.now()),
       ]);
 
-      // Hand back fresh state so the solver sees it immediately, ahead of the cache.
-      return json({ ok: true, points: chal.points, state: await publicState(db) });
+      return json(await scored(team.id, chal.points));
     }
 
     /* ---------- admin ---------- */
