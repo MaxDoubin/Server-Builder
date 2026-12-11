@@ -1,16 +1,21 @@
--- Example teams and challenges, for trying the board out. Safe to skip entirely.
+-- Example teams, a dashboard and challenges, for trying the board out. Safe to skip entirely.
 --
--- THIS REPOSITORY IS PUBLIC. The flags below are throwaway examples and are meant
--- to be read. Never commit a real event's flags here. Add real challenges through
--- the Admin tab on the live site, which writes them straight to D1.
+-- THIS REPOSITORY IS PUBLIC. Every code and flag below is a throwaway example and is meant
+-- to be read. Never load this file into the database of a real event: anyone could read
+-- these codes and join as a team. Never commit a real event's flags or codes here either.
+-- Add real teams, dashboards and challenges through the Admin tab on the live site, which
+-- writes them straight to D1.
 --
 -- Flags live only in the challenges table and are never sent to a student's browser.
 
 INSERT OR REPLACE INTO teams (id, name, code, created_at) VALUES
-  ('t01', 'Null Pointers',   'R7KD', 1765310000000),
-  ('t02', 'Segfault Squad',  'M3QX', 1765310001000),
-  ('t03', 'The Packet Rats', 'V9TL', 1765310002000),
-  ('t04', 'Rubber Duckies',  'H4NP', 1765310003000);
+  ('t01', 'Null Pointers',   'R7KDMQ', 1765310000000),
+  ('t02', 'Segfault Squad',  'M3QXTA', 1765310001000),
+  ('t03', 'The Packet Rats', 'V9TLHC', 1765310002000),
+  ('t04', 'Rubber Duckies',  'H4NPWE', 1765310003000);
+
+INSERT OR REPLACE INTO dashboards (id, name, code, created_at) VALUES
+  ('d01', 'Front whiteboard', 'WALL77', 1765310000000);
 
 INSERT OR REPLACE INTO challenges (id, title, category, points, description, flag, ignore_case, visible, created_at) VALUES
   ('ch01', 'Caesar Salad', 'Crypto', 50,

@@ -217,3 +217,6 @@
 # answers /sctactf with a 308 to /sctactf/; the rule states it so check-spa-routes sees a
 # parent for /sctactf/index.
 /sctactf /sctactf/ 301
+# Short alias, easier to say out loud in a classroom.
+/ctf /sctactf/ 301
+/ctf/ /sctactf/ 301
