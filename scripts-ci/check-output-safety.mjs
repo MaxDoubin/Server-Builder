@@ -78,7 +78,15 @@ function* htmlFiles(dir) {
 
 const URL_ATTRS = new Set(["href", "src", "action", "formaction", "xlink:href"]);
 const BAD_ELEMENTS = new Set(["iframe", "object", "embed", "form", "base"]);
-const BAD_SCHEME = /^[\x00-\x20]*(?:(?:javascript|vbscript):|data:text\/html)/i;
+/**
+ * A script-capable URL scheme at the start of the value, after any leading
+ * control characters and spaces (the URL parser trims them). "javascript:" and
+ * "vbscript:" need their colon, so a relative link such as javascript-guide.html
+ * is fine. For "data:" the whitespace after the colon is allowed too: the data
+ * URL processor trims whitespace around the media type, so "data: text/html,..."
+ * is the same document as "data:text/html,...".
+ */
+const BAD_SCHEME = /^[\x00-\x20]*(?:(?:javascript|vbscript):|data:[\x00-\x20]*text\/html)/i;
 
 /**
  * Named character references that matter when reading a URL. There is no named
