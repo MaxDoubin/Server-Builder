@@ -307,6 +307,14 @@ jobs:
       - name: CSP script hash
         run: node scripts-ci/check-csp-hash.mjs
 
+      # Posts are markdown with raw HTML allowed and every page carries JSON-LD
+      # built from post text. This fails on a raw "<" in a JSON-LD block (it can
+      # close the script early), a javascript: or data:text/html URL attribute,
+      # and a real iframe, object, embed, form or base element. The CSP would
+      # contain any of them; this says so before it has to.
+      - name: Output safety
+        run: node scripts-ci/check-output-safety.mjs
+
       # A fixed element is viewport chrome, and print has no viewport: the
       # browser drops it on page one of the printout and leaves it there.
       # Printing a post used to come out with the site header across the top,

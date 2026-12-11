@@ -155,6 +155,20 @@ function esc(str: string | null | undefined): string {
 }
 
 /*
+  Serialize a value for the body of a <script type="application/ld+json">.
+
+  JSON.stringify leaves "<" alone, and an HTML parser ends a script element at
+  the first "</script" it meets, whatever JSON string it sits in. A post title
+  or excerpt containing "</script><script>..." would close the block early.
+  Escaping "<" as \u003c is still valid JSON, parses back to the same string,
+  and cannot form "</script" or "<!--". Every structured-data block goes
+  through this instead of calling JSON.stringify directly.
+*/
+function ldJson(value: unknown, _replacer?: null, space?: number): string {
+  return JSON.stringify(value, null, space).replace(/</g, "\\u003c");
+}
+
+/*
   Make a value safe to interpolate into a String.replace replacement.
 
   The second argument of String.replace is not a plain string. A dollar in it
@@ -642,7 +656,7 @@ function breadcrumbSchema(relDir: string, title: string): string {
   });
 
   return `<script type="application/ld+json">
-${JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items })}
+${ldJson({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items })}
 </script>`;
 }
 
@@ -798,7 +812,7 @@ async function prerenderPost(
     : undefined;
 
   const schema = `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BlogPosting",
   "@id": url,
@@ -819,7 +833,7 @@ ${JSON.stringify({
 })}
 </script>
 <script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -843,7 +857,7 @@ ${JSON.stringify({
   */
   const dateStr = formatPostDate(post.date);
   const updatedStr = post.updated
-    ? ` · Rewritten <time datetime="${post.updated}">${formatPostDate(post.updated)}</time>`
+    ? ` · Rewritten <time datetime="${esc(post.updated)}">${formatPostDate(post.updated)}</time>`
     : "";
   const readMins = Math.max(1, Math.ceil(post.wordCount / 200));
   // Point each tag at its topic hub where one exists. Every tag on every
@@ -885,7 +899,7 @@ ${JSON.stringify({
     .map((x) => x.p);
 
   const link = (p: (typeof postIndex)[number]) =>
-    `<a href="${SITE_URL}/blog/${p.slug}">${esc(p.title)}</a>`;
+    `<a href="${SITE_URL}/blog/${esc(p.slug)}">${esc(p.title)}</a>`;
 
   const neighbourNav =
     older || newer
@@ -903,9 +917,9 @@ ${JSON.stringify({
   const rootContent = `
 <main>
   <a href="${SITE_URL}/blog">← Back to Blog</a>
-  <img src="${post.coverImage}" alt="${esc(post.title)}" width="800" height="320" />
+  <img src="${esc(post.coverImage)}" alt="${esc(post.title)}" width="800" height="320" />
   <article>
-    <time datetime="${post.date}">${dateStr}</time>${updatedStr} · ${readMins} min read
+    <time datetime="${esc(post.date)}">${dateStr}</time>${updatedStr} · ${readMins} min read
     <h1>${esc(post.title)}</h1>
     <p>${esc(post.excerpt)}</p>
     <nav>${tagLinks}</nav>
@@ -991,7 +1005,7 @@ async function main(): Promise<void> {
 
   // ── blog list ──
   const blogListSchema = `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "Blog",
   "@id": `${SITE_URL}/blog`,
@@ -1019,7 +1033,7 @@ ${JSON.stringify({
     ${posts
       .map(
         (p) =>
-          `<li><a href="${SITE_URL}/blog/${p.slug}">${esc(p.title)}</a>: <span>${esc(p.excerpt)}</span></li>`,
+          `<li><a href="${SITE_URL}/blog/${esc(p.slug)}">${esc(p.title)}</a>: <span>${esc(p.excerpt)}</span></li>`,
       )
       .join("\n    ")}
   </ul>
@@ -1048,7 +1062,7 @@ ${JSON.stringify({
     order for this index, so the list Google reads is the list a reader sees.
   */
   const nclIndexSchema = `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "National Cyber League category guides",
@@ -1319,7 +1333,7 @@ ${[...NCL_GUIDE_DATA]
     disagree.
   */
   const faqSchema = `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "@id": `${SITE_URL}/faq#faq`,
@@ -1650,7 +1664,7 @@ ${JSON.stringify({
   <ul>${postIndex
     .map(
       (p) =>
-        `<li><a href="${SITE_URL}/blog/${p.slug}">${esc(p.title)}</a> (${esc(formatPostDate(p.date))}): ${esc(p.excerpt)}</li>`,
+        `<li><a href="${SITE_URL}/blog/${esc(p.slug)}">${esc(p.title)}</a> (${esc(formatPostDate(p.date))}): ${esc(p.excerpt)}</li>`,
     )
     .join("\n    ")}</ul>
   ${backLinks([["/blog", "Field Notes"], ["/topics", "Topics"], ["/paths", "Reading paths"]])}
@@ -2133,7 +2147,7 @@ ${q.choices.map((c) => `        <li>${esc(c)}</li>`).join("\n")}
     const quizSchema =
       guide && guide.quiz.length
         ? `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "Quiz",
   name: `${guide.category} self-check`,
@@ -2172,7 +2186,7 @@ ${JSON.stringify({
       canonical: url,
       rootContent: guideContent,
       schema: `${quizSchema}<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -2196,7 +2210,7 @@ ${JSON.stringify({
     description: practiceDescription,
     canonical: `${SITE_URL}/practice`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Practice",
@@ -2307,7 +2321,7 @@ ${PRACTICE_SURFACES.filter((surface) => surface.group === group)
     description: capturesIndexDescription,
     canonical: `${SITE_URL}/capture`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Packet capture exercises",
@@ -2355,7 +2369,7 @@ ${CAPTURES.map(
       description: `${capture.tagline} A ${capture.difficulty} packet analysis exercise with ${capture.questions.length} questions.`,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: capture.title,
@@ -2370,7 +2384,7 @@ ${JSON.stringify({
   author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: "Max Doubin" },
 })}
 </script><script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -2413,7 +2427,7 @@ ${capture.questions.map((question) => `    <li>${esc(question.prompt)}</li>`).jo
     description: labsIndexDescription,
     canonical: `${SITE_URL}/labs`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Hands-on Linux and networking labs",
@@ -2460,7 +2474,7 @@ ${LABS.map(
       description: `${lab.tagline} A hands-on ${lab.difficulty} lab in a simulated Linux shell.`,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: lab.title,
@@ -2475,7 +2489,7 @@ ${JSON.stringify({
   author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: "Max Doubin" },
 })}
 </script><script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -2526,7 +2540,7 @@ ${
     description: handshakeDescription,
     canonical: `${SITE_URL}/handshake`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Protocol handshakes",
@@ -2601,7 +2615,7 @@ ${handshake.notes.map((note) => `  <p>${esc(note)}</p>`).join("\n")}`,
     description: todayDescription,
     canonical: `${SITE_URL}/today`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "CollectionPage",
   name: "Today",
@@ -2658,7 +2672,7 @@ ${JSON.stringify({
     description: restoreDescription,
     canonical: `${SITE_URL}/restore`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "You have backups, not restores",
@@ -2728,7 +2742,7 @@ ${item.copies.map((c) => `      <li>${esc(c.name)}: ${esc(c.medium)}, every ${c.
     description: routeDescription,
     canonical: `${SITE_URL}/route`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Longest prefix wins",
@@ -2783,7 +2797,7 @@ ${table.routes.map((route) => `      <li>${prefixOf(route)} via ${esc(route.next
     description: mtuDescription,
     canonical: `${SITE_URL}/mtu`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Ping works and the transfer hangs",
@@ -2854,7 +2868,7 @@ ${path.hops.map((hop) => `      <li>${esc(hop.name)}, MTU ${hop.mtu}${hop.blocks
     description: vlanDescription,
     canonical: `${SITE_URL}/vlan`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The frame that arrived untagged",
@@ -2945,7 +2959,7 @@ ${path.options.map((option) => `      <li>${esc(option.claim)}</li>`).join("\n")
     description: cacheDescription,
     canonical: `${SITE_URL}/cache`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The page that showed somebody else's name",
@@ -3061,7 +3075,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}</li>`).join("\n")
     description: spaceDescription,
     canonical: `${SITE_URL}/space`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "No space left on device",
@@ -3182,7 +3196,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}</li>`).join("\n")
     description: alertsDescription,
     canonical: `${SITE_URL}/alerts`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The graph crossed the line",
@@ -3298,7 +3312,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option === right
     description: loadDescription,
     canonical: `${SITE_URL}/load`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Forty, and idle",
@@ -3411,7 +3425,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: throttleDescription,
     canonical: `${SITE_URL}/throttle`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Thirty percent, and stalling",
@@ -3524,7 +3538,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: portsDescription,
     canonical: `${SITE_URL}/ports`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Out of ports",
@@ -3638,7 +3652,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: limitsDescription,
     canonical: `${SITE_URL}/limits`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Too many open files",
@@ -3747,7 +3761,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: freeDescription,
     canonical: `${SITE_URL}/free`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Two hundred megabytes free",
@@ -3858,7 +3872,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: ndotsDescription,
     canonical: `${SITE_URL}/ndots`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Ten queries for one name",
@@ -3952,7 +3966,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: shmDescription,
     canonical: `${SITE_URL}/shm`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Bus error",
@@ -4051,7 +4065,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: inoDescription,
     canonical: `${SITE_URL}/inotify`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "No space left",
@@ -4175,7 +4189,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: atDescription,
     canonical: `${SITE_URL}/atime`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The read that wrote",
@@ -4305,7 +4319,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: ngDescription,
     canonical: `${SITE_URL}/nagle`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Eight bytes, forty four milliseconds",
@@ -4439,7 +4453,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: amDescription,
     canonical: `${SITE_URL}/argmax`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Argument list too long",
@@ -4577,7 +4591,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: elDescription,
     canonical: `${SITE_URL}/eloop`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "There is no loop",
@@ -4710,7 +4724,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: pbDescription,
     canonical: `${SITE_URL}/pipebuf`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Two writers, one line",
@@ -4849,7 +4863,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: umDescription,
     canonical: `${SITE_URL}/umask`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "A ceiling, not a request",
@@ -4965,7 +4979,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: pssDescription,
     canonical: `${SITE_URL}/pss`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Four processes, one copy",
@@ -5087,7 +5101,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: spDescription,
     canonical: `${SITE_URL}/sparse`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "A gigabyte in one block",
@@ -5214,7 +5228,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: apDescription,
     canonical: `${SITE_URL}/append`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Two writers, one offset",
@@ -5333,7 +5347,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: mpDescription,
     canonical: `${SITE_URL}/mapped`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Three boundaries, three outcomes",
@@ -5460,7 +5474,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: fsDescription,
     canonical: `${SITE_URL}/fdset`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "One descriptor too many",
@@ -5621,7 +5635,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: pcDescription,
     canonical: `${SITE_URL}/pagecache`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The cache you cannot drop",
@@ -5764,7 +5778,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: odDescription,
     canonical: `${SITE_URL}/odirect`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Three alignments, one errno",
@@ -5895,7 +5909,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: rpDescription,
     canonical: `${SITE_URL}/reuseport`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Even is not stable",
@@ -6034,7 +6048,7 @@ ${rows.map((row) => `      <tr>${row.map((cell) => `<td>${esc(String(cell))}</td
     description: abDescription,
     canonical: `${SITE_URL}/afterburner`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "Dataset",
   name: "Three Apple Afterburner cards, measured",
@@ -6186,7 +6200,7 @@ ${abTable(
     description: mtDescription,
     canonical: `${SITE_URL}/malloctrim`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The memory you freed and still hold",
@@ -6333,7 +6347,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: exDescription,
     canonical: `${SITE_URL}/exit`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "One byte, two kinds of news",
@@ -6467,7 +6481,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: sgDescription,
     canonical: `${SITE_URL}/signals`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "A thousand sent, one arrived",
@@ -6605,7 +6619,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: lkDescription,
     canonical: `${SITE_URL}/locks`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Three locks, one file",
@@ -6733,7 +6747,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: ocDescription,
     canonical: `${SITE_URL}/overcommit`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Half a machine",
@@ -6855,7 +6869,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: twDescription,
     canonical: `${SITE_URL}/timewait`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Still a minute",
@@ -6982,7 +6996,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: rcDescription,
     canonical: `${SITE_URL}/rcvbuf`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Tuned smaller",
@@ -7099,7 +7113,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: fdDescription,
     canonical: `${SITE_URL}/fds`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Too many open files",
@@ -7219,7 +7233,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: wbDescription,
     canonical: `${SITE_URL}/writeback`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Not written down",
@@ -7335,7 +7349,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: ctDescription,
     canonical: `${SITE_URL}/conntrack`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Table full",
@@ -7445,7 +7459,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: retransDescription,
     canonical: `${SITE_URL}/retrans`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Fifteen, and there were four",
@@ -7549,7 +7563,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: maxDescription,
     canonical: `${SITE_URL}/maxstartups`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Connection refused",
@@ -7657,7 +7671,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: neighDescription,
     canonical: `${SITE_URL}/neigh`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Neighbor table overflow",
@@ -7762,7 +7776,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: startlimitDescription,
     canonical: `${SITE_URL}/startlimit`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The service gave up",
@@ -7876,7 +7890,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: keepaliveDescription,
     canonical: `${SITE_URL}/keepalive`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Six minutes of silence",
@@ -7980,7 +7994,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: backlogDescription,
     canonical: `${SITE_URL}/backlog`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The server is idle and the connections are timing out",
@@ -8082,7 +8096,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: leasesDescription,
     canonical: `${SITE_URL}/leases`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Forty minutes dark",
@@ -8196,7 +8210,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option.id === ri
     description: natDescription,
     canonical: `${SITE_URL}/nat`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "It works from outside",
@@ -8303,7 +8317,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option === right
     description: unitsDescription,
     canonical: `${SITE_URL}/units`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "It started before the thing it needs",
@@ -8435,7 +8449,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option === right
     description: oomDescription,
     canonical: `${SITE_URL}/oom`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Which process does the OOM killer kill?",
@@ -8557,7 +8571,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}${option === right
     description: clockDescription,
     canonical: `${SITE_URL}/clock`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Four errors, none of which says the word time",
@@ -8669,7 +8683,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}</li>`).join("\n")
     description: retryDescription,
     canonical: `${SITE_URL}/retry`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Three retries, four layers",
@@ -8759,7 +8773,7 @@ ${chain.options.map((option) => `      <li>${esc(option.claim)}</li>`).join("\n"
     description: patchDescription,
     canonical: `${SITE_URL}/patch`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The queue is sorted wrong",
@@ -8836,7 +8850,7 @@ ${byPriority(PATCH_FINDINGS).map((finding) => `    <li>${esc(finding.product)}, 
     description: permissionsDescription,
     canonical: `${SITE_URL}/permissions`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "The first class that matches",
@@ -8916,7 +8930,7 @@ ${item.options.map((option) => `      <li>${esc(option.claim)}</li>`).join("\n")
     description: logsDescription,
     canonical: `${SITE_URL}/logs`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Read the log",
@@ -8968,7 +8982,7 @@ ${LOGS.map((item) => `  <article>
     description: transferDescription,
     canonical: `${SITE_URL}/transfer`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Why the transfer is slow",
@@ -9035,7 +9049,7 @@ ${TRANSFERS.map((item) => {
     description: glossaryDescription,
     canonical: `${SITE_URL}/glossary`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "DefinedTermSet",
   name: "Glossary",
@@ -9084,7 +9098,7 @@ ${term.confusion ? `    <p>What people get wrong: ${esc(term.confusion)}</p>` : 
     description: arrayDescription,
     canonical: `${SITE_URL}/array`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "WebApplication",
   name: "Array calculator",
@@ -9159,7 +9173,7 @@ ${ARRAY_CONFIGS.map((config) => `    <li>${esc(config.label)}: ${esc(config.note
     description: allocateIndexDescription,
     canonical: `${SITE_URL}/allocate`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "IPv4 address plan exercises",
@@ -9207,7 +9221,7 @@ ${PLANS.map(
       description: `${plan.tagline} A ${plan.difficulty} IPv4 address plan exercise on ${plan.block}.`,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: plan.title,
@@ -9222,7 +9236,7 @@ ${JSON.stringify({
   author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: "Max Doubin" },
 })}
 </script><script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -9272,7 +9286,7 @@ ${plan.requirements
     description: chainDescription,
     canonical: `${SITE_URL}/chain`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Certificate chain validation",
@@ -9348,7 +9362,7 @@ ${CHAIN_CASES.map(
     description: resolveDescription,
     canonical: `${SITE_URL}/resolve`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "DNS resolution walkthrough",
@@ -9430,7 +9444,7 @@ ${DNS_CASES.map(
     description: firewallIndexDescription,
     canonical: `${SITE_URL}/firewall`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "iptables firewall exercises",
@@ -9478,7 +9492,7 @@ ${FIREWALL.map(
       description: `${exercise.tagline} A ${exercise.difficulty} iptables exercise with a rule-by-rule match trace.`,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: exercise.title,
@@ -9493,7 +9507,7 @@ ${JSON.stringify({
   author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: "Max Doubin" },
 })}
 </script><script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -9543,7 +9557,7 @@ ${exercise.expectations
     description: triageDescription,
     canonical: `${SITE_URL}/triage`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: "Phishing triage inbox",
@@ -9628,7 +9642,7 @@ ${TRIAGE_MESSAGES.map(
     description: challengesIndexDescription,
     canonical: `${SITE_URL}/challenges`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Capture the flag challenges",
@@ -9675,7 +9689,7 @@ ${CHALLENGES.map(
       description: `${challenge.tagline} A ${challenge.difficulty} ${challenge.category.toLowerCase()} challenge with the artifact printed in the page.`,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: challenge.title,
@@ -9691,7 +9705,7 @@ ${JSON.stringify({
   author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: "Max Doubin" },
 })}
 </script><script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -9756,7 +9770,7 @@ ${
     description: scenarioIndexDescription,
     canonical: `${SITE_URL}/scenarios`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Branching incident scenarios",
@@ -9812,7 +9826,7 @@ ${SCENARIOS.map(
       description: `${scenario.tagline} A branching ${DIFFICULTY_LABEL[scenario.difficulty].toLowerCase()} incident scenario with ${scenario.endings.length} endings and ${pathCount(scenario).toLocaleString("en-GB")} routes.`,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: scenario.title,
@@ -9828,7 +9842,7 @@ ${JSON.stringify({
   author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: "Max Doubin" },
 })}
 </script><script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -9893,7 +9907,7 @@ ${
       tags. Ordered as TOOLS is ordered, which is the order the page renders.
     */
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Browser tools for networking and security",
@@ -9928,7 +9942,7 @@ ${TOOLS.map(
       description: tool.blurb,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: tool.name,
@@ -9956,7 +9970,7 @@ ${JSON.stringify({
 })}
 </script>
 <script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -10017,8 +10031,8 @@ ${JSON.stringify({
     const list = tagged
       .map(
         (p) =>
-          `      <li><a href="${SITE_URL}/blog/${p.slug}">${esc(p.title)}</a> ` +
-          `<time datetime="${p.date}">${p.date}</time> <span>${esc(p.excerpt)}</span></li>`,
+          `      <li><a href="${SITE_URL}/blog/${esc(p.slug)}">${esc(p.title)}</a> ` +
+          `<time datetime="${esc(p.date)}">${esc(p.date)}</time> <span>${esc(p.excerpt)}</span></li>`,
       )
       .join("\n");
     await writePage(`topics/${topic.tag}`, base, {
@@ -10026,7 +10040,7 @@ ${JSON.stringify({
       description: topic.description,
       canonical: url,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "CollectionPage",
   name: topic.title,
@@ -10046,7 +10060,7 @@ ${JSON.stringify({
 })}
 </script>
 <script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -10163,7 +10177,7 @@ ${TAG_PAGES.map(
       `and ${rackDeviceCount} devices across ${RACKS.length} rack elevations with the vendor figures and datasheet pages behind them.`,
     canonical: `${SITE_URL}/data`,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "DataCatalog",
   name: "Max Doubin open rack data",
@@ -10278,7 +10292,7 @@ ${EXAMS.map(
         of these pages already links in its body.
       */
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: `${exam.name} ${exam.code} exam objectives`,
@@ -10363,7 +10377,7 @@ ${JSON.stringify({
     <ul>${matched
       .map(
         (post: { slug: string; title: string }) =>
-          `<li><a href="${SITE_URL}/blog/${post.slug}">${esc(post.title)}</a></li>`,
+          `<li><a href="${SITE_URL}/blog/${esc(post.slug)}">${esc(post.title)}</a></li>`,
       )
       .join("\n      ")}</ul>`
     }
@@ -10397,7 +10411,7 @@ ${JSON.stringify({
           to put there even if it did.
         */
         schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "LearningResource",
   name: `${domain.name}, ${exam.name} ${exam.code}`,
@@ -10434,7 +10448,7 @@ ${JSON.stringify({
 ${matched
   .map(
     (post) =>
-      `    <li><a href="${SITE_URL}/blog/${post.slug}">${esc(post.title)}</a> <span>${esc(post.excerpt)}</span></li>`,
+      `    <li><a href="${SITE_URL}/blog/${esc(post.slug)}">${esc(post.title)}</a> <span>${esc(post.excerpt)}</span></li>`,
   )
   .join("\n")}
   </ul>
@@ -10472,7 +10486,7 @@ ${matched
     canonical: `${SITE_URL}/racks`,
     rootContent: rackListContent,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Rack library",
@@ -10533,7 +10547,7 @@ ${JSON.stringify({
       canonical: url,
       rootContent: body,
       schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: `${rack.name} rack elevation`,
@@ -10618,7 +10632,7 @@ ${JSON.stringify({
     canonical: `${SITE_URL}/gear`,
     rootContent: gearContent,
     schema: `<script type="application/ld+json">
-${JSON.stringify({
+${ldJson({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Hardware catalog",
