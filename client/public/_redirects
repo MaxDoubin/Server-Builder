@@ -212,3 +212,11 @@
 # outside link working, and it has to stay: Google will re-crawl to the new
 # canonical, but bookmarks and other people's links do not update.
 /practise  /practice  301
+
+# The CTF scoreboard is a static page at /sctactf/ (client/public/sctactf). Pages already
+# answers /sctactf with a 308 to /sctactf/; the rule states it so check-spa-routes sees a
+# parent for /sctactf/index.
+/sctactf /sctactf/ 301
+# Short alias, easier to say out loud in a classroom.
+/ctf /sctactf/ 301
+/ctf/ /sctactf/ 301

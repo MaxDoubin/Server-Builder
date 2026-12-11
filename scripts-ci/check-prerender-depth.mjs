@@ -59,11 +59,26 @@ function bodyText(html) {
     .trim();
 }
 
+/**
+ * Pages that are not part of the React site: a classroom tool under
+ * client/public, copied into dist untouched. They render nothing until their own
+ * script runs and are noindex, so there is no crawler to serve and no root to
+ * measure. A ratchet like the other gates' lists: an entry that no longer
+ * exists in the build fails, so the list cannot outlive the page.
+ */
+const NOT_SITE_PAGES = new Set(["sctactf/index.html"]);
+
 const thin = [];
+const exemptSeen = new Set();
 let checked = 0;
 
 for (const file of walk(DIST)) {
   const rel = path.relative(DIST, file);
+  const relPosix = rel.split(path.sep).join("/");
+  if (NOT_SITE_PAGES.has(relPosix)) {
+    exemptSeen.add(relPosix);
+    continue;
+  }
   const text = bodyText(readFileSync(file, "utf8"));
 
   if (text === null) {
@@ -78,6 +93,12 @@ for (const file of walk(DIST)) {
         `    Give the route a rootContent in script/prerender.ts. Pages in the\n` +
         `    STANDALONE list read theirs from STANDALONE_CONTENT, keyed by dir.`,
     );
+  }
+}
+
+for (const entry of NOT_SITE_PAGES) {
+  if (!exemptSeen.has(entry)) {
+    thin.push(`${entry}: listed in NOT_SITE_PAGES but not in the build. Remove it from the list.`);
   }
 }
 
