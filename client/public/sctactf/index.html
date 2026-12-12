@@ -439,8 +439,9 @@ body.dash main.wrap{max-width:none;padding:clamp(14px,2.2vh,30px) clamp(16px,2.6
           <div class="field"><label for="newAdmin">Admin name</label><input type="text" id="newAdmin" placeholder="Who is this code for" maxlength="60"></div>
           <button class="go" id="addAdmin" type="button">Add admin</button>
         </div>
+        <div class="checkline" id="newAdminSuperLine" hidden><input type="checkbox" id="newAdminSuper"><label for="newAdminSuper">Super admin: can also add and remove admin codes</label></div>
         <div class="row-list" id="adminList"></div>
-        <div class="hintbox">An admin code opens everything: every flag, every code, every setting. Give one only to someone running the event with you, and keep it hard to guess. Only your own code, the one set in Cloudflare, can add or remove admins, so this card is hidden from them.</div>
+        <div class="hintbox">An admin code opens everything: every flag, every code, every setting. Give one only to someone running the event with you. Ordinary admins cannot see this card. A super admin can add and remove ordinary admins. Only the owner code, the one set in Cloudflare, can make or change a super admin.</div>
       </div>
     </div>
 

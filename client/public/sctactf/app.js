@@ -14,8 +14,8 @@ var DASH_COLORS = ["#7d97ff","#4cc98b","#ff9a5c","#c78bff","#4cc3e8","#e6c14a","
 
 var S = {
   config:{}, teams:[], dashboards:[], challenges:[], solves:[], attempts:[],
-  admins:[],       // extra admin codes; only the owner's code is sent these
-  root:false,      // signed in with the owner's code (the ADMIN_KEY secret), not an extra one
+  admins:[],       // the admin codes this admin may manage (none for an ordinary admin)
+  level:"admin",   // "owner" (the ADMIN_KEY secret), "super" or "admin"
   mine:null,       // this team's own solves while the board is frozen (the server sends them then)
   role:null,       // null (the code screen), "team", "dashboard" or "admin"
   code:null,       // the code this device entered
@@ -41,7 +41,7 @@ function stateSig(){
     S.solves.map(function(x){ return x.teamId+":"+x.chalId+":"+x.at; }).sort().join(","),
     S.teams.map(function(t){ return t.id+":"+t.name+":"+(t.code||""); }).join(","),
     S.dashboards.map(function(d){ return d.id+":"+d.name+":"+(d.code||""); }).join(","),
-    (S.root ? "r" : "-") + S.admins.map(function(a){ return a.id+":"+a.name+":"+(a.code||""); }).join(","),
+    S.level + S.admins.map(function(a){ return a.id+":"+a.name+":"+(a.code||"")+":"+(a.super||0); }).join(","),
     S.challenges.map(function(c){ return [c.id,c.title,c.category,c.points,c.visible,c.click?1:0,c.flag||"",c.ignoreCase,c.description||""].join(":"); }).join(","),
     S.mine ? S.mine.map(function(x){ return x.chalId+":"+x.at; }).sort().join(",") : "-",
     JSON.stringify(S.config),
@@ -109,7 +109,7 @@ function saveSession(){
 function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
-  S.admins = []; S.root = false;
+  S.admins = []; S.level = "admin";
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
   S.enterMsg = why || "";
   cfgDirty = false;
@@ -158,7 +158,7 @@ function applyState(d){
   S.teams = d.teams || [];
   S.dashboards = d.dashboards || [];
   S.admins = d.admins || [];
-  S.root = !!d.root;
+  S.level = d.level || "admin";
   S.challenges = d.challenges || [];
   S.solves = d.solves || [];
   S.mine = Array.isArray(d.mine) ? d.mine : null;
@@ -912,11 +912,16 @@ function renderAdmin(){
   var dl2 = $("dashList"); dl2.textContent = "";
   S.dashboards.forEach(function(d){ codeRows(dl2, "dashboard", d, "View only"); });
 
-  // Extra admins are the owner's to manage, so nobody else is shown the card or the codes.
-  $("adminsCard").hidden = !S.root;
-  $("adminCount").textContent = S.admins.length + (S.admins.length===1?" extra admin":" extra admins");
+  // Admin codes are managed by the owner and by super admins. An ordinary admin is not
+  // shown the card, and the server does not send them the codes either.
+  var canAdmins = S.level === "owner" || S.level === "super";
+  $("adminsCard").hidden = !canAdmins;
+  $("newAdminSuperLine").hidden = S.level !== "owner";
+  $("adminCount").textContent = S.admins.length + (S.admins.length===1?" admin code":" admin codes");
   var al = $("adminList"); al.textContent = "";
-  if(S.root) S.admins.forEach(function(a){ codeRows(al, "admin", a, "Sees and changes everything"); });
+  if(canAdmins) S.admins.forEach(function(a){
+    codeRows(al, "admin", a, Number(a.super) === 1 ? "Super admin: can also add and remove admins" : "Sees and changes everything");
+  });
 
   var dl = $("catlist"); dl.textContent = "";
   var seen = [];
@@ -1184,7 +1189,14 @@ function wireAdd(inputId, btnId, kind, what){
 }
 wireAdd("newTeam", "addTeam", "team", "Adding the team");
 wireAdd("newDash", "addDash", "dashboard", "Adding the dashboard");
-wireAdd("newAdmin", "addAdmin", "admin", "Adding the admin");
+$("addAdmin").addEventListener("click", async function(){
+  var name = $("newAdmin").value.trim();
+  if(!name) return;
+  var res = await adminPost("/admin/admin/add", {name: name, super: $("newAdminSuper").checked});
+  if(res.data.ok){ $("newAdmin").value = ""; $("newAdminSuper").checked = false; pull(); }
+  else adminFailed("Adding the admin", res);
+});
+$("newAdmin").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); $("addAdmin").click(); } });
 
 $("addChal").addEventListener("click", async function(){
   var title = $("nTitle").value.trim(), flag = $("nFlag").value, m = $("chalMsg");

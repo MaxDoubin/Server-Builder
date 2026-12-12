@@ -8,8 +8,10 @@
  *   ADMIN_KEY  secret; the admin code, typed into the same box as every other code
  *
  * Three kinds of code, all typed into one box on the landing screen:
- *   admin      the ADMIN_KEY secret, or an extra admin code that the holder of that secret
- *              created. Opens the organiser panel.
+ *   admin      Opens the organiser panel. Three levels:
+ *                owner  the ADMIN_KEY secret. Not stored in the database. Can do everything.
+ *                super  an admin code that can also add and remove ordinary admin codes.
+ *                admin  runs the event, but cannot mint, change or remove admin codes.
  *   team       a join code for a team's devices. Sees the board, can submit flags.
  *   dashboard  a view-only code for a projector or an observer. Cannot submit.
  *
@@ -146,7 +148,7 @@ async function withMine(db, payload, teamId) {
 }
 
 /** Everything, for the Admin tab: codes, flags, hidden challenges, wrong guesses. */
-async function adminState(db, root) {
+async function adminState(db, who) {
   const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT id, name, code FROM teams ORDER BY created_at ASC"),
@@ -154,7 +156,7 @@ async function adminState(db, root) {
     db.prepare("SELECT id, title, category, points, description, flag, ignore_case AS ignoreCase, visible, click FROM challenges"),
     db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, at FROM solves"),
     db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, value, at FROM attempts ORDER BY at DESC LIMIT 100"),
-    db.prepare("SELECT id, name, code FROM admins ORDER BY created_at ASC"),
+    db.prepare("SELECT id, name, code, super FROM admins ORDER BY created_at ASC"),
   ]);
 
   let config = {};
@@ -164,9 +166,10 @@ async function adminState(db, root) {
     config,
     teams: teamsR.results,
     dashboards: dashR.results,
-    // Only the holder of ADMIN_KEY manages admins, so only they are shown the other codes.
-    root: Boolean(root),
-    admins: root ? adminsR.results : [],
+    // You are only shown the admin codes you are allowed to manage: the owner sees them all,
+    // a super admin sees the ordinary ones, an ordinary admin sees none.
+    level: who.root ? "owner" : who.super ? "super" : "admin",
+    admins: who.root ? adminsR.results : who.super ? adminsR.results.filter((x) => Number(x.super) !== 1) : [],
     challenges: chalR.results,
     solves: solvesR.results,
     attempts: attemptsR.results,
@@ -236,7 +239,7 @@ export async function onRequest(context) {
     const stmts = [db.prepare("SELECT v FROM config WHERE k = 'secret'")];
     if (wantTeam) stmts.push(db.prepare("SELECT id, name FROM teams WHERE code = ?").bind(norm));
     if (wantDash) stmts.push(db.prepare("SELECT id, name FROM dashboards WHERE code = ?").bind(norm));
-    if (wantAdmin) stmts.push(db.prepare("SELECT id, name FROM admins WHERE code = ?").bind(norm));
+    if (wantAdmin) stmts.push(db.prepare("SELECT id, name, super FROM admins WHERE code = ?").bind(norm));
     const out = await db.batch(stmts);
 
     const secret = String(out[0].results[0]?.v || "");
@@ -244,7 +247,7 @@ export async function onRequest(context) {
 
     let who = null, at = 1;
     if (kinds.includes("admin") && env.ADMIN_KEY && timingSafeEqual(typed, env.ADMIN_KEY)) {
-      who = { kind: "admin", code: typed, root: true };
+      who = { kind: "admin", code: typed, root: true, super: true };
     }
     if (wantTeam) {
       const t = out[at++].results[0];
@@ -256,7 +259,7 @@ export async function onRequest(context) {
     }
     if (wantAdmin) {
       const a = out[at++].results[0];
-      if (a && !who) who = { kind: "admin", id: a.id, name: a.name, code: norm, root: false };
+      if (a && !who) who = { kind: "admin", id: a.id, name: a.name, code: norm, root: false, super: Number(a.super) === 1 };
     }
 
     // A device that already got in is not guessing. If its code has since been replaced it
@@ -469,7 +472,7 @@ export async function onRequest(context) {
     if (route === "admin/state" && method === "GET") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
-      return json(await adminState(db, a.who.root));
+      return json(await adminState(db, a.who));
     }
 
     if (route === "admin/config" && method === "POST") {
@@ -499,15 +502,22 @@ export async function onRequest(context) {
       const a = await asAdmin();
       if (a.deny) return a.deny;
       const kind = m[1], op = m[2], table = TABLES[kind];
-      // An extra admin can run the event but cannot mint or remove admins. That stays with
-      // whoever holds ADMIN_KEY, so a leaked extra code can be revoked and cannot make more.
-      if (kind === "admin" && !a.who.root) return bad("Only the owner's admin code can manage admins.", 403);
+      // An ordinary admin can run the event but cannot mint or remove admin codes, so a
+      // leaked one can be revoked and cannot make more. A super admin manages ordinary
+      // admins. Only the owner (ADMIN_KEY) can create, change or remove a super admin.
+      if (kind === "admin" && !a.who.super) return bad("Only a super admin can manage admin codes.", 403);
 
       if (op === "add") {
         const name = cleanName(body.name);
         if (!name) return bad(`Give the ${NOUN[kind]} a name.`);
         const id = newId();
         const code = await freeCode(kind);
+        if (kind === "admin") {
+          const sup = a.who.root && body.super ? 1 : 0;
+          await db.prepare("INSERT INTO admins (id, name, code, super, created_at) VALUES (?, ?, ?, ?, ?)")
+            .bind(id, name, code, sup, Date.now()).run();
+          return json({ ok: true, admin: { id, name, code, super: sup } });
+        }
         await db.prepare(`INSERT INTO ${table} (id, name, code, created_at) VALUES (?, ?, ?, ?)`)
           .bind(id, name, code, Date.now()).run();
         return json({ ok: true, [kind]: { id, name, code } });
@@ -515,6 +525,10 @@ export async function onRequest(context) {
 
       const id = str(body.id, 40);
       if (!id) return bad(`Which ${NOUN[kind]}?`);
+      if (kind === "admin" && !a.who.root) {
+        const target = await db.prepare("SELECT super FROM admins WHERE id = ?").bind(id).first();
+        if (target && Number(target.super) === 1) return bad("Only the owner can change a super admin.", 403);
+      }
 
       if (op === "delete") {
         const stmts = [];
