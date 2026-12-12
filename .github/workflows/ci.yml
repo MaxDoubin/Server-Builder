@@ -78,7 +78,9 @@ jobs:
   # This runs that Function for real (only Cloudflare itself is stood in for)
   # through about 600 checks: who can see what, the code throttle, flags, hints,
   # files, scoring, and that a database from the first release is upgraded in
-  # place. It also holds sctactf/schema.sql to the tables the Function makes.
+  # place. It also holds sctactf/schema.sql to the tables the Function makes,
+  # and compares the answer-pattern matcher with JavaScript's own engine on
+  # thousands of random patterns.
   #
   # Its own job because it needs node:sqlite, which arrived in Node 22, and
   # because it needs nothing installed: the Function and the tests use only

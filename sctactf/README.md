@@ -156,7 +156,7 @@ still a complete challenge.
 | Option | Field | What it does |
 |---|---|---|
 | Several answers | `flag`, one per line | any line is accepted |
-| A pattern | a `flag` line starting `re:` | the whole answer must match the pattern. Follows the ignore-case setting. A pattern that could hang (a repeat inside a repeat) is refused when you save it |
+| A pattern | a `flag` line starting `re:` | the whole answer must match the pattern. Follows the ignore-case setting. See below for what a pattern may contain |
 | Forgiving wrapper | `lenient` | `sctf{abc}` also accepts `abc`, and a bare `abc` also accepts `flag{abc}` |
 | One click | `click` | no flag: pressing the button scores it |
 | Hints | `hints` | up to six, each with a cost. Opening one costs the team that many points once. Free after the team has solved the challenge |
@@ -178,6 +178,20 @@ never takes it below zero. So a 100-point challenge solved after a 15-point hint
 for that team and 100 for a team that did not need the hint, and no score can go negative.
 The `solves` in the state reply already carry each team's own value.
 
+### Patterns
+
+A pattern is written like a regular expression and means what it would mean in JavaScript,
+but it is not run by JavaScript's engine. That engine backtracks, and an innocent-looking
+pattern such as `(a|aa)+` can take minutes on forty characters of the wrong input, with a
+student's guess as the input. The Function compiles each pattern into a small state machine
+that reads the guess once, so no pattern can hang, whatever a student types.
+
+Supported: literals, `.`, `[a-z]` and `[^a-z]`, `\d` `\w` `\s` (and `\D` `\W` `\S`), groups,
+`|`, and the repeats `*` `+` `?` `{n}` `{n,}` `{n,m}`. A brace that is not a repeat is just a
+brace, so `re:sctf{[0-9a-f]{8}}` works as written. Not supported, and refused with a reason
+when you save: backreferences, lookahead and lookbehind, `\b`, and `^` or `$` anywhere but
+the two ends (the whole answer always has to match, so they are never needed).
+
 ## Loading challenges from a file
 
 Admin, Challenges, Import takes a JSON file, and Export writes one. The file is a list of
@@ -197,7 +211,9 @@ challenges with the fields above:
 ```
 
 `requires` names the other challenge by its title. A challenge whose title already exists
-is updated in place, so the solves it has are kept. The whole file is checked before
+is updated in place, so the solves it has are kept, and a hint whose text has not changed
+stays the same hint, so teams keep what they opened and what they paid. A file whose
+challenges would sit behind each other in a loop is refused. The whole file is checked before
 anything is written, and it is written in one transaction: one bad entry refuses the file
 and says which entry it was. A file holds up to 500 challenges. Attachments are not part of
 an export; attach them again by hand.
@@ -210,7 +226,7 @@ node scripts-ci/sctactf/harness.mjs 8799
 
 runs the real Function over an in-memory database and serves the page at
 `http://127.0.0.1:8799/ctf`. It prints the admin code. Needs Node 22.13 or newer and
-nothing installed. `node scripts-ci/check-sctactf-api.mjs` runs about 600 API checks the same
+nothing installed. `node scripts-ci/check-sctactf-api.mjs` runs the API checks the same
 way; CI runs them on every pull request.
 
 ## More limits
@@ -218,7 +234,6 @@ way; CI runs them on every pull request.
 - Files live in the D1 database as text. Five files of 1 MB on each of forty challenges is
   about 270 MB of a 5 GB free allowance, so it is fine for a class and not a file server.
   Link to anything bigger.
-- A pattern is checked against every guess for that challenge. Keep patterns simple.
 - Hint costs and first-blood bonuses are counted at the time they happen. Changing a cost
   later does not re-charge teams that already opened the hint. Removing a hint, or the
   Refund button, gives the points back.
