@@ -72,35 +72,55 @@
   </section>
 
   <section id="view-dash" hidden>
-    <div class="dash-top">
-      <div class="dash-brand">
-        <div class="dash-title" id="dashName">South CTA CTF</div>
-        <div class="dash-sub" id="dashSub"></div>
-      </div>
-      <div class="dash-time">
-        <span class="pill live" id="dashPill"><span class="dot"></span><span id="dashPillText">Loading</span></span>
-        <div class="dash-clock"><span id="dashClock"></span> <span class="dash-clock-note" id="dashClockNote"></span></div>
-      </div>
-    </div>
-    <div class="dash-grid">
-      <div>
-        <div class="dash-rows" id="dashRows"></div>
-        <div class="empty" id="dashEmpty" hidden><strong>No teams yet</strong>They show up here as soon as the organiser adds them.</div>
-      </div>
-      <aside class="dash-side">
-        <div class="dash-card">
-          <h2>Latest solves</h2>
-          <div class="feed" id="dashFeed"></div>
+    <svg class="dash-lines" id="dashLines" aria-hidden="true" focusable="false"></svg>
+    <div class="marker dash-marker"><span class="marker-unit">· Dashboard</span><span class="marker-label" id="dashWho"></span></div>
+    <div class="dash-main">
+      <div class="dash-top">
+        <div class="dash-brand">
+          <h1 class="dash-title" id="dashName">South CTA CTF</h1>
+          <p class="dash-sub" id="dashSub"></p>
         </div>
-        <div class="dash-card" id="dashChartCard" hidden>
-          <h2>Score over time</h2>
-          <svg class="chart" id="dashChart" viewBox="0 0 860 230" role="img" aria-label="Cumulative points per team over time"></svg>
+        <div class="dash-time">
+          <span class="pill loading" id="dashPill"><span class="dot"></span><span id="dashPillText">Loading</span></span>
+          <div class="dash-clock"><span id="dashClock"></span><span class="dash-clock-note" id="dashClockNote"></span></div>
         </div>
-      </aside>
-    </div>
-    <div class="dash-tools">
-      <button class="ghost" id="fsBtn" type="button">Full screen</button>
-      <button class="ghost" id="dashLeave" type="button">Leave</button>
+      </div>
+      <div class="banner" id="dashNotice" role="status" hidden></div>
+      <div class="dash-grid">
+        <div class="dash-board" id="dashBoard">
+          <div class="dash-head" id="dashHead" aria-hidden="true">
+            <span class="label hd-rk">#</span>
+            <span class="label hd-nm">Team</span>
+            <span class="label hd-pt" id="dashHeadPt">Points</span>
+          </div>
+          <div class="dash-rows" id="dashRows" role="list" aria-label="Standings"></div>
+          <div class="empty" id="dashEmpty" hidden><strong>No teams yet</strong>They show up here as soon as the organiser adds them.</div>
+        </div>
+        <aside class="dash-side">
+          <div class="dash-card dash-feedcard">
+            <div class="dash-sec"><h2 class="label">Latest solves</h2><hr class="rule"></div>
+            <div class="feed" id="dashFeed"></div>
+          </div>
+          <div class="dash-card" id="dashChartCard" hidden>
+            <div class="dash-sec"><h2 class="label">Score over time</h2><hr class="rule"><span class="label dash-sec-note" id="dashChartNote"></span></div>
+            <svg class="chart" id="dashChart" role="img" aria-label="Cumulative points per team over time"></svg>
+          </div>
+        </aside>
+      </div>
+      <div class="dash-foot">
+        <div class="dash-legend" id="dashLegend" hidden>
+          <span class="lg" data-for="leds">One light per challenge</span>
+          <span class="lg" data-for="bar" id="dashLegendBar"></span>
+          <span class="lg" data-for="leds"><span class="led sq signal"></span>Solved</span>
+          <span class="lg" data-for="bar"><span class="led sq signal"></span>Solved</span>
+          <span class="lg"><span class="led amber"></span>First to solve it</span>
+          <span class="lg" data-for="leds"><span class="led sq"></span>Not yet</span>
+        </div>
+        <div class="dash-tools">
+          <button class="ghost" id="fsBtn" type="button">Full screen</button>
+          <button class="ghost" id="dashLeave" type="button">Leave</button>
+        </div>
+      </div>
     </div>
   </section>
 
