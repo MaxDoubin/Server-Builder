@@ -43,7 +43,8 @@ empties the page.
 | `client/src/sctactf/` | the 3D rack, built from the home page's rack parts (`components/cinematic/rack3d`) |
 | `script/buildCtfScene.ts` | bundles that into `dist/public/sctactf/scene.js` after the Vite build |
 | `functions/api/sctactf/[[path]].js` | the API, a Pages Function on the same origin |
-| `sctactf/schema.sql` | D1 tables, plus a one-click placeholder challenge worth one point |
+| `sctactf/schema.sql` | the D1 tables written out to read (the Function creates them itself), plus a one-click placeholder challenge worth one point |
+| `scripts-ci/sctactf/` | a local stand-in for Cloudflare that runs the real Function, and the API checks that use it |
 | `sctactf/seed.sql` | optional example data. Its codes and flags are public: never load it for a real event |
 
 ## Setup outside this repo
