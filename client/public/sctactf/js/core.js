@@ -93,7 +93,9 @@ function mySolves(){
 }
 
 function $(id){ return document.getElementById(id); }
-function nPoints(n){ n = Number(n)||0; return n + (n === 1 ? " point" : " points"); }
+/* A score as people read it: a true minus sign when a penalty takes a team below zero. */
+function fmtScore(n){ n = Number(n)||0; return n < 0 ? "\u2212" + Math.abs(n) : String(n); }
+function nPoints(n){ n = Number(n)||0; return fmtScore(n) + (n === 1 ? " point" : " points"); }
 function nSolvesText(n){ return n + (n === 1 ? " solve" : " solves"); }
 
 /* ---------------- which code this device holds ---------------- */

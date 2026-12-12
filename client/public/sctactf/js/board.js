@@ -294,7 +294,7 @@ function renderBoard(){
     tdS.appendChild(sn); tdS.appendChild(su);
 
     var tdP = boardCell(tr, "c-pts");
-    tdP.textContent = r.points;
+    tdP.textContent = fmtScore(r.points);
 
     var tdL = boardCell(tr, "c-last");
     if(r.last){
