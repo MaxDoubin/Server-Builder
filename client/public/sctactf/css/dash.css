@@ -1,0 +1,244 @@
+/* SCTA CTF · dash.css: the dashboard, the big leaderboard a dashboard code opens.
+
+   One screen, read from the back of a classroom, never scrolled. The rack stands in
+   the left 40% of the screen (the 3D scene renders into #rackHost; without it the line
+   drawing stands there) with one server per team, and nothing opaque is ever put over
+   it. Everything else lives in the right 60%: the event and the clock across the top,
+   the standings as a ruled list, then the latest solves and the score chart beside it.
+   A thin leader line runs from each server to its team's row (#dashLines, drawn by
+   dash.js), the way a part is called out on a technical drawing.
+
+   No boxes: rows are divided by hairlines, sections are a tracked label and a rule.
+   Row sizes come from dash.js as custom properties on #dashBoard, because they depend
+   on how many teams have to fit. (base.css hides the top bar on body.dash.) */
+
+/* ---------------- the frame ---------------- */
+body.dash main.wrap{max-width:none;padding:0}
+body.dash #rackHost{visibility:visible}
+/* The line drawing that stands in for the rack: centred in the left 40%, like the scene. */
+body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);transform:translate(-50%,-50%)}
+
+#view-dash{
+  --pad:max(16px,2.6vh);
+  /* Four sizes besides the rows: display, a name in the feed, small copy, tracked labels.
+     They follow the height of the screen, so a 4K wall reads like a 1080p one, and they
+     give way when the screen is narrow for its height. */
+  --d-xl:max(28px,min(5.2vh,2.9vw));
+  --d-md:max(14px,min(1.8vh,1.02vw));
+  --d-sm:max(12px,min(1.5vh,.86vw));
+  --d-micro:max(11px,min(1.2vh,.7vw));
+  position:relative;display:grid;grid-template-columns:40% minmax(0,1fr);
+  height:100vh;height:100dvh;
+}
+/* Keeps the board readable if light from the rack spills to the right. Over plain
+   obsidian it is invisible. */
+#view-dash::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,hsl(var(--obsidian) / 0) 38.5%,hsl(var(--obsidian) / .88) 43%,hsl(var(--obsidian) / .94) 100%);
+}
+#view-dash .label{font-size:var(--d-micro);line-height:1.2}
+
+/* Which dashboard this is, top left, in the site's marker. It sits above the rack. */
+.dash-marker{position:absolute;left:var(--pad);top:var(--pad);max-width:calc(40% - 2 * var(--pad));align-items:center;gap:var(--s3)}
+.dash-marker .marker-unit{font-size:var(--d-micro)}
+.dash-marker .marker-label{font-size:var(--d-micro);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* The leader lines. One <g> per team: a dot at the server, the line, and a short bright
+   dash that runs along it once when the team scores. */
+.dash-lines{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
+.dash-lines g{animation:dash-line-in .4s var(--ease)}
+.dash-lines .ln{fill:none;stroke:var(--c);stroke-width:max(1px,.09vh);stroke-opacity:.5;vector-effect:non-scaling-stroke;transition:stroke-opacity .4s}
+.dash-lines .tip{fill:var(--c)}
+.dash-lines .run{fill:none;stroke:var(--c);stroke-width:max(2px,.19vh);stroke-linecap:round;stroke-dasharray:10 200;stroke-dashoffset:10;opacity:0}
+.dash-lines g.hot .ln{stroke-opacity:1}
+.dash-lines g.hot .run{animation:dash-line-run .7s cubic-bezier(.4,0,.2,1)}
+@keyframes dash-line-in{from{opacity:0}to{opacity:1}}
+@keyframes dash-line-run{0%{stroke-dashoffset:10;opacity:1}90%{opacity:1}100%{stroke-dashoffset:-100;opacity:0}}
+
+.dash-main{
+  grid-column:2;display:flex;flex-direction:column;min-width:0;min-height:0;
+  padding:var(--pad) var(--pad) calc(var(--pad) * .5) max(16px,2vw);
+}
+
+/* ---------------- the event and the clock ---------------- */
+.dash-top{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s6)}
+.dash-brand{flex:1 1 auto;min-width:0}
+/* A <p> with the heading role, not an <h1>: the document keeps the one h1 in the top bar
+   (hidden on this screen), so this rule carries what base.css gives real headings. */
+.dash-title{margin:0;font-family:var(--font-display);font-weight:500;letter-spacing:-.02em;line-height:1.1;text-wrap:balance}
+.dash-title{
+  font-size:var(--d-xl);line-height:1.04;letter-spacing:-.03em;padding-bottom:.06em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:initial;
+}
+/* A name too long for one line (dash.js measures it): smaller, on up to two lines. */
+.dash-title.long{
+  font-size:calc(var(--d-xl) * .58);line-height:1.12;letter-spacing:-.02em;
+  white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
+.dash-sub{display:flex;margin-top:.5em;font-size:var(--d-sm);line-height:1.4;color:var(--ink-2);white-space:pre}
+.dash-sub:empty{display:none}
+.dash-sub .said{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dash-sub .sep,.dash-sub .facts{flex:none}
+.dash-time{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--d-xl) * .22)}
+/* Status is something you read, so it carries no border here either. */
+.dash-time .pill{height:auto;padding:0;border:0;gap:.8em;font-size:var(--d-sm);letter-spacing:.24em}
+.dash-time .pill .dot{width:.7em;height:.7em}
+.dash-clock{font:500 var(--d-xl)/1 var(--font-mono);letter-spacing:-.03em;white-space:nowrap}
+.dash-clock-note{margin-left:.7em;font-size:var(--d-micro);font-weight:500;letter-spacing:.28em;text-transform:uppercase;color:var(--ink-2)}
+.dash-clock-note:empty{display:none}
+.dash-clock.soon,.dash-clock.soon .dash-clock-note{color:hsl(var(--amber))}
+
+/* Frozen, ended, closed or offline: said in words, under the event. */
+#view-dash .banner{margin-top:calc(var(--pad) * .75);padding:.65em 1em;font-size:var(--d-sm);line-height:1.4}
+
+/* ---------------- standings | latest solves, chart ---------------- */
+.dash-grid{
+  flex:1 1 0;min-height:0;display:grid;
+  grid-template-columns:minmax(0,1.72fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  gap:max(20px,2.5vw);margin-top:var(--pad);
+}
+
+.dash-board{
+  --rh:56px;--fs-nm:24px;--fs-rk:20px;--fs-pt:28px;--rkw:28px;--ptw:60px;
+  --lamp:8px;--lampgap:4px;--lampgg:9px;--lampw:0px;--lampcols:1;
+  --headh:calc(var(--d-micro) * 2.4);
+  display:flex;flex-direction:column;min-width:0;min-height:0;
+}
+.dash-head,.drow{
+  display:grid;grid-template-columns:var(--rkw) minmax(0,1fr) var(--ptw);
+  align-items:center;column-gap:max(10px,1.1vw);padding-left:max(12px,1vw);
+}
+.dash-head{flex:none;height:var(--headh);align-items:start;border-bottom:1px solid var(--line)}
+.dash-head .label{white-space:nowrap}
+.dash-head .hd-rk,.dash-head .hd-pt{justify-self:end}
+.dash-board.is-empty .dash-head{display:none}
+.dash-rows{flex:1 1 0;min-height:0}
+.dash-board.is-empty .dash-rows{flex:none}
+
+/* A row: the team's colour (where its leader line lands), rank, the name with one light
+   per challenge under it, points. */
+.drow{
+  --c:hsl(var(--ash));position:relative;height:var(--rh);
+  border-bottom:1px solid var(--line-soft);
+  transition:transform .7s var(--ease);
+}
+.drow::before{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(90deg,hsl(var(--signal) / .16),hsl(var(--signal) / 0) 70%);opacity:0;pointer-events:none}
+.drow .sw{position:absolute;left:0;top:50%;width:max(4px,.37vh);height:56%;border-radius:1px;background:var(--c);transform:translateY(-50%)}
+.drow .rk{font:500 var(--fs-rk)/1 var(--font-mono);color:var(--ink-3);text-align:right}
+.drow.r1 .rk{color:var(--gold)}
+.drow.r2 .rk{color:var(--silver)}
+.drow.r3 .rk{color:var(--bronze)}
+.drow .body{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--rh) * .075)}
+.drow .nm{
+  font:500 var(--fs-nm)/1.12 var(--font-display);letter-spacing:-.02em;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+/* In a tall row a name too long for one line takes two, smaller (dash.js marks it). */
+.drow .nm.long{
+  font-size:calc(var(--fs-nm) * .64);white-space:normal;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
+.drow .pt{font:500 var(--fs-pt)/1 var(--font-mono);text-align:right;color:var(--ink);transition:color .5s}
+.drow.zero .pt{color:var(--ink-3)}
+
+/* The lights. dash.js picks their size and how many lines they take so that every
+   challenge fits; past that it draws a meter and a count instead. */
+.drow .cell{min-width:0;display:flex;align-items:center}
+.drow .cell:empty{display:none}
+/* A short row: the lights go beside the name, and line up as a column down the board. */
+.dash-rows.inline .body{flex-direction:row;align-items:center;gap:max(10px,1.1vw)}
+.dash-rows.inline .nm{flex:1;min-width:0}
+.dash-rows.inline .cell{flex:none;width:var(--lampw);justify-content:flex-end}
+.dleds{display:flex;gap:var(--lampgap)}
+.dleds.multi{display:grid;grid-template-columns:repeat(var(--lampcols),var(--lamp))}
+.dleds .led{width:var(--lamp);height:var(--lamp)}
+.dleds .led.signal{box-shadow:0 0 calc(var(--lamp) * .6) hsl(var(--signal) / .55)}
+.dleds .led.amber{border-radius:50%;box-shadow:0 0 calc(var(--lamp) * .6) hsl(var(--amber) / .6)}
+.dleds .led.gap{margin-left:calc(var(--lampgg) - var(--lampgap))}
+.dleds .led.new{animation:dash-led-on .7s var(--ease)}
+@keyframes dash-led-on{0%{transform:scale(2.4);filter:brightness(2.2)}100%{transform:none;filter:none}}
+.dmeter{display:flex;align-items:center;gap:.7em;width:var(--lampw);font:400 var(--d-micro)/1 var(--font-mono);color:var(--ink-2)}
+.dmeter .track{flex:1;display:flex;height:max(4px,calc(var(--rh) * .1));background:hsl(var(--carbon));box-shadow:inset 0 0 0 1px hsl(var(--iron));border-radius:1px;overflow:hidden}
+.dmeter .first{background:hsl(var(--amber))}
+.dmeter .rest{background:hsl(var(--signal))}
+
+/* A solve lands: a wash of the signal crosses the row once, the points stay lit a moment. */
+.drow.scored{z-index:2;background:var(--bg)}   /* it may be climbing past other rows */
+.drow.scored .pt{color:hsl(var(--signal))}
+.drow.scored::before{animation:dash-scored .7s ease-out}
+@keyframes dash-scored{0%{opacity:1}100%{opacity:0}}
+
+#view-dash .empty{text-align:left;padding:var(--pad) 0;font-size:var(--d-sm)}
+#view-dash .empty strong{font-size:calc(var(--d-xl) * .5);margin-bottom:.4em}
+
+/* ---------------- the side: what just happened, and how the scores got here ---------------- */
+.dash-side{display:flex;flex-direction:column;gap:var(--pad);min-width:0;min-height:0}
+#view-dash.is-loading .dash-side{visibility:hidden}   /* nothing to head until the first answer arrives */
+.dash-card{min-width:0}
+.dash-feedcard{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.dash-sec{display:flex;align-items:flex-start;gap:var(--s4);height:var(--headh,calc(var(--d-micro) * 2.4))}
+.dash-sec .label{flex:none}
+.dash-sec .rule{flex:1;margin-top:calc(var(--d-micro) * .6)}
+.dash-sec-note:empty{display:none}
+
+/* Log lines, newest first. Team and points, then the challenge and when. */
+.feed{flex:1 1 0;min-height:0;overflow:hidden}
+.fitem{display:flex;gap:.7em;padding:.62em 0;font-size:var(--d-sm);line-height:1.35;border-bottom:1px solid var(--line-soft)}
+.fitem:last-child{border-bottom:0}
+.fitem .swatch{width:max(4px,.37vh);height:auto;align-self:stretch;margin-block:.2em}
+.fitem .txt{flex:1;min-width:0}
+.fitem .l1,.fitem .l2{display:flex;align-items:baseline;gap:.8em}
+.fitem .who{flex:1;min-width:0;font:500 var(--d-md)/1.25 var(--font-display);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fitem .plus{flex:none;font:500 var(--d-md)/1.25 var(--font-mono);color:var(--ink)}
+.fitem .l2{gap:.7em}
+.fitem .l2 .led{align-self:center;width:.5em;height:.5em;margin-right:-.15em}
+.fitem .what{min-width:0;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fitem .fb{flex:none;font-size:var(--d-micro);font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--amber))}
+.fitem.tight .fb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fitem .when{flex:none;margin-left:auto;color:var(--ink-3)}
+.fitem.new{animation:dash-feed-in .5s var(--ease)}
+@keyframes dash-feed-in{from{opacity:0;transform:translateY(-.8em)}to{opacity:1;transform:none}}
+.feed .none{padding:.62em 0;font-size:var(--d-sm);color:var(--ink-3)}
+.feed .none:empty{display:none}
+
+/* The chart is drawn by dash.js in real pixels, so its type is the size it says. */
+#view-dash .chart{width:100%;height:max(112px,21vh);margin-top:var(--s1)}
+#view-dash .chart .grid{stroke:hsl(var(--iron) / .55)}
+#view-dash .chart .axis{font-size:var(--d-micro);fill:hsl(var(--bone-dim))}
+#view-dash .chart .line{stroke-width:max(2px,.19vh)}
+#view-dash .chart .end{stroke:hsl(var(--obsidian));stroke-width:max(2px,.19vh)}
+#view-dash .chart .endlabel{font:500 var(--d-micro)/1 var(--font-mono);fill:hsl(var(--bone-dim))}
+#view-dash .chart .lead{stroke:hsl(var(--iron));stroke-width:1}
+
+/* ---------------- the foot: what the lights mean, and the two tools ---------------- */
+.dash-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s5);min-height:max(32px,3vh);margin-top:calc(var(--pad) * .4)}
+.dash-legend{display:flex;flex-wrap:wrap;align-items:center;gap:.3em 1.8em;min-width:0;font-size:var(--d-micro);line-height:1.3;color:var(--ink-2)}
+.dash-legend .lg{display:inline-flex;align-items:center;gap:.6em;white-space:nowrap}
+.dash-legend .lg:empty{display:none}
+.dash-legend .led{width:.72em;height:.72em}
+.dash-legend[data-mode="leds"] [data-for="bar"],.dash-legend[data-mode="bar"] [data-for="leds"]{display:none}
+.dash-tools{display:flex;gap:var(--s2);margin-left:auto;opacity:.45;transition:opacity .2s}
+.dash-tools:hover,.dash-tools:focus-within{opacity:1}
+.dash-tools button.ghost{height:max(28px,2.6vh);padding:0 max(12px,1.1vh);font-size:max(10px,.93vh);letter-spacing:.18em}
+
+@media (any-pointer:coarse){
+  .dash-tools{opacity:.7}
+  .dash-tools button.ghost{height:40px}
+}
+
+/* ---------------- a window that is not a projector ----------------
+   Narrow or upright: no room for the rack beside the board, so the rack and the lines
+   go, the sections stack in the order they matter and the page scrolls. */
+@media (max-width:999px),(max-aspect-ratio:5/4),(max-height:519px){
+  body.dash #rackHost{visibility:hidden}
+  #view-dash{display:block;height:auto;--pad:16px}
+  #view-dash::before,.dash-lines{display:none}
+  .dash-marker{position:static;max-width:none;padding:var(--pad) var(--pad) 0}
+  .dash-main,.dash-grid,.dash-board,.dash-side,.dash-feedcard{display:block}
+  .dash-main{padding:var(--pad)}
+  .dash-top{flex-wrap:wrap;gap:var(--s4)}
+  .dash-time{align-items:flex-start;gap:var(--s2)}
+  .dash-side,.dash-side > * + *{margin-top:var(--s6)}
+  .feed{overflow:visible}
+  .dash-foot{flex-wrap:wrap;margin-top:var(--s5)}
+}
