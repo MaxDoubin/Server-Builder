@@ -1849,31 +1849,44 @@ export async function onRequest(context) {
       const teamId = str(body.teamId, 40), chalId = str(body.challengeId, 40);
       if (!teamId || !chalId) return bad("Which team and which challenge?");
       if (typeof body.accept !== "boolean") return bad("Accept it or turn it down?");
+      // `at` is when the answer being marked was sent. A team may send a new one while the
+      // organiser is still reading the old: the decision then belongs to an answer that is no
+      // longer there, and must not land on one nobody has read.
+      const seenAt = Math.round(num(body.at, 0));
+      if (!seenAt) return bad("Say which answer this is about (its time). Reload the page if it is out of date.");
       const comment = text(body.comment).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_LEN);
       const [ansR, chalR, teamR, cfgR] = await db.batch([
-        db.prepare("SELECT status FROM answers WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId),
+        db.prepare("SELECT status, at FROM answers WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId),
         db.prepare("SELECT id, points FROM challenges WHERE id = ?").bind(chalId),
         db.prepare("SELECT id FROM teams WHERE id = ?").bind(teamId),
         db.prepare("SELECT v FROM config WHERE k = 'event'"),
       ]);
       if (!ansR.results.length || !chalR.results.length || !teamR.results.length) return bad("That answer is no longer there.", 404);
+      const stale = () => bad("That team has sent a new answer since you opened this one. Read the new one before you mark it.", 409);
+      if (Number(ansR.results[0].at) !== seenAt) return stale();
       const now = Date.now();
+      // The time is checked again inside the write itself, so a new answer that arrives
+      // between the read above and this statement still cannot be marked unread.
+      const marked = await db
+        .prepare("UPDATE answers SET status = ?, comment = ?, decided_at = ? WHERE team_id = ? AND challenge_id = ? AND at = ?")
+        .bind(body.accept ? "accepted" : "rejected", comment, now, teamId, chalId, seenAt)
+        .run();
+      if (!marked.meta || !marked.meta.changes) return stale();
       if (!body.accept) {
         // Turning down an answer that was accepted before also takes the solve back.
-        await db.batch([
-          db.prepare("UPDATE answers SET status = 'rejected', comment = ?, decided_at = ? WHERE team_id = ? AND challenge_id = ?").bind(comment, now, teamId, chalId),
-          db.prepare("DELETE FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId),
-        ]);
+        await db.prepare("DELETE FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId).run();
         return json({ ok: true, status: "rejected" });
       }
+      // The solve is written only while that same answer is still the accepted one.
       const bonus = whole(parseEvent(cfgR.results.length ? cfgR.results[0].v : "").firstBlood, 1000);
-      await db.batch([
-        db.prepare("UPDATE answers SET status = 'accepted', comment = ?, decided_at = ? WHERE team_id = ? AND challenge_id = ?").bind(comment, now, teamId, chalId),
-        db.prepare(
+      await db
+        .prepare(
           "INSERT OR IGNORE INTO solves (team_id, challenge_id, points, bonus, at) " +
-          "SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM solves WHERE challenge_id = ?) THEN 0 ELSE ? END, ?"
-        ).bind(teamId, chalId, chalR.results[0].points, chalId, bonus, now),
-      ]);
+          "SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM solves WHERE challenge_id = ?) THEN 0 ELSE ? END, ? " +
+          "WHERE EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND status = 'accepted' AND at = ?)"
+        )
+        .bind(teamId, chalId, chalR.results[0].points, chalId, bonus, now, teamId, chalId, seenAt)
+        .run();
       return json({ ok: true, status: "accepted" });
     }
 

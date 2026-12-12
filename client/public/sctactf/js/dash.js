@@ -448,7 +448,13 @@ function dashChart(rows){
   if(S.config.freeze && S.config.frozenAt) end = Math.min(end, S.config.frozenAt);
   if(S.config.endsAt && now > S.config.endsAt) end = Math.min(end, S.config.endsAt);
   var t0 = list[0].at, t1 = Math.max(list[list.length - 1].at, end), span = Math.max(1, t1 - t0);
-  var maxY = Math.max.apply(null, top.map(function(r){ return r.points; }).concat([1]));
+  // The tallest any of these teams has ever stood, not only where they stand now: a team
+  // that lost points to a penalty was higher once, and that part of its line must fit too.
+  var maxY = 1;
+  top.forEach(function(r){
+    var run = 0;
+    list.forEach(function(s){ if(s.teamId === r.team.id){ run += Number(s.points) || 0; if(run > maxY) maxY = run; } });
+  });
 
   var padL = Math.ceil(String(maxY).length * fs * 0.62) + 8, padR = Math.ceil(fs * 2.4), padT = Math.ceil(fs * 0.9), padB = Math.ceil(fs * 1.9);
   function x(t){ return padL + (t - t0) / span * (W - padL - padR); }
