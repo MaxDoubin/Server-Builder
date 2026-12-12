@@ -27,6 +27,17 @@ CREATE TABLE IF NOT EXISTS dashboards (
   created_at INTEGER NOT NULL
 );
 
+-- Extra admin codes, for people running the event alongside the owner. The owner"s own code
+-- is the ADMIN_KEY secret and is never stored here. super = 1 is a super admin, who can add
+-- and remove ordinary admins. Only the owner can create or change a super admin.
+CREATE TABLE IF NOT EXISTS admins (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  code       TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  super      INTEGER NOT NULL DEFAULT 0
+);
+
 -- Wrong codes, per network (a salted hash of the IP, never the address). This is what stops
 -- someone walking through the code space. Rows older than ten minutes are deleted as new
 -- ones arrive, so the table stays tiny.
