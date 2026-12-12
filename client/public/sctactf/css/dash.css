@@ -26,7 +26,7 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
   --d-xl:max(28px,min(5.2vh,2.9vw));
   --d-md:max(14px,min(1.8vh,1.02vw));
   --d-sm:max(12px,min(1.5vh,.86vw));
-  --d-micro:max(10px,min(1.2vh,.7vw));
+  --d-micro:max(11px,min(1.2vh,.7vw));
   position:relative;display:grid;grid-template-columns:40% minmax(0,1fr);
   height:100vh;height:100dvh;
 }
@@ -65,9 +65,13 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 .dash-brand{flex:1 1 auto;min-width:0}
 .dash-title{
   font-size:var(--d-xl);line-height:1.04;letter-spacing:-.03em;padding-bottom:.06em;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:initial;
 }
-.dash-title.long{font-size:calc(var(--d-xl) * .58);line-height:1.12;letter-spacing:-.02em}
+/* A name too long for one line (dash.js measures it): smaller, on up to two lines. */
+.dash-title.long{
+  font-size:calc(var(--d-xl) * .58);line-height:1.12;letter-spacing:-.02em;
+  white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
 .dash-sub{display:flex;margin-top:.5em;font-size:var(--d-sm);line-height:1.4;color:var(--ink-2);white-space:pre}
 .dash-sub:empty{display:none}
 .dash-sub .said{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -93,7 +97,7 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 
 .dash-board{
   --rh:56px;--fs-nm:24px;--fs-rk:20px;--fs-pt:28px;--rkw:28px;--ptw:60px;
-  --lamp:8px;--lampgap:4px;--lampgg:9px;--lampcols:1;
+  --lamp:8px;--lampgap:4px;--lampgg:9px;--lampw:0px;--lampcols:1;
   --headh:calc(var(--d-micro) * 2.4);
   display:flex;flex-direction:column;min-width:0;min-height:0;
 }
@@ -102,7 +106,7 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
   align-items:center;column-gap:max(10px,1.1vw);padding-left:max(12px,1vw);
 }
 .dash-head{flex:none;height:var(--headh);align-items:start;border-bottom:1px solid var(--line)}
-.dash-head .label{white-space:nowrap;color:var(--ink-3)}
+.dash-head .label{white-space:nowrap}
 .dash-head .hd-rk,.dash-head .hd-pt{justify-self:end}
 .dash-board.is-empty .dash-head{display:none}
 .dash-rows{flex:1 1 0;min-height:0}
@@ -170,7 +174,7 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 .dash-card{min-width:0}
 .dash-feedcard{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 .dash-sec{display:flex;align-items:flex-start;gap:var(--s4);height:var(--headh,calc(var(--d-micro) * 2.4))}
-.dash-sec .label{flex:none;color:var(--ink-3)}
+.dash-sec .label{flex:none}
 .dash-sec .rule{flex:1;margin-top:calc(var(--d-micro) * .6)}
 .dash-sec-note:empty{display:none}
 
@@ -197,7 +201,7 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 /* The chart is drawn by dash.js in real pixels, so its type is the size it says. */
 #view-dash .chart{width:100%;height:max(112px,21vh);margin-top:var(--s1)}
 #view-dash .chart .grid{stroke:hsl(var(--iron) / .55)}
-#view-dash .chart .axis{font-size:var(--d-micro);fill:hsl(var(--ash))}
+#view-dash .chart .axis{font-size:var(--d-micro);fill:hsl(var(--bone-dim))}
 #view-dash .chart .line{stroke-width:max(2px,.19vh)}
 #view-dash .chart .end{stroke:hsl(var(--obsidian));stroke-width:max(2px,.19vh)}
 #view-dash .chart .endlabel{font:500 var(--d-micro)/1 var(--font-mono);fill:hsl(var(--bone-dim))}
@@ -205,7 +209,7 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 
 /* ---------------- the foot: what the lights mean, and the two tools ---------------- */
 .dash-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s5);min-height:max(32px,3vh);margin-top:calc(var(--pad) * .4)}
-.dash-legend{display:flex;flex-wrap:wrap;align-items:center;gap:.3em 1.8em;min-width:0;font-size:var(--d-micro);line-height:1.3;color:var(--ink-3)}
+.dash-legend{display:flex;flex-wrap:wrap;align-items:center;gap:.3em 1.8em;min-width:0;font-size:var(--d-micro);line-height:1.3;color:var(--ink-2)}
 .dash-legend .lg{display:inline-flex;align-items:center;gap:.6em;white-space:nowrap}
 .dash-legend .lg:empty{display:none}
 .dash-legend .led{width:.72em;height:.72em}

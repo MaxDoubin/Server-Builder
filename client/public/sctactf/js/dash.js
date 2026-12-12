@@ -75,8 +75,9 @@ function renderDashClock(){
   $("dashClockNote").textContent = note;
   // The last five minutes of a countdown are a warning, and are shown as one.
   $("dashClock").parentNode.classList.toggle("soon", counting && S.config.endsAt - Date.now() < 300000);
-  // The countdown can run out between two redraws. Say so the second it happens.
-  if(dashMem && dashMem.state !== dashStateKey()) dashNotice();
+  // The countdown can run out between two redraws. Say so the second it happens, and
+  // redraw, because the notice takes room that the rows were sized without.
+  if(dashMem && dashMem.state !== dashStateKey()){ dashNotice(); render(); }
 }
 
 function dashStateKey(){
@@ -217,9 +218,11 @@ function renderDash(){
   var rows = standings(), chals = dashChallenges(), firsts = dashFirsts();
   var board = $("dashBoard"), host = $("dashRows");
 
-  var name = S.config.name || "South CTA CTF";
-  $("dashName").textContent = name;
-  $("dashName").className = "dash-title" + (name.length > 22 ? " long" : "");
+  // An event name that does not fit on one line at full size is set smaller, on up to two.
+  var title = $("dashName");
+  title.textContent = S.config.name || "South CTA CTF";
+  title.className = "dash-title";
+  if(title.scrollWidth > title.clientWidth) title.className = "dash-title long";
   $("dashWho").textContent = S.dashName || "";
   // The organiser's subtitle gives way when the line is short; the counts are never cut.
   var facts = !S.loaded ? (S.lastError ? "" : "Loading the scoreboard…")
@@ -229,8 +232,8 @@ function renderDash(){
   if(subText) subEl.appendChild(dashEl("span", "said", subText));
   if(subText && facts) subEl.appendChild(dashEl("span", "sep", " · "));
   if(facts) subEl.appendChild(dashEl("span", "facts", facts));
-  renderDashClock();
   dashNotice();
+  renderDashClock();
 
   $("view-dash").classList.toggle("is-loading", !S.loaded);
   // Everything that changes how much room the rows get is settled before they are measured.
@@ -540,6 +543,25 @@ function dashLineHot(id){
   if(!el) return;
   el.g.classList.remove("hot"); void el.g.getBoundingClientRect(); el.g.classList.add("hot");
   setTimeout(function(){ if(dashLineEls[id] === el) el.g.classList.remove("hot"); }, 2000);
+}
+
+/* When the dashboard is put away (Leave, or a code that stopped working), nothing it
+   showed stays behind in the hidden page. signOut() in core.js empties the rows, the feed
+   and the chart; this clears the rest of what this file wrote. */
+function dashReset(){
+  ["dashSub", "dashWho", "dashNotice", "dashLegendBar", "dashChartNote", "dashLines", "dashClock", "dashClockNote"].forEach(function(id){ $(id).textContent = ""; });
+  $("dashName").textContent = "South CTA CTF";
+  $("dashPill").className = "pill loading";
+  $("dashPillText").textContent = "Loading";
+  $("dashNotice").hidden = true;
+  $("dashLegend").hidden = true;
+  $("dashChartCard").hidden = true;
+  $("dashChart").setAttribute("aria-label", "Cumulative points per team over time");
+  dashLineEls = {};
+}
+if(window.MutationObserver){
+  new MutationObserver(function(){ if($("view-dash").hidden) dashReset(); })
+    .observe($("view-dash"), {attributes:true, attributeFilter:["hidden"]});
 }
 
 /* Row sizes are worked out from the window, so a new window size is a redraw. Names are
