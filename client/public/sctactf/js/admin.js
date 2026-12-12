@@ -1704,7 +1704,8 @@ function admImportAsk(){
   // Counted the way the server will match them: an entry from an export carries the id of
   // its challenge and means that one. An entry without an id goes by its title, whatever
   // its capitals.
-  var ids = {}, titles = {}, fresh = 0, same = 0;
+  // No prototype: ids and titles come from the file, and "constructor" is a fine title.
+  var ids = Object.create(null), titles = Object.create(null), fresh = 0, same = 0;
   S.challenges.forEach(function(c){ ids[c.id] = true; titles[String(c.title || "").trim().toLowerCase()] = true; });
   admImport.body.challenges.forEach(function(c){
     var id = c && c.id != null ? String(c.id).trim() : "";
