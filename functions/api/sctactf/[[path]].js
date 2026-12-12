@@ -37,6 +37,9 @@ const MAX_HINTS = 6;
 const MAX_HINT_LEN = 1000;
 const MAX_LINKS = 8;
 const MAX_NOTE_LEN = 280;
+const MAX_ANSWER_LEN = 2000;            // a written answer for the organiser to mark
+const MAX_REASON_LEN = 120;
+const ANSWER_COOLDOWN_MS = 10_000;
 const MAX_NAME_LEN = 60;
 const RENAME_COOLDOWN_MS = 10_000;
 const MAX_POINTS = 10_000;
@@ -54,7 +57,7 @@ const LOOKUP_CODE = /^[A-Z0-9]{4,12}$/;
  * sctactf/schema.sql describes the same shape for people; scripts-ci/check-sctactf-api.mjs
  * keeps the two identical. To change the shape: add to SCHEMA or COLUMNS, raise
  * SCHEMA_VERSION, and mirror it in schema.sql. */
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 // Tables as they first shipped. Later columns are in COLUMNS, so that a table made by an
 // older release and a table made today end up the same.
 const SCHEMA = [
@@ -75,6 +78,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, challenge_id TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_files_challenge ON files(challenge_id)",
   "CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS answers (team_id TEXT NOT NULL, challenge_id TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', comment TEXT NOT NULL DEFAULT '', decided_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (team_id, challenge_id))",
+  "CREATE TABLE IF NOT EXISTS adjustments (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id TEXT NOT NULL, points INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
 ];
 // Columns added after a table first shipped: [the version that added it, table, column, definition].
 const COLUMNS = [
@@ -92,13 +97,14 @@ const COLUMNS = [
   [4, "challenges", "decay", "INTEGER NOT NULL DEFAULT 0"],
   [4, "challenges", "min_points", "INTEGER NOT NULL DEFAULT 0"],
   [4, "solves", "bonus", "INTEGER NOT NULL DEFAULT 0"],
+  [5, "challenges", "review", "INTEGER NOT NULL DEFAULT 0"],
 ];
 const DEFAULT_EVENT = { name: "South CTA CTF", subtitle: "", open: 1, renames: 1, freeze: 0, frozenAt: 0, startsAt: 0, endsAt: 0, firstBlood: 0 };
 // The revision: a counter that goes up with every write that changes what anyone sees.
 // A cached board is only reused while the revision it was built at is still the current one.
 // What is cached is this file's own data. Raise this when its shape changes, so a new
 // release never reads an entry an older one wrote.
-const CACHE_SHAPE = 2;
+const CACHE_SHAPE = 3;
 const BUMP_SQL = "INSERT INTO config (k, v) VALUES ('rev', '2') ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT)";
 
 let schemaReady = null;   // one promise per isolate
@@ -632,7 +638,7 @@ function boardRules(rows, now) {
 }
 
 const CHALLENGE_COLUMNS =
-  "id, title, category, points, description, flag, ignore_case AS ignoreCase, lenient, visible, click, difficulty, author, sort, " +
+  "id, title, category, points, description, flag, ignore_case AS ignoreCase, lenient, visible, click, review, difficulty, author, sort, " +
   "opens_at AS opensAt, requires, max_attempts AS maxAttempts, links, decay, min_points AS minPoints, created_at AS createdAt";
 
 function cleanLinks(v) {
@@ -658,7 +664,7 @@ function cleanLinks(v) {
  */
 async function buildState(db) {
   const now = Date.now();
-  const [cfgR, revR, teamsR, chalR, solvesR, hintsR, unlocksR, filesR, notesR] = await db.batch([
+  const [cfgR, revR, teamsR, chalR, solvesR, hintsR, unlocksR, filesR, notesR, adjR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT v FROM config WHERE k = 'rev'"),
     db.prepare("SELECT id, name FROM teams ORDER BY created_at ASC"),
@@ -668,6 +674,7 @@ async function buildState(db) {
     db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, cost FROM hint_unlocks WHERE cost > 0"),
     db.prepare("SELECT id, challenge_id AS chalId, name, size FROM files ORDER BY created_at ASC"),
     db.prepare("SELECT id, body, at FROM notes ORDER BY id DESC LIMIT 5"),
+    db.prepare("SELECT id, team_id AS teamId, points, reason, at FROM adjustments ORDER BY id ASC"),
   ]);
 
   const config = parseEvent(cfgR.results.length ? cfgR.results[0].v : "");
@@ -716,7 +723,7 @@ async function buildState(db) {
       files: filesOf.get(c.id) || [],
     };
     const head = {
-      id: c.id, title: c.title, category: c.category, click: Number(c.click) === 1 ? 1 : 0,
+      id: c.id, title: c.title, category: c.category, click: Number(c.click) === 1 ? 1 : 0, review: Number(c.review) === 1 ? 1 : 0,
       // For a decaying challenge: what it would be worth to the next team to solve it.
       points: Number(c.decay) > 0 ? dynamicValue(c, (counts.get(c.id) || 0) + 1) : Number(c.points) || 0,
       difficulty: c.difficulty || "", author: c.author || "", sort: Number(c.sort) || 0,
@@ -734,6 +741,8 @@ async function buildState(db) {
       teams: teamsR.results,
       challenges,
       solves,
+      // Points the organiser gave or took by hand, each with its reason. Frozen like solves.
+      adjustments: frozen ? adjR.results.filter((x) => x.at <= frozen) : adjR.results,
       notes: notesR.results,
       upcoming: started ? { count: waiting, nextAt } : { count: 0, nextAt: 0 },
       now,
@@ -744,6 +753,7 @@ async function buildState(db) {
     needs: {
       hints: hintsR.results.length > 0,
       attempts: open.some((c) => Number(c.maxAttempts) > 0),
+      answers: open.some((c) => Number(c.review) === 1),
     },
   };
 }
@@ -758,6 +768,7 @@ async function teamPrivate(db, state, teamId) {
   const stmts = [db.prepare("SELECT challenge_id AS chalId, points, bonus, at FROM solves WHERE team_id = ?").bind(teamId)];
   if (state.needs.hints) stmts.push(db.prepare("SELECT u.hint_id AS id, u.challenge_id AS chalId, u.cost AS cost, h.body AS body FROM hint_unlocks u JOIN hints h ON h.id = u.hint_id WHERE u.team_id = ?").bind(teamId));
   if (state.needs.attempts) stmts.push(db.prepare("SELECT challenge_id AS chalId, COUNT(*) AS n FROM attempts WHERE team_id = ? GROUP BY challenge_id").bind(teamId));
+  if (state.needs.answers) stmts.push(db.prepare("SELECT challenge_id AS chalId, body, at, status, comment FROM answers WHERE team_id = ?").bind(teamId));
   const out = await db.batch(stmts);
   let at = 1;
 
@@ -778,6 +789,11 @@ async function teamPrivate(db, state, teamId) {
     for (const r of out[at++].results) if (capped.has(r.chalId)) priv.attempts[r.chalId] = r.n;
   }
 
+  if (state.needs.answers) {
+    // What the team wrote for the organiser to mark, and what came of it.
+    priv.answers = {};
+    for (const a of out[at++].results) priv.answers[a.chalId] = { body: a.body, at: a.at, status: a.status, comment: a.comment };
+  }
   // A team is always told what its own solves are really worth, by the same sum the
   // organiser sees: the challenge's value now, less this team's hints, plus its bonus. While
   // the board is frozen the shared list stands still, but a team's own score does not.
@@ -793,7 +809,7 @@ async function teamPrivate(db, state, teamId) {
 
 /** Everything, for the Admin tab: codes, flags, hidden challenges, hints, wrong guesses. */
 async function adminState(db, who) {
-  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR] = await db.batch([
+  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT id, name, code FROM teams ORDER BY created_at ASC"),
     db.prepare("SELECT id, name, code FROM dashboards ORDER BY created_at ASC"),
@@ -805,6 +821,9 @@ async function adminState(db, who) {
     db.prepare("SELECT team_id AS teamId, hint_id AS hintId, challenge_id AS chalId, cost, at FROM hint_unlocks ORDER BY at DESC"),
     db.prepare("SELECT id, challenge_id AS chalId, name, size FROM files ORDER BY created_at ASC"),
     db.prepare("SELECT id, body, at FROM notes ORDER BY id DESC LIMIT 20"),
+    // Waiting ones first, oldest first among them: that is the order to mark them in.
+    db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, body, at, status, comment, decided_at AS decidedAt FROM answers ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, CASE status WHEN 'pending' THEN at ELSE -decided_at END LIMIT 300"),
+    db.prepare("SELECT id, team_id AS teamId, points, reason, at FROM adjustments ORDER BY id DESC"),
   ]);
 
   const chalById = new Map(chalR.results.map((c) => [c.id, c]));
@@ -823,6 +842,8 @@ async function adminState(db, who) {
     challenges: chalR.results.map((c) => ({ ...c, links: cleanLinks(c.links), hints: hintsOf.get(c.id) || [], files: filesOf.get(c.id) || [] })),
     solves: scoreSolves(solvesR.results, chalById, hintSpending(unlocksR.results)),
     unlocks: unlocksR.results,
+    answers: answersR.results,
+    adjustments: adjR.results,
     attempts: attemptsR.results,
     notes: notesR.results,
     now: Date.now(),
@@ -837,7 +858,7 @@ async function adminState(db, who) {
 function readChallenge(b, cur) {
   const has = (k) => b[k] !== undefined && b[k] !== null;
   const row = cur ? { ...cur } : {
-    title: "", category: "Misc", points: 0, description: "", flag: "", ignoreCase: 1, lenient: 0, visible: 1, click: 0,
+    title: "", category: "Misc", points: 0, description: "", flag: "", ignoreCase: 1, lenient: 0, visible: 1, click: 0, review: 0,
     difficulty: "", author: "", sort: 0, opensAt: 0, requires: "", maxAttempts: 0, links: "[]", decay: 0, minPoints: 0,
   };
   if (has("title")) row.title = str(b.title, MAX_NAME_LEN);
@@ -857,6 +878,7 @@ function readChallenge(b, cur) {
   if (has("lenient")) row.lenient = b.lenient ? 1 : 0;
   if (has("visible")) row.visible = b.visible ? 1 : 0;
   if (has("click")) row.click = b.click ? 1 : 0;
+  if (has("review")) row.review = b.review ? 1 : 0;
   if (has("difficulty")) row.difficulty = str(b.difficulty, 20);
   if (has("author")) row.author = str(b.author, 60);
   if (has("sort")) row.sort = Math.max(-9999, Math.min(9999, Math.round(num(b.sort, 0))));
@@ -869,7 +891,8 @@ function readChallenge(b, cur) {
   if (row.minPoints > row.points) row.minPoints = row.points;
 
   if (!row.title) return { error: "Give it a title." };
-  if (!row.click && !row.flag) return { error: "Give it a flag, or make it a one-click challenge." };
+  if (row.click && row.review) return { error: "A challenge is either one-click or marked by the organiser, not both." };
+  if (!row.click && !row.review && !row.flag) return { error: "Give it a flag, or make it a one-click challenge." };
   const why = flagProblem(row.flag);
   if (why) return { error: why };
 
@@ -902,10 +925,10 @@ function loopFrom(behind, from) {
   return null;
 }
 const CHALLENGE_WRITE =
-  "title = ?, category = ?, points = ?, description = ?, flag = ?, ignore_case = ?, lenient = ?, visible = ?, click = ?, " +
+  "title = ?, category = ?, points = ?, description = ?, flag = ?, ignore_case = ?, lenient = ?, visible = ?, click = ?, review = ?, " +
   "difficulty = ?, author = ?, sort = ?, opens_at = ?, requires = ?, max_attempts = ?, links = ?, decay = ?, min_points = ?";
 const challengeValues = (r) => [
-  r.title, r.category, r.points, r.description, r.flag, r.ignoreCase, r.lenient, r.visible, r.click,
+  r.title, r.category, r.points, r.description, r.flag, r.ignoreCase, r.lenient, r.visible, r.click, r.review,
   r.difficulty, r.author, r.sort, r.opensAt, r.requires, r.maxAttempts, r.links, r.decay, r.minPoints,
 ];
 function hintStatements(db, chalId, hints, existingIds) {
@@ -1172,6 +1195,7 @@ export async function onRequest(context) {
     const view = { me: { kind: "team", id: who.id, name: who.name }, ...pub, challenges, mine: priv.mine };
     if (priv.hints) { view.myHints = priv.hints; view.mySpent = priv.spent; }
     if (priv.attempts) view.myAttempts = priv.attempts;
+    if (priv.answers) view.myAnswers = priv.answers;
     return view;
   }
 
@@ -1272,6 +1296,25 @@ export async function onRequest(context) {
         const mine = view.mine.find((s) => s.chalId === chal.id);
         return json({ ok: true, points: mine ? mine.points : chal.points, state: view });
       };
+
+      // A challenge the organiser marks by hand: the team writes an answer and waits. Sending
+      // again replaces what is waiting (or what was turned down); an accepted answer is a
+      // solve and is caught above. Nothing is scored here.
+      if (Number(chal.review) === 1) {
+        const answer = text(body.flag).replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, MAX_ANSWER_LEN);
+        if (!answer) return bad("Write your answer first.");
+        const last = await db.prepare("SELECT at FROM answers WHERE team_id = ? AND challenge_id = ?").bind(team.id, chal.id).first();
+        if (last && now - (last.at || 0) < ANSWER_COOLDOWN_MS) return bad("You just sent an answer. Give it a few seconds before sending another.", 429);
+        await db.batch([
+          db.prepare(
+            "INSERT INTO answers (team_id, challenge_id, body, at, status, comment, decided_at) VALUES (?, ?, ?, ?, 'pending', '', 0) " +
+            "ON CONFLICT(team_id, challenge_id) DO UPDATE SET body = excluded.body, at = excluded.at, status = 'pending', comment = '', decided_at = 0 " +
+            "WHERE answers.status <> 'accepted'"
+          ).bind(team.id, chal.id, answer, now),
+          bump(),
+        ]);
+        return json({ ok: true, pending: true, state: await viewFor(team, r, true) });
+      }
 
       // A one-click challenge has no flag at all: asking for it is solving it.
       if (Number(chal.click) === 1) {
@@ -1461,6 +1504,8 @@ export async function onRequest(context) {
           stmts.push(db.prepare("DELETE FROM solves WHERE team_id = ?").bind(id));
           stmts.push(db.prepare("DELETE FROM attempts WHERE team_id = ?").bind(id));
           stmts.push(db.prepare("DELETE FROM hint_unlocks WHERE team_id = ?").bind(id));
+          stmts.push(db.prepare("DELETE FROM answers WHERE team_id = ?").bind(id));
+          stmts.push(db.prepare("DELETE FROM adjustments WHERE team_id = ?").bind(id));
         }
         stmts.push(db.prepare(`DELETE FROM ${table} WHERE id = ?`).bind(id));
         await db.batch(stmts);
@@ -1550,6 +1595,7 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM hint_unlocks WHERE challenge_id = ?").bind(id),
         db.prepare("DELETE FROM hints WHERE challenge_id = ?").bind(id),
         db.prepare("DELETE FROM files WHERE challenge_id = ?").bind(id),
+        db.prepare("DELETE FROM answers WHERE challenge_id = ?").bind(id),
         // Anything that sat behind it is simply open now.
         db.prepare("UPDATE challenges SET requires = '' WHERE requires = ?").bind(id),
         db.prepare("DELETE FROM challenges WHERE id = ?").bind(id),
@@ -1622,7 +1668,7 @@ export async function onRequest(context) {
       const entries = ordered.map((c) => ({
         id: c.id, title: c.title, category: c.category, points: c.points, description: c.description,
         flags: String(c.flag || "").split("\n").filter(Boolean), ignoreCase: Number(c.ignoreCase) === 1, lenient: Number(c.lenient) === 1,
-        click: Number(c.click) === 1, visible: Number(c.visible) === 1, difficulty: c.difficulty, author: c.author, sort: c.sort,
+        click: Number(c.click) === 1, review: Number(c.review) === 1, visible: Number(c.visible) === 1, difficulty: c.difficulty, author: c.author, sort: c.sort,
         opensAt: c.opensAt, requires: c.requires ? titleOf.get(c.requires) || "" : "", requiresId: c.requires && titleOf.has(c.requires) ? c.requires : "",
         maxAttempts: c.maxAttempts, links: cleanLinks(c.links), decay: c.decay, minPoints: c.minPoints,
         hints: hintsOf.get(c.id) || [],
@@ -1781,6 +1827,66 @@ export async function onRequest(context) {
       return json({ ok: true });
     }
 
+    // Mark a written answer. Accepting it is the solve: it is scored like any other, first
+    // blood included, at the moment it is accepted. Turning it down sends the team the
+    // organiser's comment, and they may write again.
+    if (route === "admin/answer/decide" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const teamId = str(body.teamId, 40), chalId = str(body.challengeId, 40);
+      if (!teamId || !chalId) return bad("Which team and which challenge?");
+      if (typeof body.accept !== "boolean") return bad("Accept it or turn it down?");
+      const comment = text(body.comment).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_LEN);
+      const [ansR, chalR, teamR, cfgR] = await db.batch([
+        db.prepare("SELECT status FROM answers WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId),
+        db.prepare("SELECT id, points FROM challenges WHERE id = ?").bind(chalId),
+        db.prepare("SELECT id FROM teams WHERE id = ?").bind(teamId),
+        db.prepare("SELECT v FROM config WHERE k = 'event'"),
+      ]);
+      if (!ansR.results.length || !chalR.results.length || !teamR.results.length) return bad("That answer is no longer there.", 404);
+      const now = Date.now();
+      if (!body.accept) {
+        // Turning down an answer that was accepted before also takes the solve back.
+        await db.batch([
+          db.prepare("UPDATE answers SET status = 'rejected', comment = ?, decided_at = ? WHERE team_id = ? AND challenge_id = ?").bind(comment, now, teamId, chalId),
+          db.prepare("DELETE FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId),
+        ]);
+        return json({ ok: true, status: "rejected" });
+      }
+      const bonus = whole(parseEvent(cfgR.results.length ? cfgR.results[0].v : "").firstBlood, 1000);
+      await db.batch([
+        db.prepare("UPDATE answers SET status = 'accepted', comment = ?, decided_at = ? WHERE team_id = ? AND challenge_id = ?").bind(comment, now, teamId, chalId),
+        db.prepare(
+          "INSERT OR IGNORE INTO solves (team_id, challenge_id, points, bonus, at) " +
+          "SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM solves WHERE challenge_id = ?) THEN 0 ELSE ? END, ?"
+        ).bind(teamId, chalId, chalR.results[0].points, chalId, bonus, now),
+      ]);
+      return json({ ok: true, status: "accepted" });
+    }
+
+    // Give a team points, or take some away, with a reason everyone can read: a bonus for
+    // the best write-up, a penalty for sharing flags.
+    if (route === "admin/adjust/add" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const teamId = str(body.teamId, 40);
+      const pts = Math.max(-MAX_POINTS, Math.min(MAX_POINTS, Math.round(num(body.points, 0))));
+      const reason = text(body.reason).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_REASON_LEN);
+      if (!teamId) return bad("Which team?");
+      if (!pts) return bad("How many points? Use a minus sign to take points away.");
+      if (!reason) return bad("Say what it is for. Teams will see the reason.");
+      const team = await db.prepare("SELECT id FROM teams WHERE id = ?").bind(teamId).first();
+      if (!team) return bad("That team no longer exists.", 404);
+      const done = await db.prepare("INSERT INTO adjustments (team_id, points, reason, at) VALUES (?, ?, ?, ?)").bind(teamId, pts, reason, Date.now()).run();
+      return json({ ok: true, id: done.meta ? done.meta.last_row_id : 0, points: pts });
+    }
+    if (route === "admin/adjust/delete" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      await db.prepare("DELETE FROM adjustments WHERE id = ?").bind(Math.round(num(body.id, 0))).run();
+      return json({ ok: true });
+    }
+
     // Take back what a team paid for a hint (the hint stays open to them).
     if (route === "admin/unlock/refund" && method === "POST") {
       const a = await asAdmin();
@@ -1798,6 +1904,8 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM solves"),
         db.prepare("DELETE FROM attempts"),
         db.prepare("DELETE FROM hint_unlocks"),
+        db.prepare("DELETE FROM answers"),
+        db.prepare("DELETE FROM adjustments"),
       ]);
       return json({ ok: true });
     }

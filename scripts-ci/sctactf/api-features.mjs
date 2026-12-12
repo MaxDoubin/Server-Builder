@@ -36,9 +36,9 @@ const b64 = (buf) => Buffer.from(buf).toString("base64");
 let r = await call("POST", "enter", { body: { code: ADMIN } });
 ok("an empty database works on the first request", r.status === 200 && r.d.kind === "admin", r.d);
 let t = await sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-ok("every table was created", t.map((x) => x.name).join(",") === "admins,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,solves,teams", t.map((x) => x.name).join(","));
+ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,admins,answers,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,solves,teams", t.map((x) => x.name).join(","));
 t = await sql("SELECT v FROM config WHERE k = 'schema'");
-ok("the schema version is recorded", t.length === 1 && Number(t[0].v) >= 4, t);
+ok("the schema version is recorded", t.length === 1 && Number(t[0].v) >= 5, t);
 t = await sql("SELECT v FROM config WHERE k = 'event'");
 ok("a default event row is seeded", t.length === 1 && JSON.parse(t[0].v).name === "South CTA CTF");
 
@@ -573,6 +573,104 @@ ok("nor any file before the event starts", r.status === 400 && !("data" in r.d))
 await admin("admin/config", { ...CONFIG, startsAt: 0 });
 await admin("admin/challenge/delete", { id: cFile });
 ok("deleting a challenge deletes its files", (await sql(`SELECT COUNT(*) AS n FROM files WHERE challenge_id = '${cFile}'`))[0].n === 0);
+
+// ================= answers the organiser marks by hand =================
+{
+  await admin("admin/config", { ...CONFIG, firstBlood: 4 });
+  const cEssay = await addChal({ title: "Explain it", category: "Written", points: 30, review: true, description: "Say in your own words how you found the flag in Caesar Salad." });
+  r = await admin("admin/challenge/add", { title: "Both kinds", click: true, review: true });
+  ok("a challenge cannot be one-click and marked by hand at once", r.status === 400, r.d);
+  s = await state(A.code);
+  m = s.challenges.find((c) => c.id === cEssay);
+  ok("a marked-by-hand challenge says so on the board", m.review === 1 && m.click === 0, m);
+  r = await submit(A.code, cEssay, "   ");
+  ok("an empty answer is refused", r.status === 400 && /Write your answer/.test(r.d.reason), r.d);
+  r = await submit(A.code, cEssay, "We counted the most common letter and guessed it was E.\r\nThen we shifted everything back by three.\u0007");
+  ok("a written answer is taken and waits to be marked; nothing is scored yet", r.d.ok && r.d.pending === true && !r.d.state.mine.some((x) => x.chalId === cEssay) && (await sql(`SELECT COUNT(*) AS n FROM solves WHERE challenge_id = '${cEssay}'`))[0].n === 0, r.d);
+  ok("the team sees what it sent, tidied, and that it is waiting", r.d.state.myAnswers[cEssay].status === "pending" && r.d.state.myAnswers[cEssay].body === "We counted the most common letter and guessed it was E.\nThen we shifted everything back by three.", r.d.state.myAnswers);
+  r = await submit(A.code, cEssay, "A second try straight away");
+  ok("another answer seconds later is asked to wait", r.status === 429, r.d);
+  await sql(`UPDATE answers SET at = at - 60000 WHERE challenge_id = '${cEssay}'`);
+  r = await submit(A.code, cEssay, "x".repeat(5000));
+  ok("a new answer replaces the one that was waiting, cut to 2000 characters", r.d.ok && r.d.state.myAnswers[cEssay].body.length === 2000 && (await sql(`SELECT COUNT(*) AS n FROM answers WHERE challenge_id = '${cEssay}'`))[0].n === 1);
+  ok("no other team, and no dashboard, is shown it", !("myAnswers" in (await state(dash.code))) && !(((await state(B.code)).myAnswers || {})[cEssay]) && !JSON.stringify(await state(B.code)).includes("xxxxxxxxxx"));
+  let st = (await adminGet("admin/state")).d;
+  ok("the organiser sees it waiting", st.answers.length === 1 && st.answers[0].status === "pending" && st.answers[0].teamId === A.id && st.answers[0].chalId === cEssay, st.answers);
+  r = await call("POST", "admin/answer/decide", { body: { teamId: A.id, challengeId: cEssay, accept: true }, headers: { "x-admin-key": A.code } });
+  ok("a team cannot mark answers", r.status === 401);
+  r = await admin("admin/answer/decide", { teamId: A.id, challengeId: cEssay });
+  ok("marking needs a decision", r.status === 400, r.d);
+  r = await admin("admin/answer/decide", { teamId: A.id, challengeId: cEssay, accept: false, comment: "  Too short.   Tell us which letter you counted.\n " });
+  ok("an answer can be turned down with a comment", r.d.ok && r.d.status === "rejected");
+  s = await state(A.code);
+  ok("the team sees that, and the comment, on its next poll", s.myAnswers[cEssay].status === "rejected" && s.myAnswers[cEssay].comment === "Too short. Tell us which letter you counted." && !s.mine.some((x) => x.chalId === cEssay), s.myAnswers);
+  await sql(`UPDATE answers SET at = at - 60000 WHERE challenge_id = '${cEssay}'`);
+  r = await submit(A.code, cEssay, "We counted E, the most common letter, and found it had become H.");
+  ok("the team can write again after being turned down", r.d.ok && r.d.state.myAnswers[cEssay].status === "pending" && r.d.state.myAnswers[cEssay].comment === "");
+  await submit(B.code, cEssay, "We tried every shift until one read as English.");
+  r = await admin("admin/answer/decide", { teamId: A.id, challengeId: cEssay, accept: true, comment: "Good." });
+  ok("accepting an answer is the solve", r.d.ok && r.d.status === "accepted");
+  s = await state(A.code);
+  ok("it scores like any other solve, first blood included", s.mine.find((x) => x.chalId === cEssay).points === 34 && s.myAnswers[cEssay].status === "accepted" && s.solves.some((x) => x.teamId === A.id && x.chalId === cEssay && x.bonus === 4), s.mine);
+  r = await submit(A.code, cEssay, "one more");
+  ok("an accepted answer cannot be replaced", r.status === 400 && /already/.test(r.d.reason), r.d);
+  r = await admin("admin/answer/decide", { teamId: B.id, challengeId: cEssay, accept: true });
+  s = await state(dash.code);
+  ok("the second team accepted gets the points without the bonus", s.solves.find((x) => x.teamId === B.id && x.chalId === cEssay).points === 30);
+  r = await admin("admin/answer/decide", { teamId: B.id, challengeId: cEssay, accept: false, comment: "On reflection, no." });
+  s = await state(B.code);
+  ok("turning down an answer that was accepted takes the solve back", r.d.ok && !s.solves.some((x) => x.teamId === B.id && x.chalId === cEssay) && s.myAnswers[cEssay].status === "rejected");
+  r = await admin("admin/answer/decide", { teamId: C.id, challengeId: cEssay, accept: true });
+  ok("there is nothing to mark where a team sent nothing", r.status === 404);
+  const ex = (await adminGet("admin/export")).d.challenges.find((c) => c.title === "Explain it");
+  ok("an export says the challenge is marked by hand", ex.review === true && ex.click === false);
+  // a locked or closed challenge cannot be answered
+  await admin("admin/config", { ...CONFIG, open: false });
+  r = await submit(C.code, cEssay, "late answer");
+  ok("answers are not taken while submissions are closed", r.status === 400);
+  await admin("admin/config", CONFIG);
+  await admin("admin/team/delete", { id: (await admin("admin/team/add", { name: "Gone" })).d.team.id });
+  await admin("admin/challenge/delete", { id: cEssay });
+  ok("deleting the challenge removes the answers written for it", (await sql(`SELECT COUNT(*) AS n FROM answers WHERE challenge_id = '${cEssay}'`))[0].n === 0);
+  await admin("admin/config", { ...CONFIG, firstBlood: 0 });
+}
+
+// ================= points given or taken by hand =================
+{
+  r = await admin("admin/adjust/add", { teamId: A.id, points: 15, reason: "  Best write-up of the\n morning  " });
+  ok("the organiser can give a team points with a reason", r.d.ok && r.d.points === 15 && r.d.id > 0, r.d);
+  const adjId = r.d.id;
+  r = await admin("admin/adjust/add", { teamId: B.id, points: -10, reason: "Shared a flag with another team" });
+  ok("and take points away", r.d.ok && r.d.points === -10);
+  s = await state(dash.code);
+  ok("everyone sees both, with the reasons", s.adjustments.length === 2 && s.adjustments.find((x) => x.teamId === A.id).reason === "Best write-up of the morning" && s.adjustments.find((x) => x.teamId === B.id).points === -10, s.adjustments);
+  r = await admin("admin/adjust/add", { teamId: A.id, points: 0, reason: "nothing" });
+  ok("zero points is refused", r.status === 400);
+  r = await admin("admin/adjust/add", { teamId: A.id, points: 5 });
+  ok("a reason is required", r.status === 400 && /reason/.test(r.d.reason), r.d);
+  r = await admin("admin/adjust/add", { teamId: "nope", points: 5, reason: "x" });
+  ok("an unknown team is refused", r.status === 404);
+  r = await admin("admin/adjust/add", { teamId: A.id, points: 9e9, reason: "too generous" });
+  ok("an absurd amount is capped", r.d.ok && r.d.points === 10000);
+  await admin("admin/adjust/delete", { id: r.d.id });
+  r = await call("POST", "admin/adjust/add", { body: { teamId: A.id, points: 500, reason: "we deserve it" }, headers: { "x-admin-key": A.code } });
+  ok("a team cannot adjust scores", r.status === 401);
+  await admin("admin/config", { ...CONFIG, freeze: true });
+  await new Promise((res) => setTimeout(res, 15));
+  await admin("admin/adjust/add", { teamId: C.id, points: 7, reason: "After the freeze" });
+  s = await state(dash.code);
+  ok("an adjustment made while the board is frozen waits for the thaw", !s.adjustments.some((x) => x.teamId === C.id) && s.adjustments.length === 2);
+  ok("the organiser sees it at once", (await adminGet("admin/state")).d.adjustments.some((x) => x.teamId === C.id));
+  await admin("admin/config", CONFIG);
+  ok("and so does everyone after the thaw", (await state(dash.code)).adjustments.some((x) => x.teamId === C.id));
+  await admin("admin/adjust/delete", { id: adjId });
+  ok("an adjustment can be taken back", !(await state(dash.code)).adjustments.some((x) => x.id === adjId));
+  const tmp2 = (await admin("admin/team/add", { name: "Adjusted then gone" })).d.team;
+  await admin("admin/adjust/add", { teamId: tmp2.id, points: 3, reason: "x" });
+  await admin("admin/team/delete", { id: tmp2.id });
+  ok("deleting a team removes its adjustments", (await sql(`SELECT COUNT(*) AS n FROM adjustments WHERE team_id = '${tmp2.id}'`))[0].n === 0);
+  await sql("DELETE FROM adjustments");
+}
 
 // ================= notes =================
 r = await admin("admin/note/add", { body: "  Lunch is at   noon.\u0007\n Bring your badge. " });
