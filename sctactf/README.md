@@ -10,12 +10,24 @@ shown, or sent, until a code is accepted.
 |---|---|---|
 | **Team join code** | every device on a team | the scoreboard, the challenges, flag submission, renaming the team |
 | **Dashboard code** | the projector, or anyone who should only watch | the big leaderboard and nothing else |
-| **Admin code** | the organiser | every code, every flag, every solve and wrong guess, and every setting |
+| **Admin code** | the people running the event | every code, every flag, every solve and wrong guess, and every setting |
 
 Team and dashboard codes are six characters, made by the server, and listed in the Admin
-tab. The organiser can replace one (which signs out every device that used it) or set a
-custom one of 5 to 12 letters and digits. The admin code is not stored in the database at
-all: it is the `ADMIN_KEY` secret on the Cloudflare Pages project.
+tab. An admin can replace one (which signs out every device that used it) or set a custom
+one of 5 to 12 letters and digits.
+
+Admin codes come in three levels:
+
+| Level | What it is | What it adds |
+|---|---|---|
+| **Owner** | the `ADMIN_KEY` secret on the Cloudflare Pages project. Never stored in the database. | everything, including making and changing super admins |
+| **Super admin** | a row in `admins` with `super = 1` | adding, renaming, re-coding and removing ordinary admin codes |
+| **Admin** | a row in `admins` | nothing beyond running the event. It cannot manage admin codes and is never sent them |
+
+An admin code shows every flag, so a leaked one has to be revocable and must not be able to
+mint more. That is why an ordinary admin cannot touch admin codes at all, and why a super
+admin cannot create, change or remove a super admin, itself included. Admin codes are 8 to
+24 letters and digits (generated ones are 10).
 
 A team or dashboard code is remembered by the browser that typed it. The admin code is
 kept for the tab only and is gone when the tab closes. **Leave** forgets the code and
@@ -26,7 +38,10 @@ empties the page.
 | Path | What it is |
 |---|---|
 | `client/public/sctactf/index.html` | the page; Vite copies `client/public` to `dist/public` untouched |
-| `client/public/sctactf/app.js` | its script, deliberately a separate file (see below) |
+| `client/public/sctactf/js/` | its scripts, one per view, loaded in order: `core`, `board`, `dash`, `play`, `admin`, `main`. Deliberately separate files (see below) |
+| `client/public/sctactf/css/` | its styles: `base.css` is the shared design system in the site's own tokens, then one file per view |
+| `client/src/sctactf/` | the 3D rack, built from the home page's rack parts (`components/cinematic/rack3d`) |
+| `script/buildCtfScene.ts` | bundles that into `dist/public/sctactf/scene.js` after the Vite build |
 | `functions/api/sctactf/[[path]].js` | the API, a Pages Function on the same origin |
 | `sctactf/schema.sql` | D1 tables, plus a one-click placeholder challenge worth one point |
 | `sctactf/seed.sql` | optional example data. Its codes and flags are public: never load it for a real event |
@@ -53,9 +68,27 @@ Then open `/ctf`, type the admin code, add teams and a dashboard, and hand out t
 
 `client/public/_headers` sends a Content-Security-Policy for `/*` whose `script-src` has no
 `'unsafe-inline'`, so an inline `<script>` on this page would be blocked and `/sctactf`
-would render as a styled but dead shell. Keeping the code in `app.js` means `'self'` covers
-it. **Do not inline it.** The page builds everything with `textContent` and DOM calls, so a
-team name or challenge description can never run as markup.
+would render as a styled but dead shell. Keeping the code in files under `js/` means
+`'self'` covers it. **Do not inline it.** The page builds everything with `textContent` and
+DOM calls, so a team name or challenge description can never run as markup.
+
+## The 3D rack
+
+The rack behind the code screen and beside the dashboard is the home page's own rack: the
+same frame, chassis, PDU, cable and LED parts, bundled on their own (with React, fiber and
+the part of three.js they use) into `scene.js`, about 180 KB gzipped. It is a separate
+esbuild run and shares no chunk with the app, so the app's bundles and their budget do not
+move.
+
+On the dashboard the rack is the leaderboard: one server per team, ranked from the top down,
+each with a light in the team's colour, and lines from each server to its row.
+
+The page never depends on it. `js/core.js` fetches `scene.js` only on the two screens that
+show it, after the page is usable. It skips it on Save-Data, and on the code screen it also
+skips small devices (under 4 GB or 4 cores), because every student opens that screen. Where
+it is skipped, fails to load, or WebGL is missing, a line drawing of the rack stands in its
+place. It renders at most 30 frames a second, not at all while hidden, and holds still under
+`prefers-reduced-motion`.
 
 ## Design notes
 
@@ -105,8 +138,9 @@ free-plan allowance of 100,000 a day.
 - A team is whoever holds its code. A student who learns another team's code can submit
   as them and rename them. Replace the code from the Admin tab if that happens. Fine for
   a classroom, not something to hang a grade on.
-- Anyone with the `ADMIN_KEY` can read every flag and every code. Use a long passphrase,
-  and type it on a screen that is not being projected (the box masks it by default).
+- Any admin code can read every flag and every team code. Use a long passphrase for
+  `ADMIN_KEY`, give out admin codes sparingly, and type them on a screen that is not being
+  projected (the box masks typing by default).
 - Custom codes are as guessable as you make them. `TEAM1` will be tried.
 - The free plan's daily allowances (Function requests, D1 rows written) are shared with
   whatever else the account runs. Someone outside the class who floods the API from many

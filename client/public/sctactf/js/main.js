@@ -1,0 +1,164 @@
+"use strict";
+
+/* SCTA CTF · which screen is showing, the code box, leaving, polling. Loaded last. */
+
+/* ---------------- render ---------------- */
+function allowedTabs(){
+  return S.role === "team" ? ["board","play"] : S.role === "admin" ? ["board","admin"] : [];
+}
+/* Which screen is on: the code box, the dashboard, or the tabbed views. */
+function syncChrome(){
+  var tabs = allowedTabs(), dash = S.role === "dashboard";
+  if(tabs.length && tabs.indexOf(S.tab) < 0) S.tab = tabs[0];
+  document.body.classList.toggle("dash", dash);
+  $("view-enter").hidden = !!S.role;
+  $("view-dash").hidden = !dash;
+  ["board","play","admin"].forEach(function(n){
+    var has = tabs.indexOf(n) >= 0;
+    $("view-"+n).hidden = !(has && n === S.tab);
+    $("tab-"+n).hidden = !has;
+    $("tab-"+n).setAttribute("aria-selected", String(n === S.tab));
+  });
+  $("tabs").hidden = tabs.length < 2;
+  syncRack();
+}
+
+var rafQueued = false;
+function render(){
+  if(rafQueued) return;
+  rafQueued = true;
+  requestAnimationFrame(function(){
+    rafQueued = false;
+    var active = document.activeElement;
+    var activeId = isDraft(active) ? active.id : null;
+    var selStart = null, selEnd = null;
+    if(activeId){ try{ selStart = active.selectionStart; selEnd = active.selectionEnd; }catch(e){} }
+    var drafts = snapshotDrafts();
+
+    syncChrome();
+    renderHeader();
+    if(!S.role){
+      $("enterMsg").textContent = S.enterMsg || "";
+    } else if(S.role === "dashboard"){
+      renderDash();
+    } else {
+      if(S.tab === "board") renderBoard();
+      if(S.tab === "play") renderPlay();
+      if(S.tab === "admin") renderAdmin();
+    }
+
+    Object.keys(drafts).forEach(function(id){
+      var el = document.getElementById(id), d = drafts[id];
+      if(!el) return;
+      if(el.type === "checkbox") el.checked = !!d.v;
+      else if(d.all || !el.value) el.value = d.v;
+    });
+    if(S.focusNext){
+      var f = document.getElementById(S.focusNext);
+      S.focusNext = null;
+      if(f){ f.focus(); if(f.select) f.select(); }
+    } else if(activeId){
+      var back = document.getElementById(activeId);
+      if(back && document.activeElement !== back){
+        back.focus();
+        if(selStart != null && back.setSelectionRange){
+          try{ back.setSelectionRange(selStart, selEnd); }catch(e){}
+        }
+      }
+    }
+  });
+}
+
+/* ---------------- tabs, projector, full screen ---------------- */
+function setTab(name){ S.tab = name; render(); }
+$("tab-board").addEventListener("click", function(){ setTab("board"); });
+$("tab-play").addEventListener("click", function(){ setTab("play"); });
+$("tab-admin").addEventListener("click", function(){ setTab("admin"); });
+
+$("projBtn").addEventListener("click", function(){
+  document.body.classList.toggle("projector");
+  var on = document.body.classList.contains("projector");
+  $("projBtn").textContent = on ? "Exit projector" : "Projector";
+  if(on) setTab("board");
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape" && document.body.classList.contains("projector")){
+    document.body.classList.remove("projector");
+    $("projBtn").textContent = "Projector";
+  }
+});
+$("fsBtn").addEventListener("click", function(){
+  try{
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }catch(e){}
+});
+document.addEventListener("fullscreenchange", function(){
+  $("fsBtn").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+});
+
+/* ---------------- the code box ---------------- */
+async function doEnter(){
+  var inp = $("codeInput"), btn = $("enterBtn"), msg = $("enterMsg");
+  var typed = inp.value.trim();
+  if(!typed){ S.enterMsg = "Type your code first."; msg.textContent = S.enterMsg; inp.focus(); return; }
+  btn.disabled = true; btn.textContent = "Checking…";
+  document.body.classList.add("checking");   // the stylesheet shows the wait: see enter.css
+  S.enterMsg = ""; msg.textContent = "";
+  var res = null;
+  try{ res = await apiPost("/enter", {code: typed}); }catch(e){ res = null; }
+  btn.disabled = false; btn.textContent = "Enter";
+  document.body.classList.remove("checking");
+  var d = res ? res.data : null;
+  if(!d || !d.ok){
+    S.enterMsg = !res ? "Could not reach the server. Check your connection and try again."
+      : (d && d.reason) ? d.reason : ("That did not work (HTTP " + res.status + ").");
+    msg.textContent = S.enterMsg;
+    if(rack) rack.flash("deny");
+    inp.focus(); inp.select();
+    return;
+  }
+  // With the rack on screen, let it answer first: a short surge of light, then the page moves on.
+  if(rack){
+    rack.flash("ok");
+    await new Promise(function(done){ setTimeout(done, 420); });
+  }
+  inp.value = ""; inp.type = "password"; $("showCode").checked = false;
+  S.code = String(d.code || typed); S.token = String(d.token || "");
+  if(d.kind === "admin"){ S.role = "admin"; S.tab = "admin"; }
+  else if(d.kind === "team"){ S.role = "team"; S.myTeam = {id: d.teamId, name: d.teamName}; S.tab = "play"; }
+  else { S.role = "dashboard"; S.dashName = d.name || ""; S.tab = "board"; }
+  saveSession();
+  lastSig = null;
+  render();
+  pull();
+}
+$("enterBtn").addEventListener("click", doEnter);
+$("codeInput").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); doEnter(); } });
+$("showCode").addEventListener("change", function(){ $("codeInput").type = $("showCode").checked ? "text" : "password"; });
+
+armed($("leaveBtn"), "Leave", "Leave this device?", async function(){ signOut(""); });
+armed($("dashLeave"), "Leave", "Leave this device?", async function(){
+  if(document.fullscreenElement){ try{ document.exitFullscreen(); }catch(e){} }
+  signOut("");
+});
+
+/* ---------------- boot ---------------- */
+loadSession();
+render();
+pull();
+
+/* A team's own solve comes straight back in the submit reply, so teams can poll gently.
+   The dashboard is one screen that everyone is watching, so it polls fastest.
+   A hidden tab costs nothing: polling pauses until someone looks again. */
+function pollDelay(){ return S.role === "dashboard" ? 3000 : S.role === "team" ? 6000 : 4000; }
+(function loop(){
+  setTimeout(function(){ if(!document.hidden) pull(); loop(); }, pollDelay());
+})();
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) pull(); });
+setInterval(function(){
+  if(S.role === "dashboard") renderDashClock();
+  else if(S.role && S.loaded) renderHeader();
+}, 1000);
+// "2 min ago" goes stale on a board nobody is touching, so the dashboard redraws on a slow timer too.
+setInterval(function(){ if(S.role === "dashboard" && S.loaded && !document.hidden) render(); }, 30000);

@@ -1,0 +1,373 @@
+/* SCTA CTF · admin.css: the admin tab, the organiser's control panel.
+
+   Built from base.css pieces (cards, fields, rows, code chips, inline editors, LEDs).
+   What is its own here: the section bar that stays under the header, the event console,
+   the row layouts (a row re-flows to the width of its own list, not of the window), the
+   joined button groups, the two logs and the reset zone.
+
+   Page order: section bar, event console, teams beside the logs, challenges,
+   dashboards and admin codes, reset. Two columns from 1200px, one below. */
+
+#view-admin{
+  --adm-stick:45px;       /* what stays of the header while scrolling: the tab row and its hairline */
+  --adm-bar:44px;         /* height of the section bar */
+  --adm-top:calc(var(--adm-stick) + var(--adm-bar));
+  --pad:16px;             /* side padding inside a card */
+}
+@media (min-width:640px){ #view-admin{--pad:20px} }
+@media (min-width:1200px){ #view-admin{--adm-stick:var(--top-h)} }
+
+#view-admin .adm-note{font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+#view-admin h2[tabindex="-1"]:focus{outline:none}
+/* Tabbing to a control brings it out from under the header and the section bar. */
+#view-admin :is(a,button,input,select,textarea,[tabindex]){scroll-margin-top:calc(var(--adm-top) + var(--s4))}
+
+/* ---------------- section bar ----------------
+   Links to each section with its live count. It sits flush under the header and stays
+   there, so any section is one press away from anywhere on the page. */
+.adm-bar{
+  position:sticky;top:var(--adm-stick);z-index:30;
+  margin-top:calc(-1 * var(--s6));   /* main's top padding: the bar starts right under the header */
+  background:var(--bg);border-bottom:1px solid var(--line-soft);
+}
+.adm-nav{
+  display:flex;gap:var(--s3);height:var(--adm-bar);margin-inline:-10px;
+  overflow-x:auto;scrollbar-width:none;
+}
+.adm-nav::-webkit-scrollbar{display:none}
+.adm-nav a{
+  flex:none;display:inline-flex;align-items:center;gap:var(--s2);padding:0 10px;border-radius:6px;
+  font:500 var(--fs-micro)/1 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;
+  color:var(--ink-2);text-decoration:none;white-space:nowrap;transition:color .15s;
+}
+.adm-nav a:hover{color:var(--ink)}
+.adm-nav a:focus-visible{outline-offset:-6px}
+.adm-nav .adm-n{letter-spacing:0;color:var(--ink)}
+.adm-nav .adm-n:empty{display:none}
+.adm-nav .adm-n.is-new{animation:adm-count .7s var(--ease)}
+@keyframes adm-count{from{color:hsl(var(--cyan))}}
+@media (max-width:899px){
+  /* The row scrolls sideways on a narrow screen. It fades out at the right so that reads. */
+  .adm-nav{
+    margin-right:calc(-1 * var(--gutter));padding-right:var(--s7);
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);
+            mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);
+  }
+}
+/* An action that failed says so here, where it shows whatever part of the page is on
+   screen. It hangs under the bar and covers what is below for a few seconds instead of
+   pushing the page down under the pointer. */
+#adminMsg{
+  position:absolute;left:0;right:0;top:calc(100% + 1px);
+  padding:10px var(--s3);
+  background:var(--bg);
+  background:color-mix(in srgb,hsl(var(--danger)) 9%,hsl(var(--obsidian)));
+  border:1px solid hsl(var(--danger) / .5);border-top:0;border-radius:0 0 var(--r) var(--r);
+  color:var(--ink);
+}
+#adminMsg::before{color:hsl(var(--danger))}
+
+/* ---------------- cards in this view ---------------- */
+#view-admin .card{display:flex;flex-direction:column}
+#view-admin .card-head{padding-inline:var(--pad)}
+.adm-add{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4) var(--pad)}
+.adm-foot{
+  display:flex;flex-direction:column;gap:var(--s3);margin-top:auto;
+  padding:var(--s4) var(--pad);border-top:1px solid var(--line-soft);
+}
+#view-admin .is-target{animation:adm-target .7s var(--ease)}
+@keyframes adm-target{from{border-color:hsl(var(--signal) / .9)}}
+
+/* The add button's LED is out while there is no name to add. */
+#view-admin .joinbox:has(input:placeholder-shown) > button.go::before{
+  background:hsl(var(--carbon));box-shadow:inset 0 0 0 1px hsl(var(--iron));
+}
+
+/* ---------------- event console ----------------
+   Left: what is true on the server right now. Middle: the three switches.
+   Right: the details and the save. A control that differs from what is saved
+   carries an amber light until it is saved or put back. */
+#view-admin .adm-console{display:grid;grid-template-columns:minmax(0,1fr)}
+.adm-console > div{min-width:0;padding:var(--s4) var(--pad)}
+.adm-console > div + div{border-top:1px solid var(--line-soft)}
+.con-state h2{line-height:1.4}
+.con-now{
+  display:flex;align-items:center;gap:10px;margin-top:var(--s3);
+  font:500 var(--fs-title)/1.2 var(--font-display);letter-spacing:-.02em;color:var(--ink);
+}
+.con-now .led{width:8px;height:8px}
+.con-state .adm-note{display:flex;flex-direction:column;gap:2px;margin-top:var(--s2)}
+.con-state .adm-note:empty{display:none}
+.con-state .adm-note .adm-left{font-size:var(--fs-body);color:var(--ink)}   /* the countdown */
+.con-switches{display:flex;flex-direction:column;gap:var(--s2)}
+.con-switches .checkline label{color:var(--ink)}
+.con-switches .adm-note{margin-top:2px;max-width:60ch}
+#cfgFreeze:checked{border-color:hsl(var(--amber) / .6)}
+#cfgFreeze:checked::before{background:hsl(var(--amber));box-shadow:0 0 6px hsl(var(--amber) / .9)}
+.con-details{display:flex;flex-direction:column;gap:var(--s4)}
+.con-fields{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+/* The save button, and under it one line that says where things stand: who sees these
+   settings, or that there are changes not yet saved, or that the save went through. */
+.con-save{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}
+.con-status{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--s3);min-height:20px;font-size:var(--fs-sm);line-height:20px}
+.con-status .msg{margin-left:0}
+.con-dirty{display:inline-flex;align-items:center;gap:var(--s2);color:hsl(var(--amber))}
+.con-dirty:not([hidden]) ~ .con-aud,.con-status .msg:not(:empty) ~ .con-aud{display:none}
+/* A small action set as a link. Its hit area is taller than its text. */
+.adm-textbtn{
+  padding:10px 0;margin:-10px 0;background:none;border:0;cursor:pointer;
+  font:inherit;color:hsl(var(--cyan));text-decoration:underline;text-underline-offset:3px;
+}
+.adm-textbtn:hover{color:var(--ink)}
+#view-admin .is-changed > label::after{
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:var(--s2);vertical-align:1px;
+  background:hsl(var(--amber));box-shadow:0 0 6px hsl(var(--amber) / .9);
+}
+@media (min-width:640px){
+  #view-admin .adm-console{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+  .adm-console > div{padding-block:var(--pad)}
+  .adm-console > .con-switches{border-top:0;border-left:1px solid var(--line-soft)}
+  .adm-console > .con-details{grid-column:1 / -1}
+}
+@media (min-width:1024px){
+  #view-admin .adm-console{grid-template-columns:180px 290px minmax(0,1fr)}
+  .adm-console > .con-details{grid-column:auto;border-top:0;border-left:1px solid var(--line-soft)}
+  /* Two fields to a line, and the save sits in the fourth place beside the end time. */
+  .con-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+  .con-fields{display:contents}
+  .con-save{align-self:end}
+}
+@media (min-width:1200px){
+  #view-admin .adm-console{grid-template-columns:200px 300px minmax(0,1fr)}
+  .con-details{display:flex}
+  .con-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 220px}
+  .con-save{align-self:auto}
+}
+
+/* ---------------- teams beside the logs ---------------- */
+.adm-live,.adm-watch-in{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+.adm-watch{min-width:0}
+@media (min-width:900px){
+  .adm-watch-in{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:1200px){
+  .adm-live{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  #adm-teams{align-self:start}   /* a short team list ends where it ends, it is not stretched to the logs */
+  #view-admin .adm-scroll{max-height:max(340px,calc(50vh - 260px))}   /* a tall window shows more of each log */
+  .adm-watch{display:flex;flex-direction:column}
+  .adm-watch-in{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
+  #view-admin .adm-watch-in > .card{flex:0 1 auto;min-height:0}
+}
+/* On a wide and tall enough window the two logs stay on screen while the team list
+   scrolls past them. They share the height that is there and scroll inside. */
+@media (min-width:1200px) and (min-height:700px){
+  .adm-watch-in{
+    position:sticky;top:calc(var(--adm-top) + var(--s4));
+    max-height:calc(100vh - var(--adm-top) - var(--s6));
+  }
+}
+
+/* ---------------- lists ----------------
+   A list runs edge to edge in its card, rows parted by hairlines. Each list is a
+   container, and its rows lay themselves out by the list's width. */
+#view-admin .row-list{
+  border:0;border-radius:0;border-top:1px solid var(--line-soft);
+  container-type:inline-size;
+}
+#view-admin .row-list:last-child{border-radius:0 0 calc(var(--r) - 1px) calc(var(--r) - 1px)}
+#view-admin .row-list > .lrow{padding:var(--s3) var(--pad)}
+.adm-none{
+  display:flex;align-items:baseline;gap:10px;padding:var(--s4) var(--pad);
+  font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);
+}
+.adm-none::before{
+  content:"";flex:none;width:6px;height:6px;border-radius:50%;transform:translateY(-1px);
+  background:hsl(var(--carbon));box-shadow:inset 0 0 0 1px hsl(var(--iron));
+}
+/* The inline editor under a row: on a narrow list the field takes the line and the two
+   buttons sit under it. */
+#view-admin .lrow.editor > input[type="text"]{flex:1 1 100%}
+@container (min-width:520px){
+  #view-admin .lrow.editor > input[type="text"]{flex:1 1 220px}
+}
+#view-admin .adm-scroll{
+  flex:0 1 auto;min-height:96px;max-height:340px;overflow-x:hidden;overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:hsl(var(--iron)) transparent;
+}
+#view-admin .adm-scroll:focus-visible{outline-offset:-2px}
+#view-admin .is-new{animation:adm-new .7s var(--ease)}
+@keyframes adm-new{from{background-color:hsl(var(--cyan) / .16);box-shadow:inset 2px 0 0 hsl(var(--cyan))}}
+
+/* Buttons that act on one row, joined into a capsule. A press that needs a second
+   press takes the whole capsule over (admin.js adds .is-armed). */
+.adm-group{display:flex;flex:none;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+#view-admin .adm-group > button.ghost{
+  flex:1 1 auto;height:30px;padding:0 10px;border:0;border-radius:0;letter-spacing:.1em;
+}
+#view-admin .adm-group > button.ghost + button.ghost{box-shadow:inset 1px 0 0 var(--line-soft)}
+#view-admin .adm-group > button.ghost:hover{background:hsl(var(--bone) / .06)}
+#view-admin .adm-group > button.ghost.danger:hover{background:hsl(var(--danger) / .12)}
+#view-admin .adm-group > button.ghost:focus-visible{outline-offset:-3px;border-radius:999px}
+#view-admin .adm-group.is-armed{border-color:hsl(var(--danger))}
+#view-admin .adm-group.is-armed > button:not([data-armed="1"]){display:none}
+#view-admin .adm-group.is-armed > button[data-armed="1"]{box-shadow:none}
+@media (any-pointer:coarse){
+  #view-admin .adm-group > button.ghost{height:40px}
+}
+/* A very small phone: the four buttons of a code row go two by two. */
+@container (max-width:309px){
+  .coderow .adm-group{flex-wrap:wrap;border-radius:20px}
+  #view-admin .coderow .adm-group > button.ghost{flex:1 1 40%;box-shadow:inset 1px 0 0 var(--line-soft),inset 0 1px 0 var(--line-soft)}
+}
+
+/* A join code: large, in short groups, for reading out across a table. */
+#view-admin code.codechip.adm-code{
+  padding:2px 12px;font:500 22px/1.4 var(--font-mono);letter-spacing:.05em;
+}
+code.codechip.adm-code > span{display:inline-block}
+code.codechip.adm-code > span:not(:last-child){margin-right:.45em}
+#view-admin code.codechip.adm-flag{max-width:100%;font-size:var(--fs-sm);letter-spacing:0}
+
+/* A name with a code: teams, dashboards, admin codes.
+   Narrow: name, then code and copy, then the capsule, each on its own line.
+   From 520px: name on the left, code over capsule on the right. From 860px: one line. */
+#view-admin .coderow,#view-admin .chalrow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px var(--s4);align-items:center}
+.coderow > .adm-id,.chalrow > .adm-id,.solverow > .adm-id{display:flex;gap:var(--s3);min-width:0}
+.coderow .swatch,.solverow .swatch{align-self:stretch;height:auto;min-height:20px}
+#view-admin .coderow .sm{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1) 10px;margin-top:var(--s1)}
+.coderow .leds{max-width:126px}   /* thirteen lights to a line */
+.coderow > .adm-cc{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-width:0}
+.coderow > .adm-cc > button{flex:none}
+.coderow > .adm-cc > code{flex:0 1 auto;min-width:0}   /* a long code wraps between its groups */
+.coderow .adm-group{flex:1 1 auto}
+.adm-legend{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);padding-left:13px;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+.adm-legend .led{margin-right:6px;vertical-align:1px}
+@container (min-width:520px){
+  #view-admin .coderow{grid-template-columns:minmax(150px,1fr) auto}
+  /* The name lines up with the code, the line under it with the capsule. */
+  .coderow > .adm-id{grid-row:1 / span 2;align-self:stretch}
+  .coderow .grow{display:grid;grid-template-rows:minmax(36px,auto) minmax(32px,auto);row-gap:10px;align-items:center}
+  #view-admin .coderow .sm{margin-top:0}
+  .coderow > .adm-cc{grid-column:2;justify-content:flex-end}
+  .coderow > .inline-actions{grid-column:2;justify-content:flex-end}
+  .coderow .adm-group{flex:none}
+}
+@container (min-width:860px){
+  #view-admin .coderow{grid-template-columns:minmax(200px,1fr) auto auto}
+  .coderow > .adm-id{grid-row:auto;align-self:center}
+  .coderow .grow{display:block}
+  #view-admin .coderow .sm{margin-top:var(--s1)}
+  .coderow > .adm-cc{grid-column:auto}
+  .coderow > .inline-actions{grid-column:auto}
+}
+
+/* A challenge: a light that is lit while teams can see it, the title, the flag, the capsule. */
+.chalrow > .adm-id > .led{margin-top:7px}
+.chalrow .sm .adm-cat{color:var(--ink-2)}
+.chalrow.is-off .nm{color:var(--ink-3)}
+.chalrow > .adm-flag{justify-self:start;margin-left:18px}
+@container (min-width:520px){
+  #view-admin .chalrow{grid-template-columns:minmax(0,1fr) auto}
+  .chalrow > .adm-id{grid-area:1 / 1}
+  .chalrow > .inline-actions{grid-area:1 / 2}
+  .chalrow > .adm-flag{grid-area:2 / 1 / 3 / -1}
+}
+@container (min-width:760px){
+  #view-admin .chalrow{grid-template-columns:minmax(0,1fr) auto auto}
+  .chalrow > .adm-flag{grid-area:1 / 2;justify-self:end;margin-left:0;max-width:300px}
+  .chalrow > .inline-actions{grid-area:1 / 3}
+}
+
+/* The challenge form: four fields on a line when there is room, the description beside
+   the two options and the add button under them. */
+.adm-chal-new{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr) 104px}
+.adm-chal-new .f-title,.adm-chal-new .f-flag,.adm-chal-new .f-desc,.adm-chal-new .f-opts{grid-column:1 / -1}
+.adm-chal-new .f-opts{display:flex;flex-direction:column;gap:var(--s2)}
+.adm-chal-new .f-go{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-top:var(--s2)}
+.adm-chal-new .f-go .msg{margin-left:0}
+@media (min-width:640px){
+  .adm-chal-new{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 104px}
+  .adm-chal-new .f-title{grid-column:auto}
+}
+@media (min-width:1000px){
+  .adm-chal-new{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 104px minmax(0,2fr)}
+  .adm-chal-new .f-flag{grid-column:auto}
+  .adm-chal-new .f-desc{grid-column:1 / 3}
+  .adm-chal-new .f-opts{grid-column:3 / -1;padding-top:var(--s5)}
+}
+/* The same fields in the editor under a challenge row. */
+.adm-chal-ed .formgrid{grid-template-columns:minmax(0,1fr) 104px}
+.adm-chal-ed .f-title{grid-column:1 / -1}
+.adm-chal-ed .checkline{flex:1 1 100%}
+.adm-chal-ed .adm-ed-actions{flex:1 1 100%;display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-top:var(--s1)}
+.adm-chal-ed .adm-ed-actions .msg{flex:1 1 auto;margin-left:0}
+@container (min-width:520px){
+  .adm-chal-ed .formgrid{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 104px}
+  .adm-chal-ed .f-title{grid-column:auto}
+}
+
+/* ---------------- the logs ---------------- */
+#view-admin .adm-give{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3)}
+.adm-give > button{justify-self:start}
+@media (min-width:480px){
+  #view-admin .adm-give{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* A solve: time, team over challenge, points, remove. The button stays at the top of
+   its row so it does not move when it asks to be pressed again. */
+#view-admin .solverow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px var(--s3);align-items:start}
+.solverow > .adm-id{grid-area:1 / 1}
+.solverow > .adm-meta{grid-area:2 / 1;display:flex;gap:10px;padding-left:16px;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+.solverow > button{grid-area:1 / 2 / 3 / 3}
+.solverow .nm{font-size:14px}
+.solverow .sm{color:var(--ink-2)}
+@container (min-width:400px){
+  #view-admin .solverow{grid-template-columns:auto minmax(0,1fr) auto auto;gap:0 var(--s3)}
+  .solverow > .adm-meta{display:contents}
+  .solverow .t{grid-area:1 / 1;margin-top:2px;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);white-space:nowrap}
+  .solverow > .adm-id{grid-area:1 / 2}
+  .solverow .adm-pts{grid-area:1 / 3;margin-top:1px;font-size:var(--fs-body);color:var(--ink);white-space:nowrap}
+  .solverow > button{grid-area:1 / 4}
+}
+
+/* A wrong guess: time, who and on what, and under it exactly what they typed. */
+#attemptLog{container-type:inline-size}
+.logline{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px var(--s3);
+  padding:var(--s2) var(--pad);border-top:1px solid var(--line-soft);
+  font-size:var(--fs-sm);line-height:1.5;
+}
+.logline:first-child{border-top:0}
+.logline .t{grid-row:1 / span 2;color:var(--ink-3);white-space:nowrap}
+.logline .adm-who{min-width:0;color:var(--ink-2);overflow-wrap:anywhere}
+.logline .adm-who .swatch{display:inline-block;width:3px;height:10px;margin-right:var(--s2);vertical-align:-1px}
+.logline .adm-tm{color:var(--ink)}
+.logline .adm-on{color:var(--ink-2)}
+.logline .v{grid-column:2;min-width:0;font-size:var(--fs-body);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+@container (min-width:640px){
+  .logline{grid-template-columns:auto minmax(0,2fr) minmax(0,3fr)}
+  .logline .t{grid-row:auto}
+  .logline .v{grid-column:auto}
+}
+
+/* ---------------- dashboards and admin codes ----------------
+   Side by side when both are there. An ordinary admin has no admin card, and the
+   dashboards card takes the row. */
+.adm-pair{display:grid;gap:var(--s5);align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))}
+
+/* ---------------- reset ----------------
+   Clears the whole board in one go. It is not a card: no raised surface, a red
+   hairline, and more room above it than anything else gets. */
+.adm-danger{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s3) var(--s5);
+  margin-top:var(--s5);padding:var(--s4) var(--pad);
+  border:1px solid hsl(var(--danger) / .4);border-radius:var(--r);
+}
+.adm-danger h2{font-size:var(--fs-title)}
+.adm-danger .adm-note{margin-top:var(--s1)}
+.dz-act{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);min-width:0;max-width:100%}
+.dz-act .msg{margin-left:0}
+@media (max-width:379px){
+  /* The long label of the reset button wraps on a very small phone. */
+  #resetBtn{height:auto;min-height:40px;padding-block:var(--s2);white-space:normal;line-height:1.6;border-radius:20px}
+}
