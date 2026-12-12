@@ -102,7 +102,7 @@ function renderBoard(){
   $("boardLoading").hidden = S.loaded || rows.length > 0;
   $("boardTable").classList.toggle("no-lamps", chals.length === 0);
   var totalPts = chals.reduce(function(a,c){ return a+(Number(c.points)||0); }, 0);
-  $("boardNote").textContent = totalPts ? totalPts + " points on the table" : "";
+  $("boardNote").textContent = totalPts ? nPoints(totalPts) + " on the table" : "";
 
   var seen = {}, mineId = myTeamId();
   rows.forEach(function(r){
