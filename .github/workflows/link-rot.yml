@@ -33,11 +33,11 @@ jobs:
     steps:
       # The issue step talks to the API with GH_TOKEN; no step uses git
       # credentials, so none are left on disk.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 

@@ -19,6 +19,25 @@ updates:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+      # "Minor" is the wrong word for these four, so they are upgraded by hand too.
+      # three.js numbers every release 0.x: 0.160 to 0.187 is twenty-seven breaking
+      # releases of the renderer behind every 3D scene here, and nothing in CI looks
+      # at a rendered frame. Its types and the react-three packages have to move
+      # with it. TypeScript minors change what type-checks (5.9 rejects sixteen
+      # typed-array calls in the toolkit that 5.6 accepts). The first grouped PR
+      # carried all of them and failed the type check.
+      - dependency-name: "three"
+        update-types:
+          - "version-update:semver-minor"
+      - dependency-name: "@types/three"
+        update-types:
+          - "version-update:semver-minor"
+      - dependency-name: "@react-three/*"
+        update-types:
+          - "version-update:semver-minor"
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-minor"
     groups:
       npm-minor-and-patch:
         update-types:

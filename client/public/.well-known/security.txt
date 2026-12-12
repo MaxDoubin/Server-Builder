@@ -1,14 +1,18 @@
 # security.txt for maxdoubin.com, per RFC 9116.
 #
-# Policy, in plain words: this is a personal portfolio site. Static files on
-# Cloudflare Pages, no backend, no accounts, no user data at rest. There is
-# nothing to breach and no bounty to pay. Reports are still welcome, and a
-# careful one gets a fast fix and a thank you.
+# Policy, in plain words: this is a personal portfolio site. It is static
+# files on Cloudflare Pages, with one exception: the classroom capture the
+# flag board at /sctactf, which is a small API on Cloudflare Pages Functions
+# over a D1 database. That database holds team names, join codes, challenge
+# flags and scores for a class event. There are no accounts, no emails and no
+# other personal data anywhere on the site, and no bounty to pay. Reports are
+# still welcome, and a careful one gets a fast fix and a thank you.
 #
 # Useful things to report: a response header that is wrong or missing, a way
 # to get markup into a prerendered page, a dependency shipping a known CVE,
-# or anything reachable that should not be. Please allow a reasonable window
-# to fix before disclosing publicly.
+# a way to read or change the CTF's data without the right code, or anything
+# reachable that should not be. Please allow a reasonable window to fix
+# before disclosing publicly.
 #
 # This file is also served from https://maxdoubin.com/security.txt for
 # clients that still look at the legacy location. The copy under
