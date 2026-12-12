@@ -197,6 +197,9 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 .fitem .l1,.fitem .l2{display:flex;align-items:baseline;gap:.8em}
 .fitem .who{flex:1;min-width:0;font:500 var(--d-md)/1.25 var(--font-display);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fitem .plus{flex:none;font:500 var(--d-md)/1.25 var(--font-mono);color:var(--ink)}
+.fitem .plus.minus{color:hsl(var(--danger))}
+/* Points given or taken by the organiser read as a remark, not as a solve. */
+.fitem.adj .what{font-style:italic}
 .fitem .l2{gap:.7em}
 .fitem .l2 .led{align-self:center;width:.5em;height:.5em;margin-right:-.15em}
 .fitem .what{min-width:0;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

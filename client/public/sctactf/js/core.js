@@ -27,6 +27,9 @@ var S = {
   mySpent:{},      // team only: challenge id -> points this team has spent on hints for it
   myAttempts:{},   // team only: challenge id -> wrong guesses used, where guesses are limited
   unlocks:[],      // admin only: who opened which hint: {teamId, hintId, chalId, cost, at}
+  adjustments:[],  // points the organiser gave or took by hand: {id, teamId, points, reason, at}
+  myAnswers:{},    // team only: challenge id -> {body, status, comment, at} for answers marked by hand
+  answers:[],      // admin only: written answers, waiting ones first: {teamId, chalId, body, at, status, comment}
   skew:0,          // the server's clock minus this device's, so countdowns agree across the room
   dueAt:0,         // the next moment the board changes by itself (the start, or a challenge opening)
   role:null,       // null (the code screen), "team", "dashboard" or "admin"
@@ -60,6 +63,8 @@ function stateSig(){
     JSON.stringify(S.notes), JSON.stringify(S.upcoming),
     JSON.stringify(S.myHints), JSON.stringify(S.mySpent), JSON.stringify(S.myAttempts),
     S.unlocks.length + ":" + (S.unlocks[0] ? S.unlocks[0].at : 0) + ":" + S.unlocks.reduce(function(a,u){ return a + (Number(u.cost)||0); }, 0),
+    JSON.stringify(S.adjustments), JSON.stringify(S.myAnswers),
+    S.answers.map(function(a){ return a.teamId+":"+a.chalId+":"+a.status+":"+a.at; }).join(","),
     JSON.stringify(S.config),
     S.attempts.length + ":" + (S.attempts[0] ? S.attempts[0].at : 0),
     S.lastError || "",
@@ -126,6 +131,7 @@ function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
   S.notes = []; S.upcoming = {count:0, nextAt:0}; S.myHints = {}; S.mySpent = {}; S.myAttempts = {}; S.unlocks = [];
+  S.adjustments = []; S.myAnswers = {}; S.answers = [];
   S.skew = 0; S.dueAt = 0;
   S.admins = []; S.level = "admin";
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
@@ -238,6 +244,9 @@ function applyState(d){
   S.mySpent = d.mySpent || {};
   S.myAttempts = d.myAttempts || {};
   S.unlocks = d.unlocks || [];
+  S.adjustments = d.adjustments || [];
+  S.myAnswers = d.myAnswers || {};
+  S.answers = d.answers || [];
   if(typeof d.now === "number") S.skew = d.now - Date.now();
   // The board changes by itself when the event starts and when a challenge opens. Nothing
   // is written at those moments, so the page asks again as each one passes (see main.js).
@@ -325,13 +334,24 @@ function teamColor(id){
 function myTeamId(){ return S.myTeam ? S.myTeam.id : null; }
 function visibleChallenges(){ return S.challenges.filter(function(c){ return c.visible !== 0; }); }
 
+/* Everything that moved a score, oldest first: each solve, and each lot of points the
+   organiser gave or took by hand (those carry `adjust: true` and a `reason` instead of a
+   challenge). Charts and feeds that tell the story of the scores go by this. */
+function scoreEvents(){
+  return S.solves.map(function(s){ return {teamId:s.teamId, chalId:s.chalId, points:Number(s.points)||0, at:s.at||0, bonus:s.bonus||0}; })
+    .concat(S.adjustments.map(function(a){ return {teamId:a.teamId, points:Number(a.points)||0, at:a.at||0, reason:a.reason||"", adjust:true}; }))
+    .sort(function(a,b){ return a.at - b.at; });
+}
 // The server already applied the freeze cut to the public feed, so these are the solves to show.
+// A team's points are its solves plus whatever the organiser gave or took by hand.
 function standings(){
   var rows = S.teams.map(function(t){
     var mine = S.solves.filter(function(s){ return s.teamId===t.id; });
-    var points = mine.reduce(function(a,s){ return a + (Number(s.points)||0); }, 0);
+    var adj = S.adjustments.filter(function(a){ return a.teamId===t.id; });
+    var adjust = adj.reduce(function(a,x){ return a + (Number(x.points)||0); }, 0);
+    var points = mine.reduce(function(a,s){ return a + (Number(s.points)||0); }, 0) + adjust;
     var last = mine.reduce(function(a,s){ return Math.max(a, s.at||0); }, 0);
-    return {team:t, points:points, solves:mine.length, last:last, list:mine};
+    return {team:t, points:points, solves:mine.length, last:last, list:mine, adjust:adjust, adjustments:adj};
   });
   rows.sort(function(a,b){
     return b.points - a.points
