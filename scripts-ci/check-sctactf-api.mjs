@@ -172,6 +172,55 @@ sameShape("the database the Function built matches schema.sql", h.sqlite);
   }
   report("the import example in the README", { pass: (example ? 5 : 1) - failures.length, fail: failures.length, failures });
 }
+
+// sctactf/example-challenges.json is a starter set an organiser can load as it is. Every
+// puzzle in it has to be real (the text given really does decode to the answer) and every
+// answer has to be accepted, or it is worse than no example at all.
+{
+  const { TEST_ADMIN_KEY } = await import("./sctactf/harness.mjs");
+  const failures = [];
+  let checks = 0;
+  const ok = (name, cond, extra = "") => { checks++; if (!cond) failures.push(name + (extra ? "  " + extra : "")); };
+  const file = JSON.parse(fs.readFileSync(path.join(REPO, "sctactf/example-challenges.json"), "utf8"));
+  const post = async (route, body, headers = {}) => {
+    const r = await fetch(h.base + "/api/sctactf/" + route, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    return { status: r.status, d: await r.json() };
+  };
+  const adminKey = { "x-admin-key": TEST_ADMIN_KEY };
+  const before = (await (await fetch(h.base + "/api/sctactf/admin/state", { headers: adminKey })).json()).challenges.length;
+  let r = await post("admin/import", file, adminKey);
+  ok("the starter set imports", r.d.ok === true && r.d.added + r.d.updated === file.challenges.length, JSON.stringify(r.d));
+  r = await post("admin/import", file, adminKey);
+  ok("importing it twice adds nothing the second time", r.d.ok === true && r.d.added === 0, JSON.stringify(r.d));
+  const block = (title) => { const m = /```\n([\s\S]*?)\n```/.exec(file.challenges.find((c) => c.title === title).description); return m ? m[1] : ""; };
+  const shift = (text, k) => text.replace(/[a-z]/gi, (c) => { const a = c <= "Z" ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - a + k + 26) % 26 + a); });
+  const crypto = await import("node:crypto");
+  ok("Caesar Salad really is a shift of three", shift(block("Caesar Salad"), -3) === "THE FLAG IS SCTF{ROMAN_HOLIDAY}", shift(block("Caesar Salad"), -3));
+  ok("Breakfast Encoding really is Base64 of its answer", Buffer.from(block("Breakfast Encoding"), "base64").toString() === "sctf{base64_is_not_encryption}");
+  ok("Two Locks really is ROT13 inside Base64", shift(Buffer.from(block("Two Locks"), "base64").toString(), 13) === "sctf{two_locks_one_key}");
+  ok("Hex Appeal really is its answer in hex", Buffer.from(block("Hex Appeal"), "hex").toString() === "sctf{hex_is_just_numbers}");
+  ok("Hash It Out really is the MD5 of its answer", crypto.createHash("md5").update("password").digest("hex") === block("Hash It Out"));
+  // and a team can play the whole set, start to finish
+  const team = (await post("admin/team/add", { name: "Starter Set Players" }, adminKey)).d.team;
+  const answers = { "Caesar Salad": "roman_holiday", "Breakfast Encoding": "sctf{base64_is_not_encryption}", "Two Locks": "SCTF{TWO_LOCKS_ONE_KEY}", "Hex Appeal": "hex_is_just_numbers",
+    "Hash It Out": "password", "Port Authority": "443", "Private Property": "b", "Robots Welcome": "robots.txt", "Click here for a point": "" };
+  let st = await (await fetch(h.base + "/api/sctactf/state", { headers: { "x-code": team.code } })).json();
+  const idOf = (title) => (st.challenges.find((c) => c.title === title) || {}).id;
+  ok("every challenge of the set is on the board", file.challenges.every((c) => idOf(c.title)), file.challenges.filter((c) => !idOf(c.title)).map((c) => c.title).join(", "));
+  r = await post("submit", { code: team.code, challengeId: idOf("Two Locks"), flag: answers["Two Locks"] });
+  ok("the locked one is locked until the one in front is solved", r.status === 423, JSON.stringify(r.d));
+  r = await post("submit", { code: team.code, challengeId: idOf("Port Authority"), flag: "80" });
+  ok("a wrong guess on a three-guess challenge says two are left", r.d.ok === false && r.d.left === 2, JSON.stringify(r.d));
+  for (const c of file.challenges.filter((x) => x.title !== "Two Locks").concat(file.challenges.filter((x) => x.title === "Two Locks"))) {
+    r = await post("submit", { code: team.code, challengeId: idOf(c.title), flag: answers[c.title] });
+    ok(`"${c.title}" accepts its answer`, r.d.ok === true, JSON.stringify(r.d).slice(0, 160));
+  }
+  st = await (await fetch(h.base + "/api/sctactf/state", { headers: { "x-code": team.code } })).json();
+  const total = st.mine.reduce((n, x) => n + x.points, 0), full = file.challenges.reduce((n, c) => n + c.points, 0);
+  ok("with no hints used the team holds every point in the set", total === full, `${total} of ${full}`);
+  ok("nothing else in the event was touched", (await (await fetch(h.base + "/api/sctactf/admin/state", { headers: adminKey })).json()).challenges.length <= before + file.challenges.length);
+  report("the starter set in sctactf/example-challenges.json", { pass: checks - failures.length, fail: failures.length, failures });
+}
 await h.close();
 
 console.log(`\n${passed} passed, ${failed} failed`);
