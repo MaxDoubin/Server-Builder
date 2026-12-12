@@ -223,7 +223,8 @@ function chartStep(raw){
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 }
 function renderChart(rows, card, svg, note){
-  var list = S.solves.slice().sort(function(a,b){ return (a.at||0)-(b.at||0); });
+  // Solves, and points the organiser gave or took by hand, oldest first: every step a score took.
+  var list = scoreEvents();
   if(list.length < 2){ card.hidden = true; return; }
 
   var scoring = rows.filter(function(r){ return r.points > 0; });
@@ -250,7 +251,13 @@ function renderChart(rows, card, svg, note){
   var t1 = Math.max(lastAt, now);
   var t0 = list[0].at - Math.max(1000, (t1 - list[0].at) * 0.03);
   var span = Math.max(1, t1 - t0);
-  var maxY = Math.max.apply(null, top.map(function(r){ return r.points; }).concat([1]));
+  // The tallest any of these teams has ever stood, not only where they stand now: a team
+  // that lost points to a penalty was higher once, and that part of its line must fit too.
+  var maxY = 1;
+  top.forEach(function(r){
+    var run = 0;
+    list.forEach(function(s){ if(s.teamId === r.team.id){ run += Number(s.points)||0; if(run > maxY) maxY = run; } });
+  });
 
   var ns = "http://www.w3.org/2000/svg";
   svg.textContent = "";
@@ -315,10 +322,12 @@ function renderChart(rows, card, svg, note){
     var run = 0, pts = [[t0, 0]];
     list.forEach(function(s){
       if(s.teamId !== r.team.id) return;
-      pts.push([s.at, run]);
+      // No room below zero: a team the organiser has put there is drawn on the floor.
+      pts.push([s.at, Math.max(0, run)]);
       run += Number(s.points)||0;
-      pts.push([s.at, run]);
+      pts.push([s.at, Math.max(0, run)]);
     });
+    run = Math.max(0, run);
     pts.push([t1, run]);
     var dd = pts.map(function(p, idx){ return (idx?"L":"M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1); }).join(" ");
     svg.insertBefore(mk("path", {"class":"line" + (mine ? " mine" : ""), d:dd, stroke:col}), labs[0].el);

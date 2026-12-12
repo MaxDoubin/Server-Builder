@@ -87,7 +87,9 @@ CREATE TABLE IF NOT EXISTS challenges (
   -- Decaying value: worth points to the first solver, falling to min_points once this many
   -- teams have solved it. 0 = a fixed value.
   decay        INTEGER NOT NULL DEFAULT 0,
-  min_points   INTEGER NOT NULL DEFAULT 0
+  min_points   INTEGER NOT NULL DEFAULT 0,
+  -- 1 = no flag: the team writes an answer and the organiser accepts it or turns it down.
+  review       INTEGER NOT NULL DEFAULT 0
 );
 
 -- points is the value of the challenge when it was solved. bonus is the first-blood
@@ -153,6 +155,30 @@ CREATE TABLE IF NOT EXISTS notes (
   id   INTEGER PRIMARY KEY AUTOINCREMENT,
   body TEXT NOT NULL,
   at   INTEGER NOT NULL
+);
+
+-- What a team wrote for a challenge the organiser marks by hand. One per team per
+-- challenge: a new one replaces one that is waiting or was turned down. status is pending,
+-- accepted or rejected. An accepted answer also has a row in solves.
+CREATE TABLE IF NOT EXISTS answers (
+  team_id      TEXT NOT NULL,
+  challenge_id TEXT NOT NULL,
+  body         TEXT NOT NULL,
+  at           INTEGER NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'pending',
+  comment      TEXT NOT NULL DEFAULT '',
+  decided_at   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (team_id, challenge_id)
+);
+
+-- Points the organiser gave a team or took away by hand, with the reason. points can be
+-- negative.
+CREATE TABLE IF NOT EXISTS adjustments (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  team_id TEXT NOT NULL,
+  points  INTEGER NOT NULL,
+  reason  TEXT NOT NULL DEFAULT '',
+  at      INTEGER NOT NULL
 );
 
 INSERT OR IGNORE INTO config (k, v) VALUES ('event',

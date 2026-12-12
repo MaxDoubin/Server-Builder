@@ -381,21 +381,31 @@ function renderDash(){
 function dashFeed(mem, firsts, stacked){
   var feed = $("dashFeed");
   feed.textContent = "";
-  var latest = S.solves.slice().sort(function(a, b){ return (b.at || 0) - (a.at || 0); }).slice(0, stacked ? 8 : 16);
+  // Solves, and points the organiser gave or took by hand, newest first.
+  var latest = scoreEvents().reverse().slice(0, stacked ? 8 : 16);
   var seen = {};
   if(!latest.length){
     feed.appendChild(dashEl("div", "none", S.loaded ? "No solves yet. First blood is still up for grabs." : ""));
   }
   latest.forEach(function(s){
-    var t = teamById(s.teamId), c = chalById(s.chalId);
+    var t = teamById(s.teamId), c = s.adjust ? null : chalById(s.chalId);
     if(!t) return;
-    var key = s.teamId + ":" + s.chalId + ":" + s.at, fb = firsts[s.chalId];
+    var key = s.teamId + ":" + (s.adjust ? "adj:" + s.reason : s.chalId) + ":" + s.at, fb = s.adjust ? null : firsts[s.chalId];
     seen[key] = true;
-    var item = dashEl("div", "fitem" + (mem.seen && !mem.seen[key] ? " new" : ""));
+    var item = dashEl("div", "fitem" + (s.adjust ? " adj" : "") + (mem.seen && !mem.seen[key] ? " new" : ""));
     var sw = dashEl("span", "swatch"); sw.style.background = teamColor(t.id);
     var txt = dashEl("div", "txt"), l1 = dashEl("div", "l1"), l2 = dashEl("div", "l2");
     l1.appendChild(dashEl("span", "who", t.name));
-    l1.appendChild(dashEl("span", "plus", "+" + (Number(s.points) || 0)));
+    l1.appendChild(dashEl("span", "plus" + (s.points < 0 ? " minus" : ""), (s.points < 0 ? "\u2212" : "+") + Math.abs(Number(s.points) || 0)));
+    if(s.adjust){
+      // Given or taken by the organiser: the reason stands where a challenge's name would.
+      l2.appendChild(dashEl("span", "what", s.reason || (s.points < 0 ? "Points taken by the organiser" : "Points from the organiser")));
+      l2.appendChild(dashEl("span", "when", fmtAgo(s.at)));
+      txt.appendChild(l1); txt.appendChild(l2);
+      item.appendChild(sw); item.appendChild(txt);
+      feed.appendChild(item);
+      return;
+    }
     // First blood: the amber lamp the rows use, and the words.
     var first = !!(fb && fb.teamId === s.teamId && fb.at === s.at), what = dashEl("span", "what", c ? c.title : "a challenge");
     if(first) l2.appendChild(dashEl("span", "led amber"));
@@ -422,7 +432,7 @@ function dashFeed(mem, firsts, stacked){
    Each line ends in its team's rank, the same numeral that starts its row. */
 function dashChart(rows){
   var card = $("dashChartCard"), svg = $("dashChart");
-  var list = S.solves.slice().sort(function(a, b){ return (a.at || 0) - (b.at || 0); });
+  var list = scoreEvents();
   var scoring = rows.filter(function(r){ return r.points > 0; }), top = scoring.slice(0, 6);
   svg.textContent = "";
   if(list.length < 2 || !top.length){ card.hidden = true; return; }
@@ -438,7 +448,13 @@ function dashChart(rows){
   if(S.config.freeze && S.config.frozenAt) end = Math.min(end, S.config.frozenAt);
   if(S.config.endsAt && now > S.config.endsAt) end = Math.min(end, S.config.endsAt);
   var t0 = list[0].at, t1 = Math.max(list[list.length - 1].at, end), span = Math.max(1, t1 - t0);
-  var maxY = Math.max.apply(null, top.map(function(r){ return r.points; }).concat([1]));
+  // The tallest any of these teams has ever stood, not only where they stand now: a team
+  // that lost points to a penalty was higher once, and that part of its line must fit too.
+  var maxY = 1;
+  top.forEach(function(r){
+    var run = 0;
+    list.forEach(function(s){ if(s.teamId === r.team.id){ run += Number(s.points) || 0; if(run > maxY) maxY = run; } });
+  });
 
   var padL = Math.ceil(String(maxY).length * fs * 0.62) + 8, padR = Math.ceil(fs * 2.4), padT = Math.ceil(fs * 0.9), padB = Math.ceil(fs * 1.9);
   function x(t){ return padL + (t - t0) / span * (W - padL - padR); }
@@ -461,10 +477,12 @@ function dashChart(rows){
     var col = teamColor(r.team.id), run = 0, pts = [[t0, 0]];
     list.forEach(function(s){
       if(s.teamId !== r.team.id) return;
-      pts.push([s.at, run]);
+      // The chart has no room below zero: a team the organiser has put there is drawn on the floor.
+      pts.push([s.at, Math.max(0, run)]);
       run += Number(s.points) || 0;
-      pts.push([s.at, run]);
+      pts.push([s.at, Math.max(0, run)]);
     });
+    run = Math.max(0, run);
     pts.push([t1, run]);
     var d = pts.map(function(p, idx){ return (idx ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1); }).join(" ");
     svg.appendChild(dashSvg("path", {"class":"line", d:d, stroke:col}));
