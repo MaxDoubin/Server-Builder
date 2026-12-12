@@ -275,7 +275,11 @@ async function pull(){
     S.lastError = null;
   }
   var sig = stateSig();
-  if(sig !== lastSig){ lastSig = sig; render(); }
+  if(sig !== lastSig){
+    lastSig = sig;
+    if(typeof lively === "function") lively();   // the board moved: poll at full speed again (main.js)
+    render();
+  }
 }
 
 /* ---------------- time ---------------- */

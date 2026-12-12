@@ -150,12 +150,26 @@ pull();
 
 /* A team's own solve comes straight back in the submit reply, so teams can poll gently.
    The dashboard is one screen that everyone is watching, so it polls fastest.
-   A hidden tab costs nothing: polling pauses until someone looks again. */
-function pollDelay(){ return S.role === "dashboard" ? 3000 : S.role === "team" ? 6000 : 4000; }
+   A hidden tab costs nothing: polling pauses until someone looks again.
+
+   A screen where nothing has changed for a while asks less often. Every poll is a request
+   against a daily allowance, and a projector left on overnight would otherwise spend a
+   quarter of it showing a board that is not moving. The first change, or a touch of the
+   keyboard or mouse, puts it straight back to full speed. */
+var lastLively = Date.now();   // the last time the board changed or somebody used this screen
+function lively(){ lastLively = Date.now(); }
+function pollDelay(){
+  var base = S.role === "dashboard" ? 3000 : S.role === "team" ? 6000 : 4000;
+  var quiet = Date.now() - lastLively;
+  if(quiet > 30 * 60000) return Math.max(base, 30000);
+  if(quiet > 5 * 60000) return Math.max(base, 12000);
+  return base;
+}
+["pointerdown", "keydown"].forEach(function(ev){ document.addEventListener(ev, lively, {passive: true, capture: true}); });
 (function loop(){
   setTimeout(function(){ if(!document.hidden) pull(); loop(); }, pollDelay());
 })();
-document.addEventListener("visibilitychange", function(){ if(!document.hidden) pull(); });
+document.addEventListener("visibilitychange", function(){ if(!document.hidden){ lively(); pull(); } });
 setInterval(function(){
   if(S.role === "dashboard") renderDashClock();
   else if(S.role && S.loaded) renderHeader();
