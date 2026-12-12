@@ -1319,7 +1319,10 @@ export async function onRequest(context) {
           ).bind(team.id, chal.id, answer, now),
           bump(),
         ]);
-        return json({ ok: true, pending: true, state: await viewFor(team, r, true) });
+        // Not `ok: true`: to a page that has never heard of marked answers, that would
+        // read as "Correct". This way such a page shows the sentence and scores nothing,
+        // and a page that knows looks at `pending`.
+        return json({ ok: false, pending: true, reason: "Sent. Your answer is waiting for the organiser to mark it.", state: await viewFor(team, r, true) }, 202);
       }
 
       // A one-click challenge has no flag at all: asking for it is solving it.

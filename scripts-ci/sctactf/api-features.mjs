@@ -586,13 +586,13 @@ ok("deleting a challenge deletes its files", (await sql(`SELECT COUNT(*) AS n FR
   r = await submit(A.code, cEssay, "   ");
   ok("an empty answer is refused", r.status === 400 && /Write your answer/.test(r.d.reason), r.d);
   r = await submit(A.code, cEssay, "We counted the most common letter and guessed it was E.\r\nThen we shifted everything back by three.\u0007");
-  ok("a written answer is taken and waits to be marked; nothing is scored yet", r.d.ok && r.d.pending === true && !r.d.state.mine.some((x) => x.chalId === cEssay) && (await sql(`SELECT COUNT(*) AS n FROM solves WHERE challenge_id = '${cEssay}'`))[0].n === 0, r.d);
+  ok("a written answer is taken and waits to be marked; nothing is scored yet", r.status === 202 && r.d.ok === false && r.d.pending === true && /waiting/.test(r.d.reason) && !r.d.state.mine.some((x) => x.chalId === cEssay) && (await sql(`SELECT COUNT(*) AS n FROM solves WHERE challenge_id = '${cEssay}'`))[0].n === 0, r.d);
   ok("the team sees what it sent, tidied, and that it is waiting", r.d.state.myAnswers[cEssay].status === "pending" && r.d.state.myAnswers[cEssay].body === "We counted the most common letter and guessed it was E.\nThen we shifted everything back by three.", r.d.state.myAnswers);
   r = await submit(A.code, cEssay, "A second try straight away");
   ok("another answer seconds later is asked to wait", r.status === 429, r.d);
   await sql(`UPDATE answers SET at = at - 60000 WHERE challenge_id = '${cEssay}'`);
   r = await submit(A.code, cEssay, "x".repeat(5000));
-  ok("a new answer replaces the one that was waiting, cut to 2000 characters", r.d.ok && r.d.state.myAnswers[cEssay].body.length === 2000 && (await sql(`SELECT COUNT(*) AS n FROM answers WHERE challenge_id = '${cEssay}'`))[0].n === 1);
+  ok("a new answer replaces the one that was waiting, cut to 2000 characters", r.d.pending && r.d.state.myAnswers[cEssay].body.length === 2000 && (await sql(`SELECT COUNT(*) AS n FROM answers WHERE challenge_id = '${cEssay}'`))[0].n === 1);
   ok("no other team, and no dashboard, is shown it", !("myAnswers" in (await state(dash.code))) && !(((await state(B.code)).myAnswers || {})[cEssay]) && !JSON.stringify(await state(B.code)).includes("xxxxxxxxxx"));
   let st = (await adminGet("admin/state")).d;
   ok("the organiser sees it waiting", st.answers.length === 1 && st.answers[0].status === "pending" && st.answers[0].teamId === A.id && st.answers[0].chalId === cEssay, st.answers);
@@ -606,7 +606,7 @@ ok("deleting a challenge deletes its files", (await sql(`SELECT COUNT(*) AS n FR
   ok("the team sees that, and the comment, on its next poll", s.myAnswers[cEssay].status === "rejected" && s.myAnswers[cEssay].comment === "Too short. Tell us which letter you counted." && !s.mine.some((x) => x.chalId === cEssay), s.myAnswers);
   await sql(`UPDATE answers SET at = at - 60000 WHERE challenge_id = '${cEssay}'`);
   r = await submit(A.code, cEssay, "We counted E, the most common letter, and found it had become H.");
-  ok("the team can write again after being turned down", r.d.ok && r.d.state.myAnswers[cEssay].status === "pending" && r.d.state.myAnswers[cEssay].comment === "");
+  ok("the team can write again after being turned down", r.d.pending && r.d.state.myAnswers[cEssay].status === "pending" && r.d.state.myAnswers[cEssay].comment === "");
   await submit(B.code, cEssay, "We tried every shift until one read as English.");
   r = await admin("admin/answer/decide", { teamId: A.id, challengeId: cEssay, accept: true, comment: "Good." });
   ok("accepting an answer is the solve", r.d.ok && r.d.status === "accepted");
