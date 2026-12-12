@@ -1,1 +1,20 @@
-/* SCTA CTF · play view. */
+/* SCTA CTF · play.css: the challenges tab (category groups, challenge cards, flag entry).
+   These rules moved here from base.css as they were, with only the colours and
+   fonts swapped to the tokens. */
+
+.catgroup{display:flex;flex-direction:column;gap:10px}
+.cathead{display:flex;align-items:center;gap:12px;margin-top:4px}
+.cathead h3{font:500 var(--fs-micro)/1.4 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--ink-2)}
+.cathead .rule{flex:1;height:1px;background:var(--line)}
+.grid-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.ch{background:var(--bg-raised);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ch.solved{border-color:hsl(var(--signal) / .45)}
+.ch-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ch-title{font-family:var(--font-display);font-size:17px;font-weight:500;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere}
+.ptbadge{font-family:var(--font-mono);font-size:var(--fs-sm);font-weight:500;padding:3px 8px;border-radius:var(--r-sm);background:var(--bg-well);border:1px solid var(--line);white-space:nowrap;flex:none}
+.ch-desc{font-size:var(--fs-body);color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.ch-solvers{font-size:var(--fs-sm);color:var(--ink-3)}
+.submit-row{display:flex;gap:8px}
+.submit-row input{font-family:var(--font-mono);font-size:var(--fs-body)}
+.submit-row button{height:var(--ctl)}
+.solvedbar{display:flex;align-items:center;gap:8px;font-size:var(--fs-body);color:hsl(var(--signal));background:hsl(var(--signal) / .07);border-radius:6px;padding:8px 12px}

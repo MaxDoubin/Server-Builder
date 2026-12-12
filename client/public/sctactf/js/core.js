@@ -267,8 +267,25 @@ function eventState(){
 }
 
 /* ---------------- header ---------------- */
+/* The role label is built from spans so the stylesheet can set the word and the name
+   differently. Its text still reads "Team: Null Pointers", "Admin" or "Dashboard". */
+function setRole(el, word, name){
+  var text = name === undefined ? word : word + ": " + name;
+  if(el.textContent === text) return;   // the header redraws every second; only touch this on a change
+  el.textContent = "";
+  var k = document.createElement("span"); k.className = "role-k"; k.textContent = word;
+  el.appendChild(k);
+  if(name === undefined){ el.removeAttribute("title"); return; }
+  var sep = document.createElement("span"); sep.className = "role-sep"; sep.textContent = ": ";
+  var v = document.createElement("span"); v.className = "role-v"; v.textContent = name;
+  el.appendChild(sep); el.appendChild(v);
+  el.title = name;   // a long name is cut short in the bar
+}
 function renderHeader(){
   var signedIn = !!S.role, tp = $("teamPill");
+  // The stylesheets key off these: body.in is any accepted code, data-role says which kind.
+  document.body.classList.toggle("in", signedIn);
+  document.body.setAttribute("data-role", S.role || "none");
   $("statusPill").hidden = !signedIn;
   $("projBtn").hidden = !signedIn;
   $("leaveBtn").hidden = !signedIn;
@@ -277,9 +294,11 @@ function renderHeader(){
     $("evName").textContent = "South CTA CTF";
     $("evSub").textContent = "Enter your code to get in.";
     $("clock").textContent = "";
+    tp.textContent = ""; tp.removeAttribute("title");
     return;
   }
-  tp.textContent = S.role === "team" ? "Team: " + (S.myTeam ? S.myTeam.name : "") : S.role === "admin" ? "Admin" : "Dashboard";
+  if(S.role === "team") setRole(tp, "Team", S.myTeam ? S.myTeam.name : "");
+  else setRole(tp, S.role === "admin" ? "Admin" : "Dashboard");
   $("evName").textContent = S.config.name || "South CTA CTF";
   if(S.lastError){
     $("evSub").textContent = "Cannot reach the scoreboard right now. Retrying.";
@@ -290,7 +309,7 @@ function renderHeader(){
   }
   if(!S.loaded){
     $("evSub").textContent = "Loading the scoreboard…";
-    $("statusPill").className = "pill live";
+    $("statusPill").className = "pill loading";
     $("statusText").textContent = "Loading";
     $("clock").textContent = "";
     return;

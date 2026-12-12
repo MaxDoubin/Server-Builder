@@ -1,1 +1,39 @@
-/* SCTA CTF · dash view. */
+/* SCTA CTF · dash.css: the dashboard, the big leaderboard a dashboard code opens.
+   These rules moved here from base.css as they were, with only the colours and
+   fonts swapped to the tokens. (base.css hides the top bar on body.dash.) */
+
+body.dash main.wrap{max-width:none;padding:clamp(14px,2.2vh,30px) clamp(16px,2.6vw,48px) 20px}
+.dash-top{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:clamp(14px,2.4vh,30px)}
+.dash-brand{min-width:0;flex:1 1 320px}
+.dash-title{font-family:var(--font-display);font-weight:500;font-size:clamp(30px,4.4vw,76px);line-height:1.02;letter-spacing:-.03em;overflow-wrap:anywhere}
+.dash-sub{color:var(--ink-3);font-size:clamp(14px,1.3vw,22px);margin-top:6px;min-height:1em}
+.dash-time{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.dash-clock{font-family:var(--font-mono);font-weight:500;font-size:clamp(28px,4vw,68px);font-variant-numeric:tabular-nums;line-height:1}
+.dash-clock-note{font-size:.35em;color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(280px,1fr);gap:clamp(14px,1.8vw,30px);align-items:start}
+@media (max-width:900px){.dash-grid{grid-template-columns:1fr}}
+.dash-rows{--k:1;display:flex;flex-direction:column;gap:calc(var(--k) * clamp(6px,1vh,12px))}
+.drow{--c:hsl(var(--signal));position:relative;display:grid;grid-template-columns:calc(var(--k) * clamp(38px,4vw,74px)) minmax(0,1fr) auto;align-items:center;gap:clamp(10px,1.2vw,22px);padding:calc(var(--k) * clamp(10px,1.5vh,20px)) clamp(12px,1.4vw,24px);background:var(--bg-raised);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.drow .bar{position:absolute;inset:0 auto 0 0;width:0;background:color-mix(in srgb,var(--c) 16%,transparent);border-right:2px solid var(--c);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.drow .rk,.drow .mid,.drow .pt{position:relative}
+.drow .rk{font-family:var(--font-mono);font-weight:500;font-size:calc(var(--k) * clamp(20px,2.4vw,42px));color:var(--ink-3);text-align:center}
+.drow.r1 .rk{color:var(--gold)}.drow.r2 .rk{color:var(--silver)}.drow.r3 .rk{color:var(--bronze)}
+.drow .nm{font-family:var(--font-display);font-weight:500;letter-spacing:-.02em;font-size:calc(var(--k) * clamp(18px,2.2vw,40px));line-height:1.1;overflow-wrap:anywhere}
+.drow .meta{font-size:calc(var(--k) * clamp(11px,1vw,17px));color:var(--ink-3);margin-top:2px}
+.drow .pt{font-family:var(--font-mono);font-weight:500;font-size:calc(var(--k) * clamp(22px,2.8vw,50px));font-variant-numeric:tabular-nums}
+.drow.bump{animation:bump 1.8s ease-out}
+@keyframes bump{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 80%,transparent)}25%{box-shadow:0 0 0 7px color-mix(in srgb,var(--c) 55%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+.dash-side{display:flex;flex-direction:column;gap:clamp(14px,1.8vw,30px);min-width:0}
+.dash-card{background:var(--bg-raised);border:1px solid var(--line);border-radius:var(--r);padding:clamp(12px,1.4vw,22px)}
+.dash-card h2{font:500 clamp(11px,.9vw,14px)/1.4 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--ink-2);margin-bottom:12px}
+.feed{display:flex;flex-direction:column;gap:clamp(8px,1.1vh,14px)}
+.fitem{display:flex;gap:10px;align-items:flex-start;font-size:clamp(13px,1.15vw,20px);line-height:1.25}
+.fitem .swatch{height:1.25em;margin-top:.05em}
+.fitem .txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.fitem .who{font-family:var(--font-display);font-weight:500}
+.fitem .what{color:var(--ink-3)}
+.fitem .plus{font-family:var(--font-mono);font-weight:500;color:hsl(var(--signal));white-space:nowrap}
+.fitem .when{display:block;font-size:.72em;color:var(--ink-3)}
+.feed .none{color:var(--ink-3);font-size:clamp(13px,1.1vw,18px)}
+.dash-tools{position:fixed;right:14px;bottom:12px;display:flex;gap:6px;opacity:.22;transition:opacity .2s}
+.dash-tools:hover,.dash-tools:focus-within{opacity:1}

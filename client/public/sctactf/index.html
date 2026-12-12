@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@600;700;900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/enter.css">
 <link rel="stylesheet" href="css/board.css">
@@ -19,47 +19,54 @@
 </head>
 <body>
 
+<div id="rackHost" aria-hidden="true"></div>
+
 <header class="top">
-  <div class="wrap">
-    <div class="top-row">
-      <div class="brand">
-        <h1 id="evName">South CTA CTF</h1>
-        <div class="sub" id="evSub">Enter your code to get in.</div>
-      </div>
-      <div class="status-cluster">
-        <span class="pill live" id="statusPill" hidden><span class="dot"></span><span id="statusText">Loading</span></span>
-        <span class="clock" id="clock"></span>
-        <span class="pill team no-proj" id="teamPill" hidden></span>
-        <button class="ghost no-proj" id="projBtn" type="button" hidden>Projector</button>
-        <button class="ghost no-proj" id="leaveBtn" type="button" hidden>Leave</button>
-      </div>
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+      <g fill="#eeece7"><rect x="3" y="3" width="26" height="8" rx="2"/><rect x="3" y="12" width="26" height="8" rx="2"/><rect x="3" y="21" width="26" height="8" rx="2"/></g>
+      <g fill="none" stroke="#090a0b" stroke-width="1.15" stroke-linejoin="miter"><path d="M7 9.2V4.8l2.5 3 2.5-3v4.4"/><path d="M7 18.2l2.5-4.4 2.5 4.4M8 16.6h3"/><path d="M7 22.8l5 4.4M12 22.8l-5 4.4"/></g>
+      <g fill="#ccff00"><circle cx="25" cy="7" r="1.3"/><circle cx="25" cy="16" r="1.3"/><circle cx="25" cy="25" r="1.3"/></g>
+    </svg>
+    <div class="brand-text">
+      <h1 class="wordmark" id="evName">South CTA CTF</h1>
+      <div class="sub" id="evSub">Enter your code to get in.</div>
     </div>
-    <nav class="tabs" role="tablist" id="tabs" hidden>
-      <button type="button" role="tab" id="tab-board" aria-selected="true">Scoreboard</button>
-      <button type="button" role="tab" id="tab-play" aria-selected="false">Challenges</button>
-      <button type="button" role="tab" id="tab-admin" aria-selected="false">Admin</button>
-    </nav>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs" hidden>
+    <button type="button" role="tab" id="tab-board" aria-selected="true">Scoreboard</button>
+    <button type="button" role="tab" id="tab-play" aria-selected="false">Challenges</button>
+    <button type="button" role="tab" id="tab-admin" aria-selected="false">Admin</button>
+  </nav>
+  <div class="status-cluster">
+    <div class="top-status">
+      <span class="pill live" id="statusPill" hidden><span class="dot"></span><span id="statusText">Loading</span></span>
+      <span class="clock" id="clock"></span>
+    </div>
+    <div class="top-who">
+      <span class="pill team no-proj" id="teamPill" hidden></span>
+      <button class="ghost no-proj" id="projBtn" type="button" hidden>Projector</button>
+      <button class="ghost no-proj" id="leaveBtn" type="button" hidden>Leave</button>
+    </div>
   </div>
 </header>
 
 <main class="wrap">
 
   <section id="view-enter" class="enter" hidden>
-    <div class="card entercard">
-      <div class="card-body stack">
-        <div>
-          <h2 class="enter-title">Enter your code</h2>
-          <p class="enter-sub">Team, dashboard or admin. They all go in this box.</p>
-        </div>
-        <div class="joinbox">
-          <div class="field">
-            <label for="codeInput">Code</label>
-            <input type="password" id="codeInput" class="codeinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200">
-          </div>
+    <div class="marker enter-marker"><span class="marker-unit">· Unit</span><span class="marker-no">01</span><span class="marker-label">Code</span></div>
+    <div class="enter-copy">
+      <p class="marker-unit enter-eyebrow">· South CTA · Capture the flag</p>
+      <h2 class="enter-title">South CTA CTF.<br><span class="signal-text">Enter your code.</span></h2>
+      <p class="enter-sub">Team, dashboard or admin. They all go in this box.</p>
+      <div class="enter-form">
+        <label class="label" for="codeInput">Code</label>
+        <div class="msg err" id="enterMsg" role="alert"></div>
+        <div class="codebox">
+          <input type="password" id="codeInput" class="codeinput" placeholder=" " autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200">
           <button class="go big" id="enterBtn" type="button">Enter</button>
         </div>
         <div class="checkline"><input type="checkbox" id="showCode"><label for="showCode">Show what I type</label></div>
-        <div class="msg err" id="enterMsg" role="alert"></div>
       </div>
     </div>
   </section>

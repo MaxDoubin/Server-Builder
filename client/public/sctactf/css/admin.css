@@ -1,1 +1,9 @@
-/* SCTA CTF · admin view. */
+/* SCTA CTF · admin.css: the admin tab.
+   The tab is built almost entirely from base.css pieces (cards, fields, rows, code
+   chips, inline editors). Only the wrong-guess log is its own: these rules moved
+   here from base.css as they were, with the colours and fonts swapped to the tokens. */
+
+.logline{font-family:var(--font-mono);font-size:var(--fs-sm);padding:8px 20px;border-bottom:1px solid var(--line-soft);display:flex;gap:12px;flex-wrap:wrap}
+.logline:last-child{border-bottom:0}
+.logline .t{color:var(--ink-3);white-space:nowrap}
+.logline .v{color:hsl(var(--danger));overflow-wrap:anywhere}

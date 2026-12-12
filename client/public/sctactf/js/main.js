@@ -104,10 +104,12 @@ async function doEnter(){
   var typed = inp.value.trim();
   if(!typed){ S.enterMsg = "Type your code first."; msg.textContent = S.enterMsg; inp.focus(); return; }
   btn.disabled = true; btn.textContent = "Checking…";
+  document.body.classList.add("checking");   // the stylesheet shows the wait: see enter.css
   S.enterMsg = ""; msg.textContent = "";
   var res = null;
   try{ res = await apiPost("/enter", {code: typed}); }catch(e){ res = null; }
   btn.disabled = false; btn.textContent = "Enter";
+  document.body.classList.remove("checking");
   var d = res ? res.data : null;
   if(!d || !d.ok){
     S.enterMsg = !res ? "Could not reach the server. Check your connection and try again."
