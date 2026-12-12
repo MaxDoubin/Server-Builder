@@ -214,13 +214,20 @@ async function apiGet(path, headers){
   }
   return d;
 }
+/* Every write moves this on, as it leaves and again as its answer lands. A poll that was in
+   the air across either moment may carry the board from before the write, so pull() drops it
+   and asks again instead of putting old scores back on the screen. */
+var writes = 0;
 async function apiPost(path, data, headers){
   var h = {"content-type":"application/json"};
   if(headers) for(var k in headers) h[k] = headers[k];
-  var r = await fetch(API + path, {method:"POST", headers:h, credentials:"same-origin", body: JSON.stringify(data || {})});
-  var d = null;
-  try { d = await r.json(); } catch (e) { d = null; }
-  return {status: r.status, ok: r.ok, data: d || {}};
+  writes++;
+  try{
+    var r = await fetch(API + path, {method:"POST", headers:h, credentials:"same-origin", body: JSON.stringify(data || {})});
+    var d = null;
+    try { d = await r.json(); } catch (e) { d = null; }
+    return {status: r.status, ok: r.ok, data: d || {}};
+  } finally { writes++; }
 }
 async function adminPost(path, data){
   var res = await apiPost(path, data, {"x-admin-key": S.code || "", "x-token": S.token || ""});
@@ -263,17 +270,28 @@ function applyState(d){
   S.loaded = true;
 }
 
-var pulling = false;
-async function pull(){
-  if(pulling || !S.role) return;
-  pulling = true;
-  var role = S.role, code = S.code, d = null, fail = null;
+/* One poll in the air at a time. Asking while one is out marks it to ask once more when it
+   lands, and hands back the same promise, so `await pull()` after a write waits for a board
+   that has the write on it, not for whatever was already on its way. */
+var pulling = null, pullAgain = false;
+function pull(){
+  if(!S.role) return Promise.resolve();
+  if(pulling){ pullAgain = true; return pulling; }
+  pulling = (async function(){
+    try{
+      do { pullAgain = false; await pullOnce(); } while(pullAgain && S.role);
+    } finally { pulling = null; }
+  })();
+  return pulling;
+}
+async function pullOnce(){
+  var role = S.role, code = S.code, d = null, fail = null, w = writes;
   try{
     d = role === "admin" ? await apiGet("/admin/state", {"x-admin-key": code, "x-token": S.token || ""})
                          : await apiGet("/state", {"x-code": code, "x-token": S.token || ""});
   }catch(e){ fail = e; }
-  pulling = false;
   if(S.role !== role || S.code !== code) return;   // left, or changed code, while this was in the air
+  if(!fail && writes !== w){ pullAgain = true; return; }   // a write crossed it: this board may be older
   if(fail){
     if(fail.status === 401 || fail.status === 403){
       signOut(role === "admin" ? "The admin code was not accepted. Enter it again." : CODE_GONE);
