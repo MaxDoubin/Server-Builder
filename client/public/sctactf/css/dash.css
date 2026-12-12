@@ -90,6 +90,13 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 
 /* Frozen, ended, closed or offline: said in words, under the event. */
 #view-dash .banner{margin-top:calc(var(--pad) * .75);padding:.65em 1em;font-size:var(--d-sm);line-height:1.4}
+/* The organiser's note: said to the room, so it is set a size up, with a cyan lamp (news,
+   not a warning) and a small mono label saying what it is and when it was posted. */
+#view-dash .banner.dash-note{align-items:baseline;gap:.9em;font-size:var(--d-md);border-color:hsl(var(--cyan) / .45);background:hsl(var(--cyan) / .06);color:var(--ink)}
+#view-dash .banner.dash-note::before{background:hsl(var(--cyan));box-shadow:0 0 8px hsl(var(--cyan) / .9);transform:translateY(-.15em)}
+#view-dash .banner + .banner.dash-note{margin-top:calc(var(--pad) * .35)}
+.dash-note-k{flex:none;font-family:var(--font-mono);font-size:.62em;letter-spacing:.14em;text-transform:uppercase;color:hsl(var(--cyan))}
+.dash-note-v{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 
 /* ---------------- standings | latest solves, chart ---------------- */
 .dash-grid{

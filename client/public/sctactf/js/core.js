@@ -342,9 +342,12 @@ function standings(){
   });
   return rows;
 }
+/* The solve that came first. The server marks the one that holds the first-blood bonus
+   (`bonus`), because two solves a millisecond apart can carry their times the other way
+   round. Where nothing is marked (no bonus set for the event), the earliest time decides. */
 function firstBloodFor(chalId){
   var all = S.solves.filter(function(s){ return s.chalId===chalId; })
-                    .sort(function(a,b){ return (a.at||0)-(b.at||0); });
+                    .sort(function(a,b){ return (b.bonus ? 1 : 0) - (a.bonus ? 1 : 0) || (a.at||0)-(b.at||0); });
   return all[0] || null;
 }
 function eventState(){
