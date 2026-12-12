@@ -230,7 +230,7 @@ await admin("admin/challenge/delete", { id: cClock });
   s = await state(B.code);
   const m2 = s.challenges.find((c) => c.id === behindIt);
   ok("when the one in front opens, the rest appear, locked behind it in turn", s.challenges.some((c) => c.id === gateLater) && m2 && m2.requires === gateLater && m2.description === "" && s.challenges.find((c) => c.id === deeper).requires === behindIt && s.upcoming.count === 0, m2);
-  ok("and the chain plays in order", (await submit(B.code, behindIt, "sctf{afternoon}")).status === 403 && (await submit(B.code, gateLater, "sctf{noon}")).d.ok && (await submit(B.code, behindIt, "sctf{afternoon}")).d.ok && (await submit(B.code, deeper, "sctf{evening}")).d.ok);
+  ok("and the chain plays in order", (await submit(B.code, behindIt, "sctf{afternoon}")).status === 423 && (await submit(B.code, gateLater, "sctf{noon}")).d.ok && (await submit(B.code, behindIt, "sctf{afternoon}")).d.ok && (await submit(B.code, deeper, "sctf{evening}")).d.ok);
   for (const id of [deeper, behindIt, gateLater]) await admin("admin/challenge/delete", { id });
 }
 
@@ -258,11 +258,11 @@ ok("a locked challenge shows its title and what it needs", m && m.title === "Roo
 ok("but none of its text, links or hints", m.description === "" && m.links.length === 0 && m.hints.length === 0 && m.files.length === 0, m);
 ok("the locked text is nowhere in the reply", !/nobody should read early|secret-path|room hint body/.test(JSON.stringify(s)));
 r = await submit(C.code, cBehind, "sctf{room}");
-ok("the right flag for a locked challenge is refused", r.status === 403 && /Door/.test(r.d.reason), r.d);
+ok("the right flag for a locked challenge is refused, as locked and not as a bad code", r.status === 423 && /Door/.test(r.d.reason), r.d);
 ok("and that try was not logged as a wrong guess", (await sql(`SELECT COUNT(*) AS n FROM attempts WHERE challenge_id = '${cBehind}'`))[0].n === 0);
 const roomHint = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cBehind).hints[0].id;
 r = await call("POST", "hint", { body: { code: C.code, hintId: roomHint } });
-ok("a locked challenge's hint cannot be opened", r.status === 403, r.d);
+ok("a locked challenge's hint cannot be opened", r.status === 423, r.d);
 ok("the dashboard never gets the locked text", !/nobody should read early/.test(JSON.stringify(await state(dash.code))));
 r = await submit(C.code, cGate, "sctf{door}");
 ok("solving the door", r.d.ok === true);
@@ -560,7 +560,7 @@ const cFileBehind = await addChal({ title: "File room", category: "Files", point
 r = await admin("admin/file/add", { challengeId: cFileBehind, name: "locked.txt", data: b64("locked content") });
 const lockedFile = r.d.file.id;
 r = await call("GET", "file/" + lockedFile, { headers: { "x-code": E.code } });
-ok("a locked challenge's file cannot be downloaded", r.status === 403 && !("data" in r.d));
+ok("a locked challenge's file cannot be downloaded", r.status === 423 && !("data" in r.d));
 await submit(E.code, cFileGate, "sctf{fd}");
 r = await call("GET", "file/" + lockedFile, { headers: { "x-code": E.code } });
 ok("until the team unlocks it", r.status === 200 && Buffer.from(r.d.data, "base64").toString() === "locked content");

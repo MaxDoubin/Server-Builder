@@ -1192,7 +1192,9 @@ export async function onRequest(context) {
     if (!rule || !rule.on) return { deny: bad("That challenge is not available.", 404) };
     if (rule.requires && !mineR.results.some((x) => x.chalId === rule.requires)) {
       const gate = linksR.results.find((c) => c.id === rule.requires);
-      return { deny: bad(`Locked. Solve "${gate ? gate.title : "the one in front"}" first.`, 403) };
+      // 423, not 403: to every page this API has ever served, a 403 on a team's own request
+      // means "your code is no longer valid" and signs the device out. Locked is not that.
+      return { deny: bad(`Locked. Solve "${gate ? gate.title : "the one in front"}" first.`, 423) };
     }
     return { chal };
   }
