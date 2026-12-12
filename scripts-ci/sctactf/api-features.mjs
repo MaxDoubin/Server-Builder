@@ -205,6 +205,26 @@ s = await state(B.code);
 ok("and is there once its time comes, though nothing was written", s.challenges.some((c) => c.id === cClock) && s.upcoming.count === 0);
 await admin("admin/challenge/delete", { id: cClock });
 
+// a challenge behind one that has not opened yet has not opened either
+{
+  const gateLater = await addChal({ title: "Opens at noon", category: "Timed", points: 5, flag: "sctf{noon}", opensAt: Date.now() + 3600_000 });
+  const behindIt = await addChal({ title: "After noon", category: "Timed", points: 5, flag: "sctf{afternoon}", requires: gateLater, description: "after-noon text" });
+  const deeper = await addChal({ title: "Evening", category: "Timed", points: 5, flag: "sctf{evening}", requires: behindIt });
+  s = await state(B.code);
+  ok("neither it nor what sits behind it is on the board", ![gateLater, behindIt, deeper].some((id) => s.challenges.some((c) => c.id === id)) && !/after-noon text/.test(JSON.stringify(s)));
+  ok("all three count as still to come", s.upcoming.count === 3, s.upcoming);
+  r = await submit(B.code, behindIt, "sctf{afternoon}");
+  ok("and it cannot be solved by going around the one in front", r.status === 404 && (await sql(`SELECT COUNT(*) AS n FROM solves WHERE challenge_id = '${behindIt}'`))[0].n === 0, r.d);
+  r = await submit(B.code, deeper, "sctf{evening}");
+  ok("nor can the one behind that", r.status === 404);
+  await admin("admin/challenge/update", { id: gateLater, opensAt: Date.now() - 1000 });
+  s = await state(B.code);
+  const m2 = s.challenges.find((c) => c.id === behindIt);
+  ok("when the one in front opens, the rest appear, locked behind it in turn", s.challenges.some((c) => c.id === gateLater) && m2 && m2.requires === gateLater && m2.description === "" && s.challenges.find((c) => c.id === deeper).requires === behindIt && s.upcoming.count === 0, m2);
+  ok("and the chain plays in order", (await submit(B.code, behindIt, "sctf{afternoon}")).status === 403 && (await submit(B.code, gateLater, "sctf{noon}")).d.ok && (await submit(B.code, behindIt, "sctf{afternoon}")).d.ok && (await submit(B.code, deeper, "sctf{evening}")).d.ok);
+  for (const id of [deeper, behindIt, gateLater]) await admin("admin/challenge/delete", { id });
+}
+
 // event start
 const startsAt = Date.now() + 3600_000;
 await admin("admin/config", { ...CONFIG, startsAt });
@@ -450,8 +470,22 @@ await admin("admin/config", { ...CONFIG, freeze: true });
 await new Promise((res) => setTimeout(res, 20));
 r = await submit(B.code, cDyn2, "sctf{dyn2}");
 ok("during a freeze a team still learns its own score", r.d.ok && r.d.state.mine.some((x) => x.chalId === cDyn2), r.d.state && r.d.state.mine);
+ok("and it is the real value, with the second solve counted, not the frozen board's", r.d.points === 78 && r.d.state.mine.find((x) => x.chalId === cDyn2).points === 78, r.d.points);
+ok("the team that solved before the freeze is told its real value too", (await state(A.code)).mine.find((x) => x.chalId === cDyn2).points === 78);
+ok("which is what the organiser sees", (await adminGet("admin/state")).d.solves.filter((x) => x.chalId === cDyn2).every((x) => x.points === 78));
 s = await state(dash.code);
 ok("the frozen board does not move", s.solves.filter((x) => x.chalId === cDyn2).length === 1 && s.solves.find((x) => x.chalId === cDyn2).points === 100);
+// frozen before anyone solved it: two teams solve, both are told what they really hold
+{
+  const cIce = await addChal({ title: "Solved on ice", category: "Dynamic", points: 100, minPoints: 20, decay: 3, flag: "sctf{ice}" });
+  const r1 = await submit(C.code, cIce, "sctf{ice}");
+  const r2 = await submit(D.code, cIce, "sctf{ice}");
+  ok("the first to solve it under the freeze is told the full value, which is true at that moment", r1.d.points === 100, r1.d.points);
+  ok("the second is told the lower value both now hold", r2.d.points === 80, r2.d.points);
+  ok("and the first team's own list follows", (await state(C.code)).mine.find((x) => x.chalId === cIce).points === 80);
+  ok("while the board everyone shares shows neither", !(await state(dash.code)).solves.some((x) => x.chalId === cIce));
+  await admin("admin/challenge/delete", { id: cIce });
+}
 r = await call("POST", "hint", { body: { code: E.code, hintId: "nope" } });
 await admin("admin/config", CONFIG);
 s = await state(dash.code);
@@ -558,7 +592,8 @@ ok("export has the expected shape", exported.format === "sctactf-challenges" && 
 const eRoom = exported.challenges.find((c) => c.title === "File room");
 ok("a locked challenge names what it sits behind by title", eRoom.requires === "File door", eRoom);
 ok("answers are a list", Array.isArray(exported.challenges.find((c) => c.title === "Two answers").flags) && exported.challenges.find((c) => c.title === "Two answers").flags.length === 2);
-ok("export carries no ids, codes or team data", !/"id"/.test(JSON.stringify(exported)) && !T.some((x) => JSON.stringify(exported).includes(x.code)));
+ok("export carries no codes and no team data, only the challenges and their own ids", !T.some((x) => JSON.stringify(exported).includes(x.code) || JSON.stringify(exported).includes(x.id)) && !JSON.stringify(exported).includes(dash.code) && exported.challenges.every((c) => typeof c.id === "string" && c.id));
+ok("a locked challenge also names what it sits behind by id", eRoom.requiresId === exported.challenges.find((c) => c.title === "File door").id);
 r = await call("GET", "admin/export", { headers: { "x-admin-key": A.code } });
 ok("a team cannot export", r.status === 401);
 r = await call("GET", "admin/export", { headers: { "x-code": A.code } });
@@ -685,6 +720,67 @@ ok("a team cannot import", r.status === 401);
   ok("and the event that comes back exports to the very same challenges", JSON.stringify(again.flatMap((p) => p.challenges)) === JSON.stringify(partsOut.flatMap((p) => p.challenges)));
   await sql("DELETE FROM hints WHERE challenge_id IN (SELECT id FROM challenges WHERE title LIKE 'Tome ___')");
   await sql("DELETE FROM challenges WHERE title LIKE 'Tome ___'");
+}
+
+// two challenges may share a title; an export has to bring both back as they were
+{
+  const twinA = await addChal({ title: "Repeat", category: "Twins", points: 10, flag: "sctf{first-twin}" });
+  const twinB = await addChal({ title: "repeat", category: "Twins", points: 20, flag: "sctf{second-twin}", requires: twinA });
+  const after = await addChal({ title: "After the twins", category: "Twins", points: 30, flag: "sctf{after}", requires: twinB });
+  const file = (await adminGet("admin/export")).d;
+  r = await admin("admin/import", file);
+  ok("an export holding two challenges with the same title imports again", r.d.ok && r.d.added === 0 && r.d.updated === file.challenges.length, r.d);
+  let rows = (await adminGet("admin/state")).d.challenges;
+  ok("and both are still themselves", rows.find((c) => c.id === twinA).flag === "sctf{first-twin}" && rows.find((c) => c.id === twinB).flag === "sctf{second-twin}" && rows.find((c) => c.id === twinB).requires === twinA && rows.find((c) => c.id === after).requires === twinB);
+  // edit the file the way a person would: retitle one twin, keep its id
+  const edited = JSON.parse(JSON.stringify(file));
+  edited.challenges.find((c) => c.id === twinB).title = "Repeat, part two";
+  r = await admin("admin/import", edited);
+  rows = (await adminGet("admin/state")).d.challenges;
+  ok("a title edited in an exported file renames that challenge, it does not add one", r.d.ok && r.d.added === 0 && rows.find((c) => c.id === twinB).title === "Repeat, part two" && rows.filter((c) => /^repeat/i.test(c.title)).length === 2, r.d);
+  await admin("admin/challenge/update", { id: twinB, title: "repeat" });
+  // a hand-written file has no ids, so a title that two challenges share cannot be told apart
+  r = await admin("admin/import", { challenges: [{ title: "Repeat", flags: ["x"] }] });
+  ok("a file without ids that names a shared title is refused, with the reason", r.status === 400 && /more than one challenge/.test(r.d.reason), r.d);
+  r = await admin("admin/import", { challenges: [{ title: "Needs a twin", flags: ["x"], requires: "Repeat" }] });
+  ok("so is one that should sit behind a shared title", r.status === 400 && /more than one challenge has that title/.test(r.d.reason), r.d);
+  r = await admin("admin/import", { challenges: [{ id: twinA, title: "Repeat", flags: ["a"] }, { id: twinA, title: "Repeat again", flags: ["b"] }] });
+  ok("the same id twice in one file is refused", r.status === 400 && /twice/.test(r.d.reason), r.d);
+  ok("none of the refused files changed anything", (await adminGet("admin/state")).d.challenges.find((c) => c.id === twinA).flag === "sctf{first-twin}");
+  // the same file into an event that has none of these: the ids come along, the chain holds
+  for (const id of [after, twinB, twinA]) await admin("admin/challenge/delete", { id });
+  const only = { challenges: file.challenges.filter((c) => [twinA, twinB, after].includes(c.id)) };
+  r = await admin("admin/import", only);
+  rows = (await adminGet("admin/state")).d.challenges;
+  ok("an exported set comes back into an event that no longer has it, twins and chain intact", r.d.ok && r.d.added === 3 && rows.find((c) => c.id === twinB).requires === twinA && rows.find((c) => c.id === after).requires === twinB && rows.find((c) => c.id === twinA).flag === "sctf{first-twin}", r.d);
+  for (const id of [after, twinB, twinA]) await admin("admin/challenge/delete", { id });
+}
+// more challenges than one import takes: the export splits by count as well as by size
+{
+  const keep = (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n;
+  r = await admin("admin/import", { challenges: Array.from({ length: 500 }, (_, i) => ({ title: "Tiny " + String(i).padStart(3, "0"), flags: ["t" + i] })) });
+  ok("five hundred short challenges import in one file", r.d.ok && r.d.added === 500, r.d);
+  const p1 = (await adminGet("admin/export")).d;
+  const all = [p1];
+  for (let k = 2; k <= p1.parts; k++) all.push((await adminGet("admin/export?part=" + k)).d);
+  ok("an event of more than five hundred exports in parts of at most five hundred", p1.parts >= 2 && all.every((p) => p.challenges.length <= 500) && all.reduce((n, p) => n + p.challenges.length, 0) === 500 + keep, all.map((p) => p.challenges.length));
+  let fine = true;
+  for (const part of all) { r = await admin("admin/import", part); if (!r.d.ok) { fine = false; console.log("        part refused:", JSON.stringify(r.d)); } }
+  ok("and every part imports again as it is", fine);
+  await sql("DELETE FROM challenges WHERE title LIKE 'Tiny ___'");
+}
+
+// a short file that only changes one thing must not undo what it does not mention
+{
+  const g1 = await addChal({ title: "Kept gate", flag: "sctf{kg}" });
+  const g2 = await addChal({ title: "Kept behind", flag: "sctf{kb}", points: 10, requires: g1, hints: [{ body: "kept hint", cost: 3 }] });
+  r = await admin("admin/import", { challenges: [{ title: "Kept behind", points: 25 }] });
+  let row2 = (await adminGet("admin/state")).d.challenges.find((c) => c.id === g2);
+  ok("a file that only gives new points changes only the points", r.d.ok && r.d.updated === 1 && row2.points === 25 && row2.requires === g1 && row2.flag === "sctf{kb}" && row2.hints.length === 1, row2);
+  r = await admin("admin/import", { challenges: [{ title: "Kept behind", requires: "" }] });
+  row2 = (await adminGet("admin/state")).d.challenges.find((c) => c.id === g2);
+  ok("a file that says it sits behind nothing takes the lock off", r.d.ok && row2.requires === "" && row2.points === 25, row2);
+  for (const id of [g2, g1]) await admin("admin/challenge/delete", { id });
 }
 
 // a fresh set: new challenges, a chain inside the file, hints, patterns
