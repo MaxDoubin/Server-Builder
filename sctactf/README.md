@@ -167,12 +167,17 @@ still a complete challenge.
 | Locked behind another | `requires` | teams see the title but no text, links, hints or files until they have solved the other one. Hiding the one in front opens what was behind it |
 | Limited guesses | `maxAttempts` | a team gets that many wrong guesses in total, then is locked out of it |
 | Decaying value | `decay`, `minPoints` | worth `points` to the first solver, falling to `minPoints` once `decay` teams have it. Everyone who solved it holds the current value |
+| Marked by hand | `review` | no flag: the team writes an answer (up to 2,000 characters), it waits, and an organiser accepts it or turns it down with a comment. Accepting it is the solve. A team that is turned down may write again |
 | Labels | `difficulty`, `author`, `sort` | shown on the card; `sort` orders challenges within a category |
 
 Event-wide: a **start time** (`startsAt`, no challenge is sent to anyone before it), an end
 time, and a **first-blood bonus** (`firstBlood`, extra points kept by the first team to
 solve each challenge). The organiser can also post short **notes** that every team and
 dashboard shows.
+
+An organiser can also give a team points or take some away by hand, with a reason that
+everyone sees: a bonus for the best write-up, a penalty for sharing flags. These count in
+the standings like solves do, and are frozen with them.
 
 While the board is frozen the shared standings stand still, but a team is always told what
 its own solves are really worth.
