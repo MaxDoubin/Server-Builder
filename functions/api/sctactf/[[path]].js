@@ -8,7 +8,8 @@
  *   ADMIN_KEY  secret; the admin code, typed into the same box as every other code
  *
  * Three kinds of code, all typed into one box on the landing screen:
- *   admin      the ADMIN_KEY secret. Opens the organiser panel.
+ *   admin      the ADMIN_KEY secret, or an extra admin code that the holder of that secret
+ *              created. Opens the organiser panel.
  *   team       a join code for a team's devices. Sees the board, can submit flags.
  *   dashboard  a view-only code for a projector or an observer. Cannot submit.
  *
@@ -27,6 +28,8 @@ const MAX_POINTS = 10_000;
 const CODE_ALPHABET = "ACDEFGHJKLMNPQRTUVWXY3479"; // no O/0, I/1, S/5, B/8
 const CODE_LEN = 6;           // 25^6 = 244 million, against a dozen live codes
 const CUSTOM_CODE = /^[A-Z0-9]{5,12}$/;
+const ADMIN_CODE = /^[A-Z0-9]{8,24}$/;  // extra admin codes are longer: they open everything
+const ADMIN_CODE_LEN = 10;
 const LOOKUP_CODE = /^[A-Z0-9]{4,12}$/;
 
 const json = (data, status = 200, extra = {}) => raw(JSON.stringify(data), status, extra);
@@ -57,11 +60,11 @@ function newId() {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 }
 
-function newCode() {
-  const r = new Uint8Array(CODE_LEN);
+function newCode(len = CODE_LEN) {
+  const r = new Uint8Array(len);
   crypto.getRandomValues(r);
   let s = "";
-  for (let i = 0; i < CODE_LEN; i++) s += CODE_ALPHABET[r[i] % CODE_ALPHABET.length];
+  for (let i = 0; i < len; i++) s += CODE_ALPHABET[r[i] % CODE_ALPHABET.length];
   return s;
 }
 
@@ -143,14 +146,15 @@ async function withMine(db, payload, teamId) {
 }
 
 /** Everything, for the Admin tab: codes, flags, hidden challenges, wrong guesses. */
-async function adminState(db) {
-  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR] = await db.batch([
+async function adminState(db, root) {
+  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT id, name, code FROM teams ORDER BY created_at ASC"),
     db.prepare("SELECT id, name, code FROM dashboards ORDER BY created_at ASC"),
     db.prepare("SELECT id, title, category, points, description, flag, ignore_case AS ignoreCase, visible, click FROM challenges"),
     db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, at FROM solves"),
     db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, value, at FROM attempts ORDER BY at DESC LIMIT 100"),
+    db.prepare("SELECT id, name, code FROM admins ORDER BY created_at ASC"),
   ]);
 
   let config = {};
@@ -160,6 +164,9 @@ async function adminState(db) {
     config,
     teams: teamsR.results,
     dashboards: dashR.results,
+    // Only the holder of ADMIN_KEY manages admins, so only they are shown the other codes.
+    root: Boolean(root),
+    admins: root ? adminsR.results : [],
     challenges: chalR.results,
     solves: solvesR.results,
     attempts: attemptsR.results,
@@ -225,9 +232,11 @@ export async function onRequest(context) {
     const lookup = LOOKUP_CODE.test(norm);
     const wantTeam = lookup && kinds.includes("team");
     const wantDash = lookup && kinds.includes("dashboard");
+    const wantAdmin = ADMIN_CODE.test(norm) && kinds.includes("admin") && Boolean(env.ADMIN_KEY);
     const stmts = [db.prepare("SELECT v FROM config WHERE k = 'secret'")];
     if (wantTeam) stmts.push(db.prepare("SELECT id, name FROM teams WHERE code = ?").bind(norm));
     if (wantDash) stmts.push(db.prepare("SELECT id, name FROM dashboards WHERE code = ?").bind(norm));
+    if (wantAdmin) stmts.push(db.prepare("SELECT id, name FROM admins WHERE code = ?").bind(norm));
     const out = await db.batch(stmts);
 
     const secret = String(out[0].results[0]?.v || "");
@@ -235,7 +244,7 @@ export async function onRequest(context) {
 
     let who = null, at = 1;
     if (kinds.includes("admin") && env.ADMIN_KEY && timingSafeEqual(typed, env.ADMIN_KEY)) {
-      who = { kind: "admin", code: typed };
+      who = { kind: "admin", code: typed, root: true };
     }
     if (wantTeam) {
       const t = out[at++].results[0];
@@ -244,6 +253,10 @@ export async function onRequest(context) {
     if (wantDash) {
       const d = out[at++].results[0];
       if (d && !who) who = { kind: "dashboard", id: d.id, name: d.name, code: norm };
+    }
+    if (wantAdmin) {
+      const a = out[at++].results[0];
+      if (a && !who) who = { kind: "admin", id: a.id, name: a.name, code: norm, root: false };
     }
 
     // A device that already got in is not guessing. If its code has since been replaced it
@@ -302,26 +315,31 @@ export async function onRequest(context) {
     return resolveCode(request.headers.get("x-admin-key") || "", ["admin"]);
   };
 
-  /** A code someone wants to assign. Unique across teams and dashboards, and never the admin code. */
-  async function checkCustomCode(code) {
-    if (!CUSTOM_CODE.test(code)) return "A code is 5 to 12 letters and digits, with no spaces.";
+  /** A code someone wants to assign. Unique across teams, dashboards and admins, and never the ADMIN_KEY. */
+  async function checkCustomCode(code, kind) {
+    if (kind === "admin") {
+      if (!ADMIN_CODE.test(code)) return "An admin code is 8 to 24 letters and digits, with no spaces.";
+    } else if (!CUSTOM_CODE.test(code)) {
+      return "A code is 5 to 12 letters and digits, with no spaces.";
+    }
     if (env.ADMIN_KEY && String(env.ADMIN_KEY).toUpperCase() === code) return "That is the admin code. Pick something else.";
     const clash = await db
-      .prepare("SELECT 1 FROM teams WHERE code = ? UNION ALL SELECT 1 FROM dashboards WHERE code = ? LIMIT 1")
-      .bind(code, code)
+      .prepare("SELECT 1 FROM teams WHERE code = ? UNION ALL SELECT 1 FROM dashboards WHERE code = ? UNION ALL SELECT 1 FROM admins WHERE code = ? LIMIT 1")
+      .bind(code, code, code)
       .first();
-    return clash ? "Another team or dashboard already uses that code." : null;
+    return clash ? "Something else already uses that code." : null;
   }
 
-  async function freeCode() {
+  async function freeCode(kind) {
     for (let i = 0; i < 40; i++) {
-      const code = newCode();
-      if (!(await checkCustomCode(code))) return code;
+      const code = newCode(kind === "admin" ? ADMIN_CODE_LEN : CODE_LEN);
+      if (!(await checkCustomCode(code, kind))) return code;
     }
     throw new Error("could not allocate a free code");
   }
 
-  const TABLES = { team: "teams", dashboard: "dashboards" };
+  const TABLES = { team: "teams", dashboard: "dashboards", admin: "admins" };
+  const NOUN = { team: "team", dashboard: "dashboard", admin: "admin" };
 
   try {
     /* ---------- anyone with a code ---------- */
@@ -335,7 +353,7 @@ export async function onRequest(context) {
       const pass = { ok: true, kind: who.kind, code: who.code, token: secret ? await sign(secret, who.code) : "" };
       if (who.kind === "team") return json({ ...pass, teamId: who.id, teamName: who.name });
       if (who.kind === "dashboard") return json({ ...pass, name: who.name });
-      return json(pass);
+      return json({ ...pass, name: who.name || "" });
     }
 
     if (route === "state" && method === "GET") {
@@ -451,7 +469,7 @@ export async function onRequest(context) {
     if (route === "admin/state" && method === "GET") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
-      return json(await adminState(db));
+      return json(await adminState(db, a.who.root));
     }
 
     if (route === "admin/config" && method === "POST") {
@@ -475,25 +493,28 @@ export async function onRequest(context) {
       return json({ ok: true, config: next });
     }
 
-    // Teams and dashboards share the same operations, so they share one branch.
-    const m = /^admin\/(team|dashboard)\/(add|delete|code|rename)$/.exec(route);
+    // Teams, dashboards and extra admins share the same operations, so they share one branch.
+    const m = /^admin\/(team|dashboard|admin)\/(add|delete|code|rename)$/.exec(route);
     if (m && method === "POST") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
       const kind = m[1], op = m[2], table = TABLES[kind];
+      // An extra admin can run the event but cannot mint or remove admins. That stays with
+      // whoever holds ADMIN_KEY, so a leaked extra code can be revoked and cannot make more.
+      if (kind === "admin" && !a.who.root) return bad("Only the owner's admin code can manage admins.", 403);
 
       if (op === "add") {
         const name = cleanName(body.name);
-        if (!name) return bad(kind === "team" ? "Give the team a name." : "Give the dashboard a name.");
+        if (!name) return bad(`Give the ${NOUN[kind]} a name.`);
         const id = newId();
-        const code = await freeCode();
+        const code = await freeCode(kind);
         await db.prepare(`INSERT INTO ${table} (id, name, code, created_at) VALUES (?, ?, ?, ?)`)
           .bind(id, name, code, Date.now()).run();
         return json({ ok: true, [kind]: { id, name, code } });
       }
 
       const id = str(body.id, 40);
-      if (!id) return bad(kind === "team" ? "Which team?" : "Which dashboard?");
+      if (!id) return bad(`Which ${NOUN[kind]}?`);
 
       if (op === "delete") {
         const stmts = [];
@@ -516,16 +537,16 @@ export async function onRequest(context) {
 
       // op === "code": a given code assigns it, no code at all rolls a fresh random one.
       const exists = await db.prepare(`SELECT code FROM ${table} WHERE id = ?`).bind(id).first();
-      if (!exists) return bad(kind === "team" ? "That team no longer exists." : "That dashboard no longer exists.", 404);
+      if (!exists) return bad(`That ${NOUN[kind]} no longer exists.`, 404);
       let code;
       if (body.code !== undefined && body.code !== null && String(body.code).trim() !== "") {
         code = str(body.code, 40).toUpperCase();
         if (code !== exists.code) {
-          const why = await checkCustomCode(code);
+          const why = await checkCustomCode(code, kind);
           if (why) return bad(why);
         }
       } else {
-        code = await freeCode();
+        code = await freeCode(kind);
       }
       await db.prepare(`UPDATE ${table} SET code = ? WHERE id = ?`).bind(code, id).run();
       return json({ ok: true, code });

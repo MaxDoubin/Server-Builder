@@ -14,6 +14,8 @@ var DASH_COLORS = ["#7d97ff","#4cc98b","#ff9a5c","#c78bff","#4cc3e8","#e6c14a","
 
 var S = {
   config:{}, teams:[], dashboards:[], challenges:[], solves:[], attempts:[],
+  admins:[],       // extra admin codes; only the owner's code is sent these
+  root:false,      // signed in with the owner's code (the ADMIN_KEY secret), not an extra one
   mine:null,       // this team's own solves while the board is frozen (the server sends them then)
   role:null,       // null (the code screen), "team", "dashboard" or "admin"
   code:null,       // the code this device entered
@@ -39,6 +41,7 @@ function stateSig(){
     S.solves.map(function(x){ return x.teamId+":"+x.chalId+":"+x.at; }).sort().join(","),
     S.teams.map(function(t){ return t.id+":"+t.name+":"+(t.code||""); }).join(","),
     S.dashboards.map(function(d){ return d.id+":"+d.name+":"+(d.code||""); }).join(","),
+    (S.root ? "r" : "-") + S.admins.map(function(a){ return a.id+":"+a.name+":"+(a.code||""); }).join(","),
     S.challenges.map(function(c){ return [c.id,c.title,c.category,c.points,c.visible,c.click?1:0,c.flag||"",c.ignoreCase,c.description||""].join(":"); }).join(","),
     S.mine ? S.mine.map(function(x){ return x.chalId+":"+x.at; }).sort().join(",") : "-",
     JSON.stringify(S.config),
@@ -106,16 +109,17 @@ function saveSession(){
 function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
+  S.admins = []; S.root = false;
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
   S.enterMsg = why || "";
   cfgDirty = false;
   try{ sessionStorage.removeItem(SS_ADMIN); localStorage.removeItem(LS_SESSION); }catch(e){}
   document.body.classList.remove("projector");
   $("projBtn").textContent = "Projector";
-  ["boardBanner","podium","boardBody","playBanner","challengeList","teamList","dashList","chalList",
+  ["boardBanner","podium","boardBody","playBanner","challengeList","teamList","dashList","adminList","chalList",
    "solveList","attemptLog","giveTeam","giveChal","catlist","dashFeed","dashRows","chart","dashChart","adminMsg"
   ].forEach(function(id){ $(id).textContent = ""; });
-  ["cfgName","cfgSub","cfgEnds","newTeam","newDash","nTitle","nCat","nDesc","nFlag"].forEach(function(id){ $(id).value = ""; });
+  ["cfgName","cfgSub","cfgEnds","newTeam","newDash","newAdmin","nTitle","nCat","nDesc","nFlag"].forEach(function(id){ $(id).value = ""; });
   dashRows = {}; dashPoints = {};
   lastSig = null;
   render();
@@ -153,6 +157,8 @@ function applyState(d){
   S.config = d.config || {};
   S.teams = d.teams || [];
   S.dashboards = d.dashboards || [];
+  S.admins = d.admins || [];
+  S.root = !!d.root;
   S.challenges = d.challenges || [];
   S.solves = d.solves || [];
   S.mine = Array.isArray(d.mine) ? d.mine : null;
@@ -819,7 +825,8 @@ function codeRows(host, kind, item, sub){
     var res = await adminPost("/admin/" + kind + "/rename", {id: item.id, name: v});
     return res.data.ok ? null : (res.data.reason || "Could not rename.");
   }}));
-  if(S.open[kC]) host.appendChild(editorRow(kC, {label:"New code: 5 to 12 letters and digits", value:"", mono:true, max:12, save: async function(v){
+  var isAdm = kind === "admin";
+  if(S.open[kC]) host.appendChild(editorRow(kC, {label: isAdm ? "New code: 8 to 24 letters and digits" : "New code: 5 to 12 letters and digits", value:"", mono:true, max: isAdm ? 24 : 12, save: async function(v){
     var res = await adminPost("/admin/" + kind + "/code", {id: item.id, code: v});
     return res.data.ok ? null : (res.data.reason || "Could not set the code.");
   }}));
@@ -904,6 +911,12 @@ function renderAdmin(){
   $("dashCount").textContent = S.dashboards.length + (S.dashboards.length===1?" dashboard":" dashboards");
   var dl2 = $("dashList"); dl2.textContent = "";
   S.dashboards.forEach(function(d){ codeRows(dl2, "dashboard", d, "View only"); });
+
+  // Extra admins are the owner's to manage, so nobody else is shown the card or the codes.
+  $("adminsCard").hidden = !S.root;
+  $("adminCount").textContent = S.admins.length + (S.admins.length===1?" extra admin":" extra admins");
+  var al = $("adminList"); al.textContent = "";
+  if(S.root) S.admins.forEach(function(a){ codeRows(al, "admin", a, "Sees and changes everything"); });
 
   var dl = $("catlist"); dl.textContent = "";
   var seen = [];
@@ -1171,6 +1184,7 @@ function wireAdd(inputId, btnId, kind, what){
 }
 wireAdd("newTeam", "addTeam", "team", "Adding the team");
 wireAdd("newDash", "addDash", "dashboard", "Adding the dashboard");
+wireAdd("newAdmin", "addAdmin", "admin", "Adding the admin");
 
 $("addChal").addEventListener("click", async function(){
   var title = $("nTitle").value.trim(), flag = $("nFlag").value, m = $("chalMsg");
