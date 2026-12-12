@@ -1865,29 +1865,29 @@ export async function onRequest(context) {
       const stale = () => bad("That team has sent a new answer since you opened this one. Read the new one before you mark it.", 409);
       if (Number(ansR.results[0].at) !== seenAt) return stale();
       const now = Date.now();
-      // The time is checked again inside the write itself, so a new answer that arrives
-      // between the read above and this statement still cannot be marked unread.
-      const marked = await db
-        .prepare("UPDATE answers SET status = ?, comment = ?, decided_at = ? WHERE team_id = ? AND challenge_id = ? AND at = ?")
-        .bind(body.accept ? "accepted" : "rejected", comment, now, teamId, chalId, seenAt)
-        .run();
-      if (!marked.meta || !marked.meta.changes) return stale();
-      if (!body.accept) {
-        // Turning down an answer that was accepted before also takes the solve back.
-        await db.prepare("DELETE FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId).run();
-        return json({ ok: true, status: "rejected" });
-      }
-      // The solve is written only while that same answer is still the accepted one.
       const bonus = whole(parseEvent(cfgR.results.length ? cfgR.results[0].v : "").firstBlood, 1000);
-      await db
-        .prepare(
-          "INSERT OR IGNORE INTO solves (team_id, challenge_id, points, bonus, at) " +
-          "SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM solves WHERE challenge_id = ?) THEN 0 ELSE ? END, ? " +
-          "WHERE EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND status = 'accepted' AND at = ?)"
-        )
-        .bind(teamId, chalId, chalR.results[0].points, chalId, bonus, now, teamId, chalId, seenAt)
-        .run();
-      return json({ ok: true, status: "accepted" });
+      // The decision and its solve are one transaction, so two organisers marking the same
+      // answer at once can never leave it accepted without its points, or turned down with
+      // them: whichever decision lands last decides both tables. The answer's time is
+      // checked inside the update itself, so a new answer that arrives after the read above
+      // cannot be marked unread, and the solve statement only acts if that update did.
+      const [marked] = await db.batch([
+        db.prepare("UPDATE answers SET status = ?, comment = ?, decided_at = ? WHERE team_id = ? AND challenge_id = ? AND at = ?")
+          .bind(body.accept ? "accepted" : "rejected", comment, now, teamId, chalId, seenAt),
+        body.accept
+          ? db.prepare(
+              "INSERT OR IGNORE INTO solves (team_id, challenge_id, points, bonus, at) " +
+              "SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM solves WHERE challenge_id = ?) THEN 0 ELSE ? END, ? " +
+              "WHERE EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND status = 'accepted' AND at = ?)"
+            ).bind(teamId, chalId, chalR.results[0].points, chalId, bonus, now, teamId, chalId, seenAt)
+          // Turning down an answer that was accepted before also takes the solve back.
+          : db.prepare(
+              "DELETE FROM solves WHERE team_id = ? AND challenge_id = ? " +
+              "AND EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND status = 'rejected' AND at = ?)"
+            ).bind(teamId, chalId, teamId, chalId, seenAt),
+      ]);
+      if (!marked.meta || !marked.meta.changes) return stale();
+      return json({ ok: true, status: body.accept ? "accepted" : "rejected" });
     }
 
     // Give a team points, or take some away, with a reason everyone can read: a bonus for

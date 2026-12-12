@@ -632,6 +632,29 @@ ok("deleting a challenge deletes its files", (await sql(`SELECT COUNT(*) AS n FR
   r = await admin("admin/answer/decide", { teamId: B.id, challengeId: cEssay, accept: false, comment: "On reflection, no.", at: await sentAt(B.id) });
   s = await state(B.code);
   ok("turning down an answer that was accepted takes the solve back", r.d.ok && !s.solves.some((x) => x.teamId === B.id && x.chalId === cEssay) && s.myAnswers[cEssay].status === "rejected");
+  // two organisers marking the same answer at the same moment, one each way, many times over,
+  // for two teams at once so the requests interleave as they would in a busy room
+  {
+    let bad = 0, pairs = 0;
+    const round = async (team, n) => {
+      await sql(`UPDATE answers SET at = at - 60000 WHERE challenge_id = '${cEssay}' AND team_id = '${team.id}'`);
+      await submit(team.code, cEssay, "Answer number " + n);
+      const at = await sentAt(team.id);
+      const pair = [
+        admin("admin/answer/decide", { teamId: team.id, challengeId: cEssay, accept: true, at }),
+        admin("admin/answer/decide", { teamId: team.id, challengeId: cEssay, accept: false, at, comment: "no" }),
+      ];
+      const [x, y] = await Promise.all(n % 2 ? pair : pair.reverse());
+      pairs++;
+      const status = (await sql(`SELECT status FROM answers WHERE team_id = '${team.id}' AND challenge_id = '${cEssay}'`))[0].status;
+      const solved = (await sql(`SELECT COUNT(*) AS n FROM solves WHERE team_id = '${team.id}' AND challenge_id = '${cEssay}'`))[0].n;
+      if (!x.d.ok || !y.d.ok || (status === "accepted") !== (solved === 1)) bad++;
+      await sql(`UPDATE answers SET status = 'rejected' WHERE team_id = '${team.id}' AND challenge_id = '${cEssay}'`);
+      await sql(`DELETE FROM solves WHERE team_id = '${team.id}' AND challenge_id = '${cEssay}'`);
+    };
+    for (let n = 0; n < 120; n++) await Promise.all([round(D, n), round(E, n)]);
+    ok(`${pairs} times over, an accept and a turn-down landing together always leave the answer and its points agreeing`, bad === 0, { bad });
+  }
   r = await admin("admin/answer/decide", { teamId: C.id, challengeId: cEssay, accept: true, at: 12345 });
   ok("there is nothing to mark where a team sent nothing", r.status === 404);
   const ex = (await adminGet("admin/export")).d.challenges.find((c) => c.title === "Explain it");
