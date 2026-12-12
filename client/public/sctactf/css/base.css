@@ -242,11 +242,11 @@ body.projector header.top .clock{font-size:18px}
 }
 .led.sq{border-radius:1px}
 .led.signal,.pill.live .dot{--led:var(--signal)}
-.led.cyan,.pill.loading .dot{--led:var(--cyan)}
+.led.cyan,.pill.loading .dot,.pill.soon .dot{--led:var(--cyan)}
 .led.amber,.pill.frozen .dot{--led:var(--amber)}
 .led.danger,.pill.closed .dot{--led:var(--danger)}
 .led.signal,.led.cyan,.led.amber,.led.danger,
-.pill.live .dot,.pill.loading .dot,.pill.frozen .dot,.pill.closed .dot{
+.pill.live .dot,.pill.loading .dot,.pill.soon .dot,.pill.frozen .dot,.pill.closed .dot{
   background:hsl(var(--led));box-shadow:0 0 6px hsl(var(--led) / .9);
 }
 .pill.loading .dot{animation:led-blink 1s ease-in-out infinite}

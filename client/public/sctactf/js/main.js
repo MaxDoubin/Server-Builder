@@ -159,6 +159,8 @@ document.addEventListener("visibilitychange", function(){ if(!document.hidden) p
 setInterval(function(){
   if(S.role === "dashboard") renderDashClock();
   else if(S.role && S.loaded) renderHeader();
+  // The start of the event, or a challenge opening: ask again the second it happens.
+  if(S.role && S.loaded && S.dueAt && serverNow() >= S.dueAt && !document.hidden){ S.dueAt = 0; pull(); }
 }, 1000);
 // "2 min ago" goes stale on a board nobody is touching, so the dashboard redraws on a slow timer too.
 setInterval(function(){ if(S.role === "dashboard" && S.loaded && !document.hidden) render(); }, 30000);

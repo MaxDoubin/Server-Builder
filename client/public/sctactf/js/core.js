@@ -20,7 +20,15 @@ var S = {
   config:{}, teams:[], dashboards:[], challenges:[], solves:[], attempts:[],
   admins:[],       // the admin codes this admin may manage (none for an ordinary admin)
   level:"admin",   // "owner" (the ADMIN_KEY secret), "super" or "admin"
-  mine:null,       // this team's own solves while the board is frozen (the server sends them then)
+  mine:null,       // this team's own solves, with what each is worth to it (the shared list hides some while frozen)
+  notes:[],        // the organiser's latest messages, newest first: {id, body, at}
+  upcoming:{count:0, nextAt:0},   // challenges that are not open yet, and when the next one opens
+  myHints:{},      // team only: hint id -> its text, for the hints this team has opened
+  mySpent:{},      // team only: challenge id -> points this team has spent on hints for it
+  myAttempts:{},   // team only: challenge id -> wrong guesses used, where guesses are limited
+  unlocks:[],      // admin only: who opened which hint: {teamId, hintId, chalId, cost, at}
+  skew:0,          // the server's clock minus this device's, so countdowns agree across the room
+  dueAt:0,         // the next moment the board changes by itself (the start, or a challenge opening)
   role:null,       // null (the code screen), "team", "dashboard" or "admin"
   code:null,       // the code this device entered
   token:"",        // the server's proof that this code already got in once
@@ -46,8 +54,12 @@ function stateSig(){
     S.teams.map(function(t){ return t.id+":"+t.name+":"+(t.code||""); }).join(","),
     S.dashboards.map(function(d){ return d.id+":"+d.name+":"+(d.code||""); }).join(","),
     S.level + S.admins.map(function(a){ return a.id+":"+a.name+":"+(a.code||"")+":"+(a.super||0); }).join(","),
-    S.challenges.map(function(c){ return [c.id,c.title,c.category,c.points,c.visible,c.click?1:0,c.flag||"",c.ignoreCase,c.description||""].join(":"); }).join(","),
-    S.mine ? S.mine.map(function(x){ return x.chalId+":"+x.at; }).sort().join(",") : "-",
+    JSON.stringify(S.challenges),
+    S.mine ? S.mine.map(function(x){ return x.chalId+":"+x.at+":"+x.points; }).sort().join(",") : "-",
+    S.solves.reduce(function(a,x){ return a + (Number(x.points)||0); }, 0),   // values can change without a new solve
+    JSON.stringify(S.notes), JSON.stringify(S.upcoming),
+    JSON.stringify(S.myHints), JSON.stringify(S.mySpent), JSON.stringify(S.myAttempts),
+    S.unlocks.length + ":" + (S.unlocks[0] ? S.unlocks[0].at : 0) + ":" + S.unlocks.reduce(function(a,u){ return a + (Number(u.cost)||0); }, 0),
     JSON.stringify(S.config),
     S.attempts.length + ":" + (S.attempts[0] ? S.attempts[0].at : 0),
     S.lastError || "",
@@ -113,6 +125,8 @@ function saveSession(){
 function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
+  S.notes = []; S.upcoming = {count:0, nextAt:0}; S.myHints = {}; S.mySpent = {}; S.myAttempts = {}; S.unlocks = [];
+  S.skew = 0; S.dueAt = 0;
   S.admins = []; S.level = "admin";
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
   S.enterMsg = why || "";
@@ -218,6 +232,19 @@ function applyState(d){
   S.challenges = d.challenges || [];
   S.solves = d.solves || [];
   S.mine = Array.isArray(d.mine) ? d.mine : null;
+  S.notes = d.notes || [];
+  S.upcoming = d.upcoming || {count:0, nextAt:0};
+  S.myHints = d.myHints || {};
+  S.mySpent = d.mySpent || {};
+  S.myAttempts = d.myAttempts || {};
+  S.unlocks = d.unlocks || [];
+  if(typeof d.now === "number") S.skew = d.now - Date.now();
+  // The board changes by itself when the event starts and when a challenge opens. Nothing
+  // is written at those moments, so the page asks again as each one passes (see main.js).
+  var now = serverNow(), due = 0;
+  if(S.config.startsAt && S.config.startsAt > now) due = S.config.startsAt;
+  else if(S.upcoming.nextAt && S.upcoming.nextAt > now) due = S.upcoming.nextAt;
+  S.dueAt = due;
   if(d.attempts) S.attempts = d.attempts;
   if(d.me && d.me.kind === "team" && S.myTeam && (d.me.name !== S.myTeam.name || d.me.id !== S.myTeam.id)){
     S.myTeam = {id: d.me.id, name: d.me.name}; saveSession();
@@ -252,9 +279,18 @@ async function pull(){
 }
 
 /* ---------------- time ---------------- */
+/* The server's idea of now. Every countdown and every "has it started" goes by this, so a
+   Chromebook with a wrong clock still agrees with the projector. */
+function serverNow(){ return Date.now() + (S.skew || 0); }
+function fmtBytes(n){
+  n = Number(n) || 0;
+  if(n < 1024) return n + " B";
+  if(n < 1024*1024) return (n/1024 < 10 ? (n/1024).toFixed(1) : Math.round(n/1024)) + " KB";
+  return (n/1048576).toFixed(1) + " MB";
+}
 function fmtTime(ms){ return new Date(ms).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}); }
 function fmtAgo(ms){
-  if(!ms) return "—";
+  if(!ms) return "–";
   var d = Math.max(0, Date.now()-ms), m = Math.floor(d/60000);
   if(m < 1) return "just now";
   if(m < 60) return m+" min ago";
@@ -312,10 +348,75 @@ function firstBloodFor(chalId){
   return all[0] || null;
 }
 function eventState(){
+  var now = serverNow();
   if(!S.config.open) return {k:"closed", label:"Submissions closed"};
-  if(S.config.endsAt && Date.now() > S.config.endsAt) return {k:"closed", label:"Event ended"};
+  if(S.config.endsAt && now > S.config.endsAt) return {k:"closed", label:"Event ended"};
+  if(S.config.startsAt && now < S.config.startsAt) return {k:"soon", label:"Starts soon"};
   if(S.config.freeze) return {k:"frozen", label:"Board frozen"};
   return {k:"live", label:"Live"};
+}
+
+/* ---------------- challenges: the options a challenge can carry ----------------
+   Every field here is optional on the wire. A challenge with none of them is a title, some
+   text and a flag box, exactly as before.
+     c.requires   id of a challenge that must be solved first. c.open === 1 once this team has.
+     c.hints      [{id, cost}]; the text of an opened hint is in S.myHints[id]
+     c.links      [{label, url}], https only
+     c.files      [{id, name, size}]; fetch one with downloadFile(id)
+     c.maxAttempts  wrong guesses allowed in total (0 = no limit); used so far: S.myAttempts[c.id]
+     c.dynamic    1 when the value falls as more teams solve it. c.points is what it is worth now.
+     c.difficulty, c.author, c.sort   labels and order */
+function chalLocked(c){ return !!(c && c.requires && !c.open); }
+function hintSpent(chalId){ return Number(S.mySpent[chalId]) || 0; }
+/* What solving it now would add to this team's score: its value less the hints the team opened. */
+function worthToMe(c){ return Math.max(0, (Number(c.points)||0) - hintSpent(c.id)); }
+function guessesLeft(c){
+  var cap = Number(c.maxAttempts) || 0;
+  return cap > 0 ? Math.max(0, cap - (Number(S.myAttempts[c.id]) || 0)) : Infinity;
+}
+/* Category by category, then the organiser's order, then cheapest first. */
+function sortChallenges(list){
+  return list.slice().sort(function(a,b){
+    return String(a.category||"").localeCompare(String(b.category||""))
+      || (Number(a.sort)||0) - (Number(b.sort)||0)
+      || (Number(a.points)||0) - (Number(b.points)||0)
+      || String(a.title||"").localeCompare(String(b.title||""));
+  });
+}
+/* A team opens a hint. Resolves to the server's reply: {ok:true, id, body, cost} or
+   {ok:false, reason}. On success the new state is already applied and drawn. */
+async function openHint(hintId){
+  var res = null;
+  try{ res = await apiPost("/hint", {code: S.code, hintId: hintId}, {"x-token": S.token || ""}); }
+  catch(e){ return {ok:false, reason:"Could not reach the server. Try again."}; }
+  var d = res.data || {};
+  if(res.status === 403 && !d.reason) d.reason = CODE_GONE;
+  if(d.ok && d.state){ applyState(d.state); lastSig = stateSig(); render(); }
+  return d.ok ? d : {ok:false, reason: d.reason || ("That did not work (HTTP " + res.status + ").")};
+}
+/* Fetch an attachment and hand it to the browser as a download. It arrives as base64 inside
+   JSON and becomes a file only here, so nothing the server sends can be opened as a page.
+   Throws an Error whose message can be shown as it is. */
+async function downloadFile(id){
+  var headers = S.role === "admin" ? {"x-admin-key": S.code || "", "x-token": S.token || ""}
+                                   : {"x-code": S.code || "", "x-token": S.token || ""};
+  var d = await apiGet("/file/" + encodeURIComponent(id), headers);
+  var bin = atob(d.data || ""), bytes = new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  var url = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
+  var a = document.createElement("a");
+  a.href = url; a.download = d.name || "file"; a.rel = "noopener"; a.hidden = true;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+}
+/* A file the organiser picked, as base64 text for /admin/file/add. */
+function fileToBase64(file){
+  return new Promise(function(resolve, reject){
+    var fr = new FileReader();
+    fr.onload = function(){ var s = String(fr.result || ""), i = s.indexOf(","); resolve(i < 0 ? "" : s.slice(i+1)); };
+    fr.onerror = function(){ reject(new Error("That file could not be read.")); };
+    fr.readAsDataURL(file);
+  });
 }
 
 /* ---------------- header ---------------- */
@@ -375,8 +476,8 @@ function renderHeader(){
 
   $("statusPill").className = "pill " + st.k;
   $("statusText").textContent = st.label;
-  $("clock").textContent = (S.config.endsAt && st.k !== "closed")
-    ? fmtLeft(S.config.endsAt - Date.now()) + " left" : "";
+  $("clock").textContent = st.k === "soon" ? "starts in " + fmtLeft(S.config.startsAt - serverNow())
+    : (S.config.endsAt && st.k !== "closed") ? fmtLeft(S.config.endsAt - serverNow()) + " left" : "";
 }
 
 /* ---------------- inline editors ----------------
