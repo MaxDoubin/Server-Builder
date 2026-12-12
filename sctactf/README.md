@@ -46,6 +46,7 @@ empties the page.
 | `sctactf/schema.sql` | the D1 tables written out to read (the Function creates them itself), plus a one-click placeholder challenge worth one point |
 | `scripts-ci/sctactf/` | a local stand-in for Cloudflare that runs the real Function, and the API checks that use it |
 | `sctactf/seed.sql` | optional example data. Its codes and flags are public: never load it for a real event |
+| `sctactf/example-challenges.json` | a starter set of challenges to import from the Admin tab and edit |
 
 ## Setup outside this repo
 
@@ -232,6 +233,10 @@ import is exported in parts (`GET /admin/export?part=2`, and the reply says how 
 are). Each part is small enough to import (in size and in number of challenges), and lists
 every challenge after the one it sits behind, so importing the parts in order always works. Attachments are not part of an
 export; attach them again by hand.
+
+`sctactf/example-challenges.json` is a starter set you can import as it is: nine real
+puzzles, one for each kind of option above, each with an answer that works. The API checks
+load it, decode every puzzle and play it through, so it cannot go stale.
 
 ## Trying it on your own computer
 
