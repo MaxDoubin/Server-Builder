@@ -42,6 +42,13 @@ async function buildAll() {
   console.log("building client...");
   await viteBuild();
 
+  // After Vite, never before: Vite empties dist/public as it starts, and
+  // this writes into it. It is its own esbuild run and shares no chunk with
+  // the app, so nothing the client build produced changes.
+  console.log("building CTF rack scene...");
+  const { buildCtfScene } = await import("./buildCtfScene.ts");
+  await buildCtfScene();
+
   console.log("prerendering pages for SEO...");
   execSync("npx tsx script/prerender.ts", { stdio: "inherit" });
 

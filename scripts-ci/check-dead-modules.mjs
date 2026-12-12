@@ -48,6 +48,26 @@ const REACHED_ANOTHER_WAY = new Map([
     "client/src/types/spark-md5.d.ts",
     "an ambient `declare module` for the untyped spark-md5 package, picked up by the compiler globally rather than imported by path",
   ],
+  [
+    "client/src/sctactf/scene.tsx",
+    "the entry of script/buildCtfScene.ts, which bundles the CTF page's rack into dist/public/sctactf/scene.js for a static page the app never loads",
+  ],
+  [
+    "client/src/sctactf/stage.tsx",
+    "imported only by sctactf/scene.tsx, so it ships in that separate bundle and nowhere in the app",
+  ],
+  [
+    "client/src/sctactf/director.ts",
+    "imported only by sctactf/scene.tsx and sctactf/stage.tsx, so it ships in that separate bundle and nowhere in the app",
+  ],
+  [
+    "client/src/sctactf/bake.ts",
+    "imported only by sctactf/stage.tsx, so it ships in that separate bundle and nowhere in the app",
+  ],
+  [
+    "client/src/sctactf/catalog.ts",
+    "imported by sctactf/scene.tsx for that separate bundle, and by script/buildCtfScene.ts to check the bundle against it",
+  ],
 ]);
 
 const walk = (dir) =>
