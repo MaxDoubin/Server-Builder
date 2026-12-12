@@ -265,7 +265,7 @@ function renderDash(){
   // Everything that changes how much room the rows get is settled before they are measured.
   $("dashEmpty").hidden = !S.loaded || rows.length > 0;
   board.classList.toggle("is-empty", rows.length === 0);
-  var cats = {};
+  var cats = Object.create(null);   // keyed by typed category names, so no prototype
   chals.forEach(function(c){ cats[c.category || ""] = true; });
   var stacked = dashStacked();
 

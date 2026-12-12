@@ -10,7 +10,8 @@
    the Challenges tab both follow it, so the third light is the third card. A category is
    kept in one run, whatever it sorts as (a challenge with none is listed under "Misc"). */
 function challengeOrder(){
-  var names = [], runs = {};
+  // No prototype: a category is typed by the organizer and may be "constructor" or "__proto__".
+  var names = [], runs = Object.create(null);
   sortChallenges(visibleChallenges()).forEach(function(c){
     var k = c.category || "Misc";
     if(!runs[k]){ runs[k] = []; names.push(k); }
