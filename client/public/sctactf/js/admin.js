@@ -302,7 +302,9 @@ function renderAdmin(){
   var tl = $("teamList"); tl.textContent = "";
   S.teams.forEach(function(t){
     var own = S.solves.filter(function(s){ return s.teamId===t.id; });
-    var words = nPoints(own.reduce(function(a,s){ return a+(Number(s.points)||0); },0)) + "  ·  " + nSolvesText(own.length);
+    // Solves plus whatever was given or taken by hand, the same total the standings show.
+    var adjusted = S.adjustments.reduce(function(a,x){ return a + (x.teamId === t.id ? Number(x.points)||0 : 0); }, 0);
+    var words = nPoints(own.reduce(function(a,s){ return a+(Number(s.points)||0); },0) + adjusted) + "  ·  " + nSolvesText(own.length);
     var sub = document.createDocumentFragment();
     if(order.length){
       var mine = solved[t.id] || {}, got = 0;

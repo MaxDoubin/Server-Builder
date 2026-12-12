@@ -78,7 +78,9 @@ function teamBar(order, done){
   var sm = document.createElement("div"); sm.className = "tb-count";
   // Nothing is known until the first answer from the server, so no "0 solves" before then.
   if(S.loaded) sm.textContent = nSolvesText(myS.length) + "  ·  "
-    + nPoints(myS.reduce(function(a,x){ return a+(Number(x.points)||0); }, 0));
+    + nPoints(myS.reduce(function(a,x){ return a+(Number(x.points)||0); }, 0)
+        // and whatever the organiser gave or took by hand, as the standings count it
+        + S.adjustments.reduce(function(a,x){ return a + (x.teamId === S.myTeam.id ? Number(x.points)||0 : 0); }, 0));
   score.appendChild(sm);
   if(order.length){
     // The same lights as this team's row on the scoreboard: one per challenge, in the order below.
