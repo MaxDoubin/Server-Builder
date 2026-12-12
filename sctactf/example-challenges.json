@@ -1,0 +1,103 @@
+{
+  "about": "A starter set for the CTF at /ctf, one challenge for each kind of option. Every puzzle is real and every answer works. Load it from Admin, Challenges, Import challenges, then edit or delete what you do not want. See sctactf/README.md for what each field means.",
+  "challenges": [
+    {
+      "title": "Click here for a point",
+      "category": "Warm-up",
+      "points": 1,
+      "click": true,
+      "description": "Press the button and your team gets one point. It proves your code works and the board is live."
+    },
+    {
+      "title": "Caesar Salad",
+      "category": "Crypto",
+      "points": 50,
+      "difficulty": "Easy",
+      "description": "Julius Caesar wrote to his generals with every letter moved the same number of places along the alphabet. Move them back and read the message.\n\n```\nWKH IODJ LV VFWI{URPDQ_KROLGDB}\n```",
+      "flags": ["sctf{roman_holiday}"],
+      "lenient": true,
+      "hints": [
+        { "body": "Nothing but the letters changed. Spaces, braces and the underscore are where they always were.", "cost": 0 },
+        { "body": "The shift is three. W was T, K was H, H was E.", "cost": 10 }
+      ]
+    },
+    {
+      "title": "Breakfast Encoding",
+      "category": "Crypto",
+      "points": 50,
+      "difficulty": "Easy",
+      "description": "This is not encrypted. It is only written in a different alphabet, one that computers use to send bytes as text. The = signs some of these end in are a giveaway.\n\n```\nc2N0ZntiYXNlNjRfaXNfbm90X2VuY3J5cHRpb259\n```",
+      "flags": ["sctf{base64_is_not_encryption}"],
+      "lenient": true,
+      "hints": [
+        { "body": "It is called Base64. Any Base64 decoder will read it.", "cost": 5 }
+      ]
+    },
+    {
+      "title": "Two Locks",
+      "category": "Crypto",
+      "points": 150,
+      "difficulty": "Medium",
+      "requires": "Breakfast Encoding",
+      "decay": 6,
+      "minPoints": 75,
+      "description": "Somebody encoded this twice, with two different tricks you have now seen. Undo the last one first.\n\n```\nZnBnc3tnamJfeWJweGZfYmFyX3hybH0=\n```",
+      "flags": ["sctf{two_locks_one_key}"],
+      "lenient": true,
+      "hints": [
+        { "body": "The outer layer is Base64. What comes out still looks scrambled, but the braces are in the right place.", "cost": 15 },
+        { "body": "The inner layer is a Caesar shift of thirteen, known as ROT13.", "cost": 25 }
+      ]
+    },
+    {
+      "title": "Hex Appeal",
+      "category": "Crypto",
+      "points": 75,
+      "difficulty": "Easy",
+      "description": "Every pair of characters here is one byte, written in base sixteen. Turn the bytes back into letters.\n\n```\n736374667b6865785f69735f6a7573745f6e756d626572737d\n```",
+      "flags": ["sctf{hex_is_just_numbers}"],
+      "lenient": true
+    },
+    {
+      "title": "Hash It Out",
+      "category": "Forensics",
+      "points": 100,
+      "difficulty": "Medium",
+      "description": "This came out of an old password database. A hash cannot be run backwards, but a weak password can be guessed and checked. What was the password?\n\n```\n5f4dcc3b5aa765d61d8327deb882cf99\n```",
+      "flags": ["password", "sctf{password}"],
+      "hints": [
+        { "body": "Thirty-two hex characters is the length of an MD5 hash.", "cost": 0 },
+        { "body": "It is one of the most common passwords in the world. Try the obvious ones and hash each.", "cost": 20 }
+      ]
+    },
+    {
+      "title": "Port Authority",
+      "category": "Network",
+      "points": 50,
+      "difficulty": "Easy",
+      "maxAttempts": 3,
+      "description": "A web browser asks for a page over HTTPS and is not told which port to use. Which TCP port does it try? You get three guesses.",
+      "flags": ["re:443(/tcp)?"]
+    },
+    {
+      "title": "Private Property",
+      "category": "Network",
+      "points": 50,
+      "difficulty": "Easy",
+      "maxAttempts": 2,
+      "description": "One of these addresses can never be reached from the internet, because it is set aside for private networks. Answer with its letter. You get two guesses.\n\nA) 8.8.8.8\nB) 192.168.4.20\nC) 1.1.1.1\nD) 142.250.72.14",
+      "flags": ["B", "192.168.4.20"]
+    },
+    {
+      "title": "Robots Welcome",
+      "category": "Web",
+      "points": 50,
+      "difficulty": "Easy",
+      "description": "Every polite web crawler reads one file on a site before it reads anything else, to learn where it should not go. What is that file called?",
+      "flags": ["robots.txt", "/robots.txt"],
+      "links": [
+        { "label": "The standard that describes it (RFC 9309)", "url": "https://www.rfc-editor.org/rfc/rfc9309" }
+      ]
+    }
+  ]
+}

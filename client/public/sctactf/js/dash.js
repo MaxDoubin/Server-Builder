@@ -63,9 +63,12 @@ function renderDashClock(){
   var st = eventState();
   $("dashPill").className = "pill " + (S.lastError ? "closed" : S.loaded ? st.k : "loading");
   $("dashPillText").textContent = S.lastError ? "Offline" : S.loaded ? st.label : "Loading";
-  var counting = !!(S.loaded && S.config.endsAt && st.k !== "closed");
-  var text = counting ? fmtLeft(S.config.endsAt - Date.now()) : fmtTime(Date.now());
-  var note = counting ? "left" : "";
+  // Before the start the clock counts down to it; during the event, to the end if one is set.
+  var waiting = !!(S.loaded && st.k === "soon");
+  var counting = waiting || !!(S.loaded && S.config.endsAt && st.k !== "closed");
+  var until = waiting ? S.config.startsAt : S.config.endsAt;
+  var text = counting ? fmtLeft(until - serverNow()) : fmtTime(Date.now());
+  var note = waiting ? "to start" : counting ? "left" : "";
   if(!counting){
     // "10:42 AM": the digits are the clock, the AM or PM goes in the small note beside it.
     var m = /^(.*\d)\s*([^\d\s:.]+)$/.exec(text);
@@ -74,14 +77,24 @@ function renderDashClock(){
   $("dashClock").textContent = text;
   $("dashClockNote").textContent = note;
   // The last five minutes of a countdown are a warning, and are shown as one.
-  $("dashClock").parentNode.classList.toggle("soon", counting && S.config.endsAt - Date.now() < 300000);
+  $("dashClock").parentNode.classList.toggle("soon", counting && !waiting && S.config.endsAt - serverNow() < 300000);
   // The countdown can run out between two redraws. Say so the second it happens, and
   // redraw, because the notice takes room that the rows were sized without.
   if(dashMem && dashMem.state !== dashStateKey()){ dashNotice(); render(); }
 }
 
 function dashStateKey(){
-  return [S.loaded ? 1 : 0, S.lastError ? 1 : 0, eventState().k, S.config.freeze ? 1 : 0, S.config.frozenAt || 0, S.config.endsAt || 0].join(":");
+  var n = dashNoteNow();
+  return [S.loaded ? 1 : 0, S.lastError ? 1 : 0, eventState().k, S.config.freeze ? 1 : 0, S.config.frozenAt || 0, S.config.endsAt || 0,
+          S.config.startsAt || 0, n ? n.id : 0].join(":");
+}
+/* The organiser's newest note, while it is news. A note is something said to the room
+   ("five minutes left"), so the wall shows it for a quarter of an hour and then lets it
+   go; teams can still read it on their own screens. Deleting it takes it down at once. */
+var DASH_NOTE_MS = 15 * 60000;
+function dashNoteNow(){
+  var n = S.loaded && S.notes && S.notes[0];
+  return n && serverNow() - (n.at || 0) < DASH_NOTE_MS ? n : null;
 }
 /* Frozen, ended, closed or offline, said in words under the event name. */
 function dashNotice(){
@@ -97,12 +110,22 @@ function dashNotice(){
     text = !S.config.open ? "Submissions are closed."
       : "The event ended at " + fmtTime(S.config.endsAt) + ". Flags are no longer accepted.";
     if(frozen) text += " The board is frozen: these standings are from " + since + ".";
+  } else if(S.loaded && st.k === "soon"){
+    text = "The event starts at " + fmtTime(S.config.startsAt) + ". The challenges appear then.";
   } else if(frozen){
     text = "The board is frozen. Teams are still scoring, but these standings are from " + since + ".";
   }
   el.textContent = text;
   el.className = "banner" + (bad ? " bad" : "");
   el.hidden = !text;
+  // The note has its own line, so it is never lost behind "the board is frozen".
+  var note = dashNoteNow(), ne = $("dashNote");
+  ne.textContent = "";
+  if(note){
+    ne.appendChild(dashEl("span", "dash-note-k", "Note · " + fmtTime(note.at)));
+    ne.appendChild(dashEl("span", "dash-note-v", note.body));
+  }
+  ne.hidden = !note;
   dashMemory().state = dashStateKey();
 }
 
@@ -117,12 +140,14 @@ function dashChallenges(){
       || (String(a.id) < String(b.id) ? -1 : 1);
   });
 }
-/* challenge id -> the solve that came first. */
+/* challenge id -> the solve that came first. The server marks the solve that holds the
+   first-blood bonus (two solves a millisecond apart can carry their times the other way
+   round), so that mark wins; the earliest time decides only when nothing is marked. */
 function dashFirsts(){
   var out = {};
   S.solves.forEach(function(s){
     var f = out[s.chalId];
-    if(!f || (s.at || 0) < (f.at || 0)) out[s.chalId] = s;
+    if(!f || (s.bonus && !f.bonus) || (!f.bonus === !s.bonus && (s.at || 0) < (f.at || 0))) out[s.chalId] = s;
   });
   return out;
 }
@@ -226,7 +251,8 @@ function renderDash(){
   $("dashWho").textContent = S.dashName || "";
   // The organiser's subtitle gives way when the line is short; the counts are never cut.
   var facts = !S.loaded ? (S.lastError ? "" : "Loading the scoreboard…")
-    : S.teams.length + (S.teams.length === 1 ? " team" : " teams") + " · " + chals.length + (chals.length === 1 ? " challenge" : " challenges");
+    : S.teams.length + (S.teams.length === 1 ? " team" : " teams") + " · " + chals.length + (chals.length === 1 ? " challenge" : " challenges")
+      + (S.upcoming && S.upcoming.count && S.upcoming.nextAt ? " · " + S.upcoming.count + " more at " + fmtTime(S.upcoming.nextAt) : "");
   var subEl = $("dashSub"), subText = S.config.subtitle || "";
   subEl.textContent = "";
   if(subText) subEl.appendChild(dashEl("span", "said", subText));
@@ -549,11 +575,12 @@ function dashLineHot(id){
    showed stays behind in the hidden page. signOut() in core.js empties the rows, the feed
    and the chart; this clears the rest of what this file wrote. */
 function dashReset(){
-  ["dashSub", "dashWho", "dashNotice", "dashLegendBar", "dashChartNote", "dashLines", "dashClock", "dashClockNote"].forEach(function(id){ $(id).textContent = ""; });
+  ["dashSub", "dashWho", "dashNotice", "dashNote", "dashLegendBar", "dashChartNote", "dashLines", "dashClock", "dashClockNote"].forEach(function(id){ $(id).textContent = ""; });
   $("dashName").textContent = "South CTA CTF";
   $("dashPill").className = "pill loading";
   $("dashPillText").textContent = "Loading";
   $("dashNotice").hidden = true;
+  $("dashNote").hidden = true;
   $("dashLegend").hidden = true;
   $("dashChartCard").hidden = true;
   $("dashChart").setAttribute("aria-label", "Cumulative points per team over time");
