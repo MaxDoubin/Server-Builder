@@ -53,13 +53,14 @@ var cfgDirty = false;   // the organiser has unsaved event settings; a poll must
 function stateSig(){
   return [
     S.role || "-",
-    S.solves.map(function(x){ return x.teamId+":"+x.chalId+":"+x.at; }).sort().join(","),
+    // Points are part of it: a value can change with no new solve (a decaying challenge,
+    // a hint refunded), and a team's own values move while the shared board is frozen.
+    S.solves.map(function(x){ return x.teamId+":"+x.chalId+":"+x.at+":"+x.points; }).sort().join(","),
     S.teams.map(function(t){ return t.id+":"+t.name+":"+(t.code||""); }).join(","),
     S.dashboards.map(function(d){ return d.id+":"+d.name+":"+(d.code||""); }).join(","),
     S.level + S.admins.map(function(a){ return a.id+":"+a.name+":"+(a.code||"")+":"+(a.super||0); }).join(","),
     JSON.stringify(S.challenges),
     S.mine ? S.mine.map(function(x){ return x.chalId+":"+x.at+":"+x.points; }).sort().join(",") : "-",
-    S.solves.reduce(function(a,x){ return a + (Number(x.points)||0); }, 0),   // values can change without a new solve
     JSON.stringify(S.notes), JSON.stringify(S.upcoming),
     JSON.stringify(S.myHints), JSON.stringify(S.mySpent), JSON.stringify(S.myAttempts),
     S.unlocks.length + ":" + (S.unlocks[0] ? S.unlocks[0].at : 0) + ":" + S.unlocks.reduce(function(a,u){ return a + (Number(u.cost)||0); }, 0),
