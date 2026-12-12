@@ -25,7 +25,8 @@ const FAIL_LIMIT = 100;       // wrong codes per network per window; a class sha
 const MAX_BODY = 16 * 1024;
 const MAX_BODY_CHALLENGE = 96 * 1024;   // a long description, its answers, hints and links
 const MAX_BODY_IMPORT = 1_450_000;      // a whole event's challenges in one file
-const MAX_IMPORT = 500;                 // challenges in one file; an export of a full event must fit back in
+const MAX_IMPORT = 500;                 // challenges in one file
+const EXPORT_PART_BYTES = 1_000_000;    // an export is cut into parts no larger than this, so each fits back in
 const MAX_BODY_FILE = 1_450_000;        // a 1 MB attachment as base64, plus the JSON around it
 const MAX_FILE_BYTES = 1_000_000;       // D1 holds at most 2 MB in one value; base64 adds a third
 const MAX_FILES_PER_CHALLENGE = 5;
@@ -190,10 +191,18 @@ async function cacheTagFor(secret) {
   return cacheTag.tag;
 }
 
-const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
+// Whatever arrives in a request is text or a number, or it is nothing. An object or a list
+// where a name should be is not converted (converting one can be made to throw): it reads
+// as empty, and the route then says what is missing.
+const text = (v) => (typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "");
+const str = (v, max) => text(v).trim().slice(0, max);
 // A name people will read on a projector: no control characters, no runs of whitespace.
-const cleanName = (v) => String(v == null ? "" : v).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LEN);
-const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const cleanName = (v) => text(v).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LEN);
+const num = (v, d = 0) => {
+  if (typeof v !== "number" && typeof v !== "string" && typeof v !== "boolean") return d;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : d;
+};
 const points = (v) => Math.max(0, Math.min(MAX_POINTS, Math.round(num(v, 0))));
 const whole = (v, max) => Math.max(0, Math.min(max, Math.round(num(v, 0))));
 const parseJson = (text, fallback) => { try { const v = JSON.parse(text); return v == null ? fallback : v; } catch { return fallback; } };
@@ -568,7 +577,13 @@ function scoreSolves(solves, chalById, spent) {
     const c = chalById.get(s.chalId);
     const base = c && Number(c.decay) > 0 ? dynamicValue(c, counts.get(s.chalId) || 0) : Number(s.points) || 0;
     const paid = spent.get(`${s.teamId}:${s.chalId}`) || 0;
-    return { teamId: s.teamId, chalId: s.chalId, points: Math.max(0, base - paid) + (Number(s.bonus) || 0), at: s.at };
+    const bonus = Number(s.bonus) || 0;
+    const out = { teamId: s.teamId, chalId: s.chalId, points: Math.max(0, base - paid) + bonus, at: s.at };
+    // Who holds the first-blood bonus is decided in the database, in the insert itself. Two
+    // solves a millisecond apart can carry timestamps in the other order, so a screen that
+    // wants to say who was first goes by this, not by the times.
+    if (bonus > 0) out.bonus = bonus;
+    return out;
   });
 }
 
@@ -713,10 +728,10 @@ async function teamPrivate(db, state, teamId) {
   const price = new Map(state.pub.solves.filter((s) => s.teamId === teamId).map((s) => [s.chalId, s.points]));
   priv.mine = out[0].results.map((s) => {
     // The shared list already carries the scored value, unless the freeze is hiding the solve.
-    if (price.has(s.chalId)) return { teamId, chalId: s.chalId, at: s.at, points: price.get(s.chalId) };
+    if (price.has(s.chalId)) return { teamId, chalId: s.chalId, at: s.at, points: price.get(s.chalId), ...(Number(s.bonus) > 0 ? { bonus: Number(s.bonus) } : {}) };
     const c = onBoard.get(s.chalId);
     const base = c && c.dynamic ? c.points : Number(s.points) || 0;
-    return { teamId, chalId: s.chalId, at: s.at, points: Math.max(0, base - (spent[s.chalId] || 0)) + (Number(s.bonus) || 0) };
+    return { teamId, chalId: s.chalId, at: s.at, points: Math.max(0, base - (spent[s.chalId] || 0)) + (Number(s.bonus) || 0), ...(Number(s.bonus) > 0 ? { bonus: Number(s.bonus) } : {}) };
   });
   return priv;
 }
@@ -773,9 +788,9 @@ function readChallenge(b, cur) {
   if (has("title")) row.title = str(b.title, MAX_NAME_LEN);
   if (has("category")) row.category = str(b.category, 40) || "Misc";
   if (has("points")) row.points = points(b.points);
-  if (has("description")) row.description = String(b.description).replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, MAX_DESC_LEN);
+  if (has("description")) row.description = text(b.description).replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, MAX_DESC_LEN);
   // An edit that sends no answer keeps the one it has.
-  const flagGiven = has("flag") ? String(b.flag) : has("flags") && Array.isArray(b.flags) ? b.flags.join("\n") : null;
+  const flagGiven = has("flag") ? text(b.flag) : has("flags") && Array.isArray(b.flags) ? b.flags.map(text).join("\n") : null;
   if (flagGiven !== null && (flagGiven.trim() !== "" || !cur)) {
     const lines = flagGiven.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
     // Refused, not trimmed: an answer cut short is an answer nobody can type.
@@ -816,6 +831,21 @@ function readChallenge(b, cur) {
   }
   return { row, hints };
 }
+/**
+ * `behind` maps a challenge id to the id it sits behind ("" for none), for the event as it
+ * would be after a change. Follows the chain from `from`. Returns the id where the chain
+ * comes back on itself, or null if it ends. Nobody could ever open a challenge on a loop,
+ * or one that leads into a loop, so either is refused. The whole chain is followed,
+ * however long it is.
+ */
+function loopFrom(behind, from) {
+  const walked = new Set([from]);
+  for (let at = behind.get(from); at; at = behind.get(at)) {
+    if (walked.has(at)) return at;
+    walked.add(at);
+  }
+  return null;
+}
 const CHALLENGE_WRITE =
   "title = ?, category = ?, points = ?, description = ?, flag = ?, ignore_case = ?, lenient = ?, visible = ?, click = ?, " +
   "difficulty = ?, author = ?, sort = ?, opens_at = ?, requires = ?, max_attempts = ?, links = ?, decay = ?, min_points = ?";
@@ -851,7 +881,7 @@ function bodyLimit(route) {
 
 /** A file name that is safe to show, to save under, and to put in a header. */
 function safeFileName(v) {
-  const name = String(v == null ? "" : v).replace(/[^A-Za-z0-9._ -]/g, "_").replace(/^[. ]+/, "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const name = text(v).replace(/[^A-Za-z0-9._ -]/g, "_").replace(/^[. ]+/, "").replace(/\s+/g, " ").trim().slice(0, 80);
   return name || "file";
 }
 
@@ -1394,7 +1424,7 @@ export async function onRequest(context) {
       const exists = await db.prepare(`SELECT code FROM ${table} WHERE id = ?`).bind(id).first();
       if (!exists) return bad(`That ${NOUN[kind]} no longer exists.`, 404);
       let code;
-      if (body.code !== undefined && body.code !== null && String(body.code).trim() !== "") {
+      if (str(body.code, 40) !== "") {
         code = str(body.code, 40).toUpperCase();
         if (code !== exists.code) {
           const why = await checkCustomCode(code, kind);
@@ -1438,14 +1468,12 @@ export async function onRequest(context) {
       if (got.error) return bad(got.error);
       if (got.row.requires) {
         if (got.row.requires === id) return bad("A challenge cannot sit behind itself.");
-        // Walk the chain in front of it: if it leads back here, nobody could ever open either.
-        let at = got.row.requires;
-        for (let hops = 0; at && hops < 50; hops++) {
-          const g = await db.prepare("SELECT requires FROM challenges WHERE id = ?").bind(at).first();
-          if (!g) { if (hops === 0) return bad("The challenge it should sit behind does not exist."); break; }
-          if (g.requires === id) return bad("Those challenges would lock each other. Pick a different one to sit behind.");
-          at = g.requires;
-        }
+        // The whole event in one read, then the chain is followed in memory to its end.
+        const all = await db.prepare("SELECT id, requires FROM challenges").all();
+        const behind = new Map(all.results.map((c) => [c.id, c.requires || ""]));
+        if (!behind.has(got.row.requires)) return bad("The challenge it should sit behind does not exist.");
+        behind.set(id, got.row.requires);
+        if (loopFrom(behind, id)) return bad("Those challenges would lock each other. Pick a different one to sit behind.");
       }
       const stmts = [db.prepare(`UPDATE challenges SET ${CHALLENGE_WRITE} WHERE id = ?`).bind(...challengeValues(got.row), id)];
       if (got.hints) {
@@ -1522,17 +1550,40 @@ export async function onRequest(context) {
         db.prepare("SELECT challenge_id AS chalId, body, cost FROM hints ORDER BY sort ASC, created_at ASC"),
       ]);
       const titleOf = new Map(chalR.results.map((c) => [c.id, c.title]));
-      return json({
-        format: "sctactf-challenges", version: 1, exportedAt: Date.now(),
-        challenges: chalR.results.map((c) => ({
-          title: c.title, category: c.category, points: c.points, description: c.description,
-          flags: String(c.flag || "").split("\n").filter(Boolean), ignoreCase: Number(c.ignoreCase) === 1, lenient: Number(c.lenient) === 1,
-          click: Number(c.click) === 1, visible: Number(c.visible) === 1, difficulty: c.difficulty, author: c.author, sort: c.sort,
-          opensAt: c.opensAt, requires: c.requires ? titleOf.get(c.requires) || "" : "", maxAttempts: c.maxAttempts,
-          links: cleanLinks(c.links), decay: c.decay, minPoints: c.minPoints,
-          hints: hintsR.results.filter((h) => h.chalId === c.id).map((h) => ({ body: h.body, cost: h.cost })),
-        })),
-      });
+      const hintsOf = new Map();
+      for (const h of hintsR.results) { if (!hintsOf.has(h.chalId)) hintsOf.set(h.chalId, []); hintsOf.get(h.chalId).push({ body: h.body, cost: h.cost }); }
+      // A challenge comes after the one it sits behind, so that any leading part of the list
+      // is a complete file on its own.
+      const byId = new Map(chalR.results.map((c) => [c.id, c]));
+      const ordered = [], placed = new Set();
+      const place = (c) => {
+        const chain = [];
+        for (let at = c; at && !placed.has(at.id) && !chain.includes(at); at = at.requires ? byId.get(at.requires) : null) chain.push(at);
+        for (let k = chain.length - 1; k >= 0; k--) { placed.add(chain[k].id); ordered.push(chain[k]); }
+      };
+      for (const c of chalR.results) place(c);
+      const entries = ordered.map((c) => ({
+        title: c.title, category: c.category, points: c.points, description: c.description,
+        flags: String(c.flag || "").split("\n").filter(Boolean), ignoreCase: Number(c.ignoreCase) === 1, lenient: Number(c.lenient) === 1,
+        click: Number(c.click) === 1, visible: Number(c.visible) === 1, difficulty: c.difficulty, author: c.author, sort: c.sort,
+        opensAt: c.opensAt, requires: c.requires ? titleOf.get(c.requires) || "" : "", maxAttempts: c.maxAttempts,
+        links: cleanLinks(c.links), decay: c.decay, minPoints: c.minPoints,
+        hints: hintsOf.get(c.id) || [],
+      }));
+      // One file is the usual case. An event too large to come back through one import is
+      // cut into parts, each small enough to import and each complete given the ones before
+      // it: import them in order. ?part=2 asks for the second, and so on.
+      const enc = new TextEncoder();
+      const parts = [[]];
+      let room = EXPORT_PART_BYTES;
+      for (const entry of entries) {
+        const size = enc.encode(JSON.stringify(entry)).length + 1;
+        if (size > room && parts[parts.length - 1].length) { parts.push([]); room = EXPORT_PART_BYTES; }
+        parts[parts.length - 1].push(entry);
+        room -= size;
+      }
+      const want = Math.max(1, Math.min(parts.length, Math.round(num(new URL(request.url).searchParams.get("part"), 1))));
+      return json({ format: "sctactf-challenges", version: 1, exportedAt: Date.now(), part: want, parts: parts.length, challenges: parts[want - 1] });
     }
 
     // Load challenges from a file. Everything is checked before anything is written, so a
@@ -1574,11 +1625,8 @@ export async function onRequest(context) {
       const titleOfId = new Map(existing.results.map((c) => [c.id, c.title]));
       for (const p of plan) { behind.set(p.id, p.row.requires || ""); titleOfId.set(p.id, p.row.title); }
       for (const p of plan) {
-        const walked = new Set([p.id]);
-        for (let at = behind.get(p.id); at; at = behind.get(at)) {
-          if (walked.has(at)) return bad(`"${p.row.title}" and "${titleOfId.get(at) || "another challenge"}" would lock each other. Change what one of them sits behind.`);
-          walked.add(at);
-        }
+        const at = loopFrom(behind, p.id);
+        if (at) return bad(`"${p.row.title}" and "${titleOfId.get(at) || "another challenge"}" would lock each other. Change what one of them sits behind.`);
       }
       const hintsNow = await db.prepare("SELECT id, challenge_id AS chalId, body FROM hints ORDER BY sort ASC, created_at ASC").all();
       const stmts = [];
@@ -1608,9 +1656,9 @@ export async function onRequest(context) {
     if (route === "admin/note/add" && method === "POST") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
-      const text = String(body.body == null ? "" : body.body).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_LEN);
-      if (!text) return bad("Type the message first.");
-      const done = await db.prepare("INSERT INTO notes (body, at) VALUES (?, ?)").bind(text, Date.now()).run();
+      const note = text(body.body).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_LEN);
+      if (!note) return bad("Type the message first.");
+      const done = await db.prepare("INSERT INTO notes (body, at) VALUES (?, ?)").bind(note, Date.now()).run();
       return json({ ok: true, id: done.meta ? done.meta.last_row_id : 0 });
     }
     if (route === "admin/note/delete" && method === "POST") {

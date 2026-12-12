@@ -401,6 +401,10 @@ const cFb2 = await addChal({ title: "Photo finish", category: "Blood", points: 4
 const race = await Promise.all([A, B, C, D, E].map((x) => submit(x.code, cFb2, "sctf{photo}")));
 const bonuses = await sql(`SELECT bonus FROM solves WHERE challenge_id = '${cFb2}'`);
 ok("five teams landing together: all score, exactly one gets the bonus", race.every((x) => x.d.ok) && bonuses.length === 5 && bonuses.filter((b) => b.bonus === 7).length === 1, bonuses);
+s = await state(dash.code);
+const marked = s.solves.filter((x) => x.chalId === cFb2 && x.bonus === 7);
+ok("the board says which team that was, so no screen has to guess from the times", marked.length === 1 && marked[0].points === 47 && s.solves.filter((x) => x.chalId === cFb2 && !x.bonus).length === 4, s.solves.filter((x) => x.chalId === cFb2));
+ok("and tells that team in its own list", (await state(T.find((t) => t.id === marked[0].teamId).code)).mine.find((x) => x.chalId === cFb2).bonus === 7);
 r = await admin("admin/config", { name: "Test CTF", open: true, renames: true, freeze: false, endsAt: 0 });
 ok("a settings save from an older page keeps the bonus", r.d.config.firstBlood === 7);
 s = await state(dash.code);
@@ -632,6 +636,57 @@ ok("a team cannot import", r.status === 401);
   for (const t of ["Chain start", "Chain middle", "Chain end"]) await sql(`DELETE FROM challenges WHERE title = '${t}'`);
 }
 
+// a chain far longer than anyone would build, edited so that it would close on itself
+{
+  const n0 = (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n;
+  const chain = Array.from({ length: 60 }, (_, i) => ({ title: "Link " + String(i).padStart(2, "0"), flags: ["x" + i], ...(i ? { requires: "Link " + String(i - 1).padStart(2, "0") } : {}) }));
+  r = await admin("admin/import", { challenges: chain });
+  ok("a chain of sixty imports", r.d.ok && r.d.added === 60, r.d);
+  const first = (await sql("SELECT id FROM challenges WHERE title = 'Link 00'"))[0].id, last = (await sql("SELECT id FROM challenges WHERE title = 'Link 59'"))[0].id, mid = (await sql("SELECT id FROM challenges WHERE title = 'Link 30'"))[0].id;
+  const cost0 = Number((await (await fetch(base + "/__queries")).text()).split(" ")[1]);
+  r = await admin("admin/challenge/update", { id: first, requires: last });
+  const cost1 = Number((await (await fetch(base + "/__queries")).text()).split(" ")[1]);
+  ok("closing a sixty-long chain into a loop by editing one challenge is refused", r.status === 400 && /lock each other/.test(r.d.reason), r.d);
+  ok("and finding that out took a handful of database calls, not one per link", cost1 - cost0 <= 6, `calls=${cost1 - cost0}`);
+  ok("and nothing was changed", (await sql(`SELECT requires FROM challenges WHERE id = '${first}'`))[0].requires === "");
+  r = await admin("admin/challenge/update", { id: mid, requires: first });
+  ok("moving a link to sit behind an earlier one is still allowed", r.d.ok === true, r.d);
+  const ex = (await adminGet("admin/export")).d;
+  const pos = new Map(ex.challenges.map((c, i) => [c.title, i]));
+  ok("an export lists every challenge after the one it sits behind", ex.challenges.every((c) => !c.requires || pos.get(c.requires) < pos.get(c.title)), ex.challenges.filter((c) => c.requires && !(pos.get(c.requires) < pos.get(c.title))).map((c) => c.title));
+  await sql("DELETE FROM challenges WHERE title LIKE 'Link __'");
+  ok("clean", (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n === n0);
+}
+// an event too large for one file: the export comes in parts, and the parts go back in
+{
+  const kept = await sql("SELECT id FROM challenges");
+  const big = (i) => ({ title: "Tome " + String(i).padStart(3, "0"), category: "Library", points: 5, flags: ["sctf{tome" + i + "}"], description: ("Page " + i + ". " + "é\n".repeat(20) + "x".repeat(7900)).slice(0, 8000),
+    hints: [{ body: "h".repeat(900), cost: 1 }], ...(i % 10 === 9 ? { requires: "Tome " + String(i - 1).padStart(3, "0") } : {}) });
+  for (let from = 0; from < 300; from += 100) {
+    r = await admin("admin/import", { challenges: Array.from({ length: 100 }, (_, k) => big(from + k)) });
+    ok(`three hundred long challenges go in, a hundred at a time (${from})`, r.d.ok && r.d.added === 100, r.d);
+  }
+  const p1 = (await adminGet("admin/export")).d;
+  ok("the export says it comes in parts", p1.parts > 1 && p1.part === 1 && p1.challenges.length > 0 && p1.challenges.length < 300 + kept.length, { parts: p1.parts, first: p1.challenges.length });
+  const partsOut = [p1];
+  for (let k = 2; k <= p1.parts; k++) partsOut.push((await adminGet("admin/export?part=" + k)).d);
+  const total = partsOut.reduce((a2, p) => a2 + p.challenges.length, 0);
+  ok("the parts together hold every challenge exactly once", total === 300 + kept.length && new Set(partsOut.flatMap((p) => p.challenges.map((c) => c.title))).size === total, { total });
+  ok("no part is larger than an import accepts", partsOut.every((p) => Buffer.byteLength(JSON.stringify(p)) < 1_450_000), partsOut.map((p) => Buffer.byteLength(JSON.stringify(p))));
+  ok("asking for a part that is not there gives the nearest one", (await adminGet("admin/export?part=999")).d.part === p1.parts && (await adminGet("admin/export?part=-3")).d.part === 1 && (await adminGet("admin/export?part=abc")).d.part === 1);
+  // wipe the library and bring it back from the parts, in order
+  await sql("DELETE FROM hints WHERE challenge_id IN (SELECT id FROM challenges WHERE title LIKE 'Tome ___')");
+  await sql("DELETE FROM challenges WHERE title LIKE 'Tome ___'");
+  let added = 0, refused = null;
+  for (const p of partsOut) { r = await admin("admin/import", p); if (r.d.ok) added += r.d.added; else refused = r.d; }
+  ok("every part imports as it was exported, in order, with nothing split or edited by hand", refused === null && added === 300, refused || { added });
+  const again = [(await adminGet("admin/export")).d];
+  for (let k = 2; k <= again[0].parts; k++) again.push((await adminGet("admin/export?part=" + k)).d);
+  ok("and the event that comes back exports to the very same challenges", JSON.stringify(again.flatMap((p) => p.challenges)) === JSON.stringify(partsOut.flatMap((p) => p.challenges)));
+  await sql("DELETE FROM hints WHERE challenge_id IN (SELECT id FROM challenges WHERE title LIKE 'Tome ___')");
+  await sql("DELETE FROM challenges WHERE title LIKE 'Tome ___'");
+}
+
 // a fresh set: new challenges, a chain inside the file, hints, patterns
 r = await admin("admin/import", { challenges: [
   { title: "Imported B", category: "Import", points: 20, flags: ["sctf{ib}"], requires: "Imported A", hints: [{ body: "imported hint", cost: 3 }], difficulty: "Easy" },
@@ -654,7 +709,7 @@ ok("one of the bulk ones solves", (await submit(B.code, s.challenges.find((c) =>
 // an export of a full event must fit back in
 const full = (await adminGet("admin/export")).d;
 r = await admin("admin/import", full);
-ok("an export of more than 200 challenges imports again, in place", r.d.ok && r.d.added === 0 && r.d.updated === full.challenges.length && full.challenges.length > 200, r.d);
+ok("an export of more than 200 challenges imports again, in place", r.d.ok && r.d.added === 0 && r.d.updated === full.challenges.length && full.challenges.length > 200 && full.parts === 1, r.d);
 for (const c of s.challenges.filter((c) => c.title.startsWith("Bulk "))) await sql(`DELETE FROM challenges WHERE id = '${c.id}'`);
 await sql("DELETE FROM hints WHERE challenge_id NOT IN (SELECT id FROM challenges)");
 

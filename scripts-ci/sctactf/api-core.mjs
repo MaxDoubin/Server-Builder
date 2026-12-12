@@ -442,5 +442,41 @@ ok("throttle lifts after the window", r.status === 403);
 const left = await sql("SELECT COUNT(*) AS n FROM entry_failures");
 ok("old failure rows are pruned", left[0].n === 1, JSON.stringify(left));
 
+// ---- input that is not text ----
+// A field that should be a name or a code can arrive as an object or a list. Converting one
+// to text can be made to throw, so it is read as empty and refused like any missing field.
+const odd = [{ toString: "x" }, { valueOf: 1, toString: null }, [1, [2, [3]]], { a: { b: { c: 1 } } }, true, 12345, null];
+let fiveHundreds = 0, total = 0;
+for (const junk of odd) {
+  for (const [route, body, headers] of [
+    ["enter", { code: junk }, {}],
+    ["team/rename", { code: junk, name: junk }, {}],
+    ["team/rename", { code: t1.code, name: junk }, { "x-token": t1.token }],
+    ["submit", { code: junk, challengeId: junk, flag: junk }, {}],
+    ["submit", { code: t1.code, challengeId: junk, flag: junk }, { "x-token": t1.token }],
+    ["hint", { code: t1.code, hintId: junk }, { "x-token": t1.token }],
+    ["admin/team/add", { name: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/team/rename", { id: junk, name: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/team/code", { id: junk, code: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/challenge/add", { title: junk, category: junk, points: junk, description: junk, flag: junk, links: junk, hints: junk, requires: junk, sort: junk, opensAt: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/challenge/update", { id: junk, title: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/note/add", { body: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/file/add", { challengeId: junk, name: junk, data: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/import", { challenges: [junk, { title: junk, flags: junk, hints: [junk], links: [junk] }] }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/solve/add", { teamId: junk, challengeId: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+    ["admin/unlock/refund", { teamId: junk, hintId: junk }, { "x-admin-key": ADMIN, "x-token": adminToken }],
+  ]) {
+    const x = await call("POST", route, { body, headers, ip: "192.0.2.201" });
+    total++;
+    if (x.status >= 500 || !x.d) { fiveHundreds++; console.log("        not handled:", route, JSON.stringify(body).slice(0, 100), x.status); }
+  }
+}
+ok(`objects, lists and numbers where text belongs are refused cleanly (${total} requests)`, fiveHundreds === 0, `${fiveHundreds} answered with a server error`);
+r = await admin("admin/team/add", { name: 12345 });
+ok("a number where a name belongs is taken as its digits", r.d.ok && r.d.team.name === "12345", JSON.stringify(r.d));
+await admin("admin/team/delete", { id: r.d.team.id });
+r = await admin("admin/team/add", { name: { toString: "x" } });
+ok("an object where a name belongs is nothing", r.status === 400 && /name/.test(r.d.reason), JSON.stringify(r.d));
+
 return { pass, fail, failures };
 }
