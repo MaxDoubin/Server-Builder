@@ -162,8 +162,8 @@ still a complete challenge.
 | Hints | `hints` | up to six, each with a cost. Opening one costs the team that many points once. Free after the team has solved the challenge |
 | Links | `links` | up to eight. Only `https` addresses are kept |
 | Files | Admin tab | up to five per challenge, 1 MB each, stored in the database and only sent to a team that can open the challenge. They travel as base64 inside JSON, so a browser never receives a response it could run or display |
-| Opens later | `opensAt` | not on the board, and not solvable, until that time |
-| Locked behind another | `requires` | teams see the title but no text, links, hints or files until they have solved the other one |
+| Opens later | `opensAt` | not on the board, and not solvable, until that time. A challenge behind one that has not opened yet waits with it |
+| Locked behind another | `requires` | teams see the title but no text, links, hints or files until they have solved the other one. Hiding the one in front opens what was behind it |
 | Limited guesses | `maxAttempts` | a team gets that many wrong guesses in total, then is locked out of it |
 | Decaying value | `decay`, `minPoints` | worth `points` to the first solver, falling to `minPoints` once `decay` teams have it. Everyone who solved it holds the current value |
 | Labels | `difficulty`, `author`, `sort` | shown on the card; `sort` orders challenges within a category |
@@ -172,6 +172,9 @@ Event-wide: a **start time** (`startsAt`, no challenge is sent to anyone before 
 time, and a **first-blood bonus** (`firstBlood`, extra points kept by the first team to
 solve each challenge). The organiser can also post short **notes** that every team and
 dashboard shows.
+
+While the board is frozen the shared standings stand still, but a team is always told what
+its own solves are really worth.
 
 A hint's cost comes off what that one challenge is worth to the team that opened it, and
 never takes it below zero. So a 100-point challenge solved after a 15-point hint scores 85
@@ -211,16 +214,23 @@ challenges with the fields above:
 ```
 
 `requires` names the other challenge by its title. A challenge whose title already exists
-is updated in place, so the solves it has are kept, and a hint whose text has not changed
+is updated in place, so the solves it has are kept, a field the file leaves out is left as
+it is, and a hint whose text has not changed
 stays the same hint, so teams keep what they opened and what they paid. A file whose
 challenges would sit behind each other in a loop is refused. The whole file is checked before
 anything is written, and it is written in one transaction: one bad entry refuses the file
 and says which entry it was. A file holds up to 500 challenges and about 1.4 MB.
 
+An exported file also carries each challenge's `id` (and `requiresId`). When a file with
+ids comes back, the id decides which challenge an entry means, so two challenges may share
+a title and a title may be edited in the file. A file written by hand needs no ids; it goes
+by titles, and is refused with the reason if a title it names belongs to more than one
+challenge.
+
 An export of an ordinary event is one file. An event too large to come back through one
 import is exported in parts (`GET /admin/export?part=2`, and the reply says how many there
-are). Each part is small enough to import, and lists every challenge after the one it sits
-behind, so importing the parts in order always works. Attachments are not part of an
+are). Each part is small enough to import (in size and in number of challenges), and lists
+every challenge after the one it sits behind, so importing the parts in order always works. Attachments are not part of an
 export; attach them again by hand.
 
 ## Trying it on your own computer

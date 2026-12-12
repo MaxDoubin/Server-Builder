@@ -96,6 +96,9 @@ const COLUMNS = [
 const DEFAULT_EVENT = { name: "South CTA CTF", subtitle: "", open: 1, renames: 1, freeze: 0, frozenAt: 0, startsAt: 0, endsAt: 0, firstBlood: 0 };
 // The revision: a counter that goes up with every write that changes what anyone sees.
 // A cached board is only reused while the revision it was built at is still the current one.
+// What is cached is this file's own data. Raise this when its shape changes, so a new
+// release never reads an entry an older one wrote.
+const CACHE_SHAPE = 2;
 const BUMP_SQL = "INSERT INTO config (k, v) VALUES ('rev', '2') ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT)";
 
 let schemaReady = null;   // one promise per isolate
@@ -587,6 +590,39 @@ function scoreSolves(solves, chalById, spent) {
   });
 }
 
+/**
+ * Which challenges are on the board at `now`, and what each one really sits behind.
+ * rows: every challenge, with id, visible, opensAt, requires.
+ *
+ * A hidden challenge is not on the board, and nothing can sit behind it: hiding the one in
+ * front (because it turned out to be broken, say) opens what was behind it.
+ * A challenge that sits behind one that has not opened yet has not opened either: it
+ * appears when the one in front does, and is locked behind it from then on.
+ *
+ * Returns Map id -> { on, opensAt, requires }: `on` is whether it is on the board now,
+ * `opensAt` when it comes on (0 = no waiting), `requires` the id it is locked behind or "".
+ */
+function boardRules(rows, now) {
+  const byId = new Map(rows.map((c) => [c.id, c]));
+  const shown = (c) => c && Number(c.visible) === 1;
+  const out = new Map();
+  for (const c of rows) {
+    const gate = c.requires ? byId.get(c.requires) : null;
+    const requires = shown(gate) ? gate.id : "";
+    // The latest opening time along the chain in front of it.
+    let opensAt = Number(c.opensAt) || 0;
+    const walked = new Set([c.id]);
+    for (let at = shown(gate) ? gate : null; at && !walked.has(at.id); ) {
+      walked.add(at.id);
+      opensAt = Math.max(opensAt, Number(at.opensAt) || 0);
+      const next = at.requires ? byId.get(at.requires) : null;
+      at = shown(next) ? next : null;
+    }
+    out.set(c.id, { on: shown(c) && !(opensAt && opensAt > now), opensAt, requires });
+  }
+  return out;
+}
+
 const CHALLENGE_COLUMNS =
   "id, title, category, points, description, flag, ignore_case AS ignoreCase, lenient, visible, click, difficulty, author, sort, " +
   "opens_at AS opensAt, requires, max_attempts AS maxAttempts, links, decay, min_points AS minPoints, created_at AS createdAt";
@@ -633,11 +669,13 @@ async function buildState(db) {
   // `open` is what is on the board right now. Scoring looks at every challenge, shown or not,
   // so a solve keeps the same value whether or not its challenge is currently hidden.
   const open = [], chalById = new Map(), everyChal = new Map();
+  const rules = boardRules(chalR.results, now);
   let waiting = 0, nextAt = 0;
   for (const c of chalR.results) {
     everyChal.set(c.id, c);
     if (Number(c.visible) !== 1) continue;
-    if (c.opensAt && c.opensAt > now) { waiting++; nextAt = nextAt ? Math.min(nextAt, c.opensAt) : c.opensAt; continue; }
+    const rule = rules.get(c.id);
+    if (!rule.on) { waiting++; nextAt = nextAt ? Math.min(nextAt, rule.opensAt) : rule.opensAt; continue; }
     open.push(c); chalById.set(c.id, c);
   }
 
@@ -652,10 +690,17 @@ async function buildState(db) {
   for (const h of hintsR.results) { if (!hintsOf.has(h.chalId)) hintsOf.set(h.chalId, []); hintsOf.get(h.chalId).push({ id: h.id, cost: Number(h.cost) || 0 }); }
   for (const f of filesR.results) { if (!filesOf.has(f.chalId)) filesOf.set(f.chalId, []); filesOf.get(f.chalId).push({ id: f.id, name: f.name, size: f.size }); }
 
+  // What each decaying challenge is really worth right now, by the true number of solves,
+  // whatever the frozen board shows. It never leaves the server as it is: it is only used
+  // to tell a team the real value of its own solves.
+  const trueCounts = new Map();
+  for (const s of solvesR.results) trueCounts.set(s.chalId, (trueCounts.get(s.chalId) || 0) + 1);
+  const live = {};
+  for (const c of chalR.results) if (Number(c.decay) > 0) live[c.id] = dynamicValue(c, trueCounts.get(c.id) || 0);
+
   const challenges = [], gated = {};
   for (const c of started ? open : []) {
-    // A challenge can only sit behind one that is itself on the board.
-    const requires = c.requires && chalById.has(c.requires) ? c.requires : "";
+    const requires = rules.get(c.id).requires;
     const body = {
       description: c.description || "",
       links: cleanLinks(c.links),
@@ -686,6 +731,7 @@ async function buildState(db) {
       now,
     },
     gated,
+    live,
     // What the per-team part has to look up, so a poll costs nothing it does not need.
     needs: {
       hints: hintsR.results.length > 0,
@@ -724,14 +770,15 @@ async function teamPrivate(db, state, teamId) {
     for (const r of out[at++].results) if (capped.has(r.chalId)) priv.attempts[r.chalId] = r.n;
   }
 
-  const onBoard = new Map(state.pub.challenges.map((c) => [c.id, c]));
-  const price = new Map(state.pub.solves.filter((s) => s.teamId === teamId).map((s) => [s.chalId, s.points]));
+  // A team is always told what its own solves are really worth, by the same sum the
+  // organiser sees: the challenge's value now, less this team's hints, plus its bonus. While
+  // the board is frozen the shared list stands still, but a team's own score does not.
   priv.mine = out[0].results.map((s) => {
-    // The shared list already carries the scored value, unless the freeze is hiding the solve.
-    if (price.has(s.chalId)) return { teamId, chalId: s.chalId, at: s.at, points: price.get(s.chalId), ...(Number(s.bonus) > 0 ? { bonus: Number(s.bonus) } : {}) };
-    const c = onBoard.get(s.chalId);
-    const base = c && c.dynamic ? c.points : Number(s.points) || 0;
-    return { teamId, chalId: s.chalId, at: s.at, points: Math.max(0, base - (spent[s.chalId] || 0)) + (Number(s.bonus) || 0), ...(Number(s.bonus) > 0 ? { bonus: Number(s.bonus) } : {}) };
+    const base = s.chalId in state.live ? state.live[s.chalId] : Number(s.points) || 0;
+    const bonus = Number(s.bonus) || 0;
+    const row = { teamId, chalId: s.chalId, at: s.at, points: Math.max(0, base - (spent[s.chalId] || 0)) + bonus };
+    if (bonus > 0) row.bonus = bonus;
+    return row;
   });
   return priv;
 }
@@ -1076,7 +1123,7 @@ export async function onRequest(context) {
   })));
 
   async function sharedState(rev, secret, fresh) {
-    const key = await cacheKey(secret, "board");
+    const key = await cacheKey(secret, `board/${CACHE_SHAPE}`);
     if (!fresh) {
       const hit = await caches.default.match(key);
       if (hit) {
@@ -1091,7 +1138,7 @@ export async function onRequest(context) {
     return state;
   }
   async function privateFor(state, secret, teamId, fresh) {
-    const key = await cacheKey(secret, `team/${teamId}/${state.rev}`);
+    const key = await cacheKey(secret, `team/${CACHE_SHAPE}/${teamId}/${state.rev}`);
     if (!fresh) {
       const hit = await caches.default.match(key);
       if (hit) return hit.json();
@@ -1122,18 +1169,18 @@ export async function onRequest(context) {
 
   /** Is this challenge on the board, open, and (when it sits behind another) unlocked for this team? */
   async function reachable(chalId, teamId, now) {
-    const chal = await db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges WHERE id = ? AND visible = 1`).bind(chalId).first();
-    if (!chal || (chal.opensAt && chal.opensAt > now)) return { deny: bad("That challenge is not available.", 404) };
-    if (chal.requires) {
-      const [gate, done] = await db.batch([
-        db.prepare("SELECT title, opens_at AS opensAt FROM challenges WHERE id = ? AND visible = 1").bind(chal.requires),
-        db.prepare("SELECT 1 AS x FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chal.requires),
-      ]);
-      const g = gate.results[0];
-      // If the one in front is hidden or gone, there is nothing to solve first.
-      if (g && !(g.opensAt && g.opensAt > now) && !done.results.length) {
-        return { deny: bad(`Locked. Solve "${g.title}" first.`, 403) };
-      }
+    // The same rules the board is drawn by, read fresh: this is the check that counts.
+    const [chalR, linksR, mineR] = await db.batch([
+      db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges WHERE id = ?`).bind(chalId),
+      db.prepare("SELECT id, title, visible, opens_at AS opensAt, requires FROM challenges"),
+      db.prepare("SELECT challenge_id AS chalId FROM solves WHERE team_id = ?").bind(teamId),
+    ]);
+    const chal = chalR.results[0];
+    const rule = chal ? boardRules(linksR.results, now).get(chal.id) : null;
+    if (!rule || !rule.on) return { deny: bad("That challenge is not available.", 404) };
+    if (rule.requires && !mineR.results.some((x) => x.chalId === rule.requires)) {
+      const gate = linksR.results.find((c) => c.id === rule.requires);
+      return { deny: bad(`Locked. Solve "${gate ? gate.title : "the one in front"}" first.`, 403) };
     }
     return { chal };
   }
@@ -1562,12 +1609,14 @@ export async function onRequest(context) {
         for (let k = chain.length - 1; k >= 0; k--) { placed.add(chain[k].id); ordered.push(chain[k]); }
       };
       for (const c of chalR.results) place(c);
+      // id and requiresId are what tie an entry to its challenge when the file comes back.
+      // Titles are for people: two challenges may share one, and a title may be edited.
       const entries = ordered.map((c) => ({
-        title: c.title, category: c.category, points: c.points, description: c.description,
+        id: c.id, title: c.title, category: c.category, points: c.points, description: c.description,
         flags: String(c.flag || "").split("\n").filter(Boolean), ignoreCase: Number(c.ignoreCase) === 1, lenient: Number(c.lenient) === 1,
         click: Number(c.click) === 1, visible: Number(c.visible) === 1, difficulty: c.difficulty, author: c.author, sort: c.sort,
-        opensAt: c.opensAt, requires: c.requires ? titleOf.get(c.requires) || "" : "", maxAttempts: c.maxAttempts,
-        links: cleanLinks(c.links), decay: c.decay, minPoints: c.minPoints,
+        opensAt: c.opensAt, requires: c.requires ? titleOf.get(c.requires) || "" : "", requiresId: c.requires && titleOf.has(c.requires) ? c.requires : "",
+        maxAttempts: c.maxAttempts, links: cleanLinks(c.links), decay: c.decay, minPoints: c.minPoints,
         hints: hintsOf.get(c.id) || [],
       }));
       // One file is the usual case. An event too large to come back through one import is
@@ -1578,7 +1627,8 @@ export async function onRequest(context) {
       let room = EXPORT_PART_BYTES;
       for (const entry of entries) {
         const size = enc.encode(JSON.stringify(entry)).length + 1;
-        if (size > room && parts[parts.length - 1].length) { parts.push([]); room = EXPORT_PART_BYTES; }
+        const last = parts[parts.length - 1];
+        if (last.length && (size > room || last.length >= MAX_IMPORT)) { parts.push([]); room = EXPORT_PART_BYTES; }
         parts[parts.length - 1].push(entry);
         room -= size;
       }
@@ -1596,25 +1646,57 @@ export async function onRequest(context) {
       if (!list || !list.length) return bad("That file has no challenges in it.");
       if (list.length > MAX_IMPORT) return bad(`That is more than ${MAX_IMPORT} challenges. Split the file.`);
       const existing = await db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges`).all();
-      const byTitle = new Map(existing.results.map((c) => [c.title.toLowerCase(), c]));
-      const plan = [], seen = new Set();
+      // Which challenge an entry means: the one with its id, if the file carries ids (an
+      // export does) and that id is in the event. Otherwise the one with its title, as long
+      // as only one has it. Otherwise it is a new challenge.
+      const byId = new Map(existing.results.map((c) => [c.id, c]));
+      const byTitle = new Map();
+      for (const c of existing.results) { const k = c.title.toLowerCase(); if (!byTitle.has(k)) byTitle.set(k, []); byTitle.get(k).push(c); }
+      const idIn = (v) => { const t = text(v).trim(); return /^[A-Za-z0-9_-]{1,40}$/.test(t) ? t : ""; };
+      const titlesInFile = new Map();
+      for (const item of list) { if (item && typeof item === "object") { const k = str(item.title, MAX_NAME_LEN).toLowerCase(); titlesInFile.set(k, (titlesInFile.get(k) || 0) + 1); } }
+      const plan = [], targets = new Set(), finalIdOf = new Map();
       for (let i = 0; i < list.length; i++) {
         const item = list[i];
         if (!item || typeof item !== "object") return bad(`Entry ${i + 1} is not a challenge.`);
         const title = str(item.title, MAX_NAME_LEN);
-        if (seen.has(title.toLowerCase())) return bad(`"${title}" is in the file twice.`);
-        seen.add(title.toLowerCase());
-        const cur = byTitle.get(title.toLowerCase()) || null;
+        const givenId = idIn(item.id);
+        let cur = givenId ? byId.get(givenId) || null : null;
+        if (!cur) {
+          // Without an id to go by, a title that appears twice in the file cannot be told apart.
+          if (!givenId && titlesInFile.get(title.toLowerCase()) > 1) return bad(`"${title}" is in the file twice.`);
+          const same = byTitle.get(title.toLowerCase()) || [];
+          if (same.length > 1) return bad(`Entry ${i + 1}: more than one challenge in the event is called "${title}". Give them different titles first, or import a file exported from this event.`);
+          if (same.length === 1 && !(givenId && targets.has(same[0].id))) cur = same[0];
+        }
+        const id = cur ? cur.id : givenId && !targets.has(givenId) ? givenId : newId();
+        if (targets.has(id)) return bad(`"${title}" is in the file twice.`);
+        targets.add(id);
+        if (givenId) finalIdOf.set(givenId, id);
         const got = readChallenge({ ...item, requires: "" }, cur ? { ...cur, requires: "" } : null);
         if (got.error) return bad(`Entry ${i + 1}${title ? ` ("${title}")` : ""}: ${got.error}`);
-        plan.push({ id: cur ? cur.id : newId(), isNew: !cur, row: got.row, hints: got.hints || (cur ? null : []), requiresTitle: str(item.requires, MAX_NAME_LEN).toLowerCase() });
+        // A file that says nothing about what a challenge sits behind leaves that as it is,
+        // like every other field it leaves out. An empty value clears it.
+        const silent = cur && item.requires === undefined && item.requiresId === undefined;
+        plan.push({ id, isNew: !cur, row: got.row, hints: got.hints || (cur ? null : []), keeps: silent ? cur.requires || "" : null, requiresId: idIn(item.requiresId), requiresTitle: str(item.requires, MAX_NAME_LEN) });
       }
-      const idByTitle = new Map(existing.results.map((c) => [c.title.toLowerCase(), c.id]));
-      for (const p of plan) idByTitle.set(p.row.title.toLowerCase(), p.id);
+      // What sits behind what: by id when the file says so and that id is known, otherwise by
+      // title, which must then point at exactly one challenge in the event as it will be.
+      const titleAfter = new Map(existing.results.map((c) => [c.id, c.title]));
+      for (const p of plan) titleAfter.set(p.id, p.row.title);
+      const idsByTitle = new Map();
+      for (const [id, title] of titleAfter) { const k = title.toLowerCase(); if (!idsByTitle.has(k)) idsByTitle.set(k, []); idsByTitle.get(k).push(id); }
       for (const p of plan) {
-        if (!p.requiresTitle) continue;
-        const gate = idByTitle.get(p.requiresTitle);
-        if (!gate) return bad(`"${p.row.title}" should sit behind "${p.requiresTitle}", which is not in the file or the event.`);
+        if (p.keeps !== null) { p.row.requires = titleAfter.has(p.keeps) ? p.keeps : ""; continue; }
+        let gate = "";
+        if (p.requiresId) gate = finalIdOf.get(p.requiresId) || (titleAfter.has(p.requiresId) ? p.requiresId : "");
+        if (!gate && p.requiresTitle) {
+          const named = idsByTitle.get(p.requiresTitle.toLowerCase()) || [];
+          if (!named.length) return bad(`"${p.row.title}" should sit behind "${p.requiresTitle}", which is not in the file or the event.`);
+          if (named.length > 1) return bad(`"${p.row.title}" should sit behind "${p.requiresTitle}", but more than one challenge has that title. Give them different titles, or import a file exported from this event.`);
+          gate = named[0];
+        }
+        if (!gate) continue;
         if (gate === p.id) return bad(`"${p.row.title}" cannot sit behind itself.`);
         p.row.requires = gate;
       }
