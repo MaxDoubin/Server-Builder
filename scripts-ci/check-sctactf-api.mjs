@@ -208,7 +208,7 @@ sameShape("the database the Function built matches schema.sql", h.sqlite);
   const idOf = (title) => (st.challenges.find((c) => c.title === title) || {}).id;
   ok("every challenge of the set is on the board", file.challenges.every((c) => idOf(c.title)), file.challenges.filter((c) => !idOf(c.title)).map((c) => c.title).join(", "));
   r = await post("submit", { code: team.code, challengeId: idOf("Two Locks"), flag: answers["Two Locks"] });
-  ok("the locked one is locked until the one in front is solved", r.status === 403, JSON.stringify(r.d));
+  ok("the locked one is locked until the one in front is solved", r.status === 423, JSON.stringify(r.d));
   r = await post("submit", { code: team.code, challengeId: idOf("Port Authority"), flag: "80" });
   ok("a wrong guess on a three-guess challenge says two are left", r.d.ok === false && r.d.left === 2, JSON.stringify(r.d));
   for (const c of file.challenges.filter((x) => x.title !== "Two Locks").concat(file.challenges.filter((x) => x.title === "Two Locks"))) {
