@@ -1,12 +1,14 @@
-/* SCTA CTF · admin.css: the admin tab, the organiser's control panel.
+/* SCTA CTF · admin.css: the admin tab, the organizer's control panel.
 
    Built from base.css pieces (cards, fields, rows, code chips, inline editors, LEDs).
    What is its own here: the section bar that stays under the header, the event console,
    the row layouts (a row re-flows to the width of its own list, not of the window), the
-   joined button groups, the two logs and the reset zone.
+   joined button groups, the logs, the panel of options a challenge can carry, the answers
+   to mark, the form that adjusts a score, and the reset zone.
 
-   Page order: section bar, event console, teams beside the logs, challenges,
-   dashboards and admin codes, reset. Two columns from 1200px, one below. */
+   Page order: section bar, event console, then answers to mark, notes, teams, adjustments
+   and hints opened beside the two live logs, challenges, dashboards and admin codes, reset.
+   Two columns from 1200px, one below. */
 
 #view-admin{
   --adm-stick:45px;       /* what stays of the header while scrolling: the tab row and its hairline */
@@ -18,6 +20,7 @@
 @media (min-width:1200px){ #view-admin{--adm-stick:var(--top-h)} }
 
 #view-admin .adm-note{font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+.adm-nowrap{white-space:nowrap}
 #view-admin h2[tabindex="-1"]:focus{outline:none}
 /* Tabbing to a control brings it out from under the header and the section bar. */
 #view-admin :is(a,button,input,select,textarea,[tabindex]){scroll-margin-top:calc(var(--adm-top) + var(--s4))}
@@ -41,13 +44,23 @@
   color:var(--ink-2);text-decoration:none;white-space:nowrap;transition:color .15s;
 }
 .adm-nav a:hover{color:var(--ink)}
+/* On a wide window every link fits on the line, all twelve sections showing, even late in
+   an event when the counts have three digits. */
+@media (min-width:1200px){
+  .adm-nav{gap:var(--s1);margin-inline:-7px}   /* the first word lines up with the cards */
+  .adm-nav a{padding:0 7px;letter-spacing:.14em}
+}
 .adm-nav a:focus-visible{outline-offset:-6px}
 .adm-nav .adm-n{letter-spacing:0;color:var(--ink)}
 .adm-nav .adm-n:empty{display:none}
+/* Answers waiting to be marked: an amber lamp, lit only while there are some. */
+.adm-nav a > .led{display:none}
+.adm-nav a.is-waiting > .led{display:inline-block}
+.adm-nav a.is-waiting .adm-n{color:hsl(var(--amber))}
 .adm-nav .adm-n.is-new{animation:adm-count .7s var(--ease)}
 @keyframes adm-count{from{color:hsl(var(--cyan))}}
-@media (max-width:899px){
-  /* The row scrolls sideways on a narrow screen. It fades out at the right so that reads. */
+@media (max-width:1199px){
+  /* The row scrolls sideways when it does not fit. It fades out at the right so that reads. */
   .adm-nav{
     margin-right:calc(-1 * var(--gutter));padding-right:var(--s7);
     -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);
@@ -132,27 +145,31 @@
 @media (min-width:1024px){
   #view-admin .adm-console{grid-template-columns:180px 290px minmax(0,1fr)}
   .adm-console > .con-details{grid-column:auto;border-top:0;border-left:1px solid var(--line-soft)}
-  /* Two fields to a line, and the save sits in the fourth place beside the end time. */
+  /* Two fields to a line. The save sits in the sixth place, beside the bonus. */
   .con-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
   .con-fields{display:contents}
-  .con-save{align-self:end}
+  .con-save{grid-area:3 / 2;align-self:start;padding-top:23px}   /* level with the bonus field, under the height of a label */
 }
 @media (min-width:1200px){
   #view-admin .adm-console{grid-template-columns:200px 300px minmax(0,1fr)}
+  /* The name and the subtitle share a line, then the two times and the bonus. */
   .con-details{display:flex}
-  .con-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 220px}
-  .con-save{align-self:auto}
+  .con-fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .con-fields > .field{grid-column:span 2}
+  .con-fields > .f-name,.con-fields > .f-sub{grid-column:span 3}
+  /* The line that says where things stand sits beside the button, not under it. */
+  .con-save{align-self:auto;flex-direction:row;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s4);padding-top:0}
 }
 
-/* ---------------- teams beside the logs ---------------- */
-.adm-live,.adm-watch-in{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
-.adm-watch{min-width:0}
+/* ---------------- notes, teams and hints opened, beside the live logs ---------------- */
+.adm-live,.adm-main,.adm-watch-in{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+.adm-main,.adm-watch{min-width:0}
 @media (min-width:900px){
   .adm-watch-in{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (min-width:1200px){
   .adm-live{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
-  #adm-teams{align-self:start}   /* a short team list ends where it ends, it is not stretched to the logs */
+  .adm-main{align-self:start;align-content:start}   /* a short team list ends where it ends, it is not stretched to the logs */
   #view-admin .adm-scroll{max-height:max(340px,calc(50vh - 260px))}   /* a tall window shows more of each log */
   .adm-watch{display:flex;flex-direction:column}
   .adm-watch-in{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
@@ -226,7 +243,7 @@
 }
 code.codechip.adm-code > span{display:inline-block}
 code.codechip.adm-code > span:not(:last-child){margin-right:.45em}
-#view-admin code.codechip.adm-flag{max-width:100%;font-size:var(--fs-sm);letter-spacing:0}
+#view-admin .adm-flag > code.codechip{min-width:0;font-size:var(--fs-sm);letter-spacing:0}
 
 /* A name with a code: teams, dashboards, admin codes.
    Narrow: name, then code and copy, then the capsule, each on its own line.
@@ -261,11 +278,14 @@ code.codechip.adm-code > span:not(:last-child){margin-right:.45em}
   .coderow > .inline-actions{grid-column:auto}
 }
 
-/* A challenge: a light that is lit while teams can see it, the title, the flag, the capsule. */
+/* A challenge: a light that is lit while teams can see it, the title, the flag, the capsule.
+   Under the title, what it is worth now and how many teams have it, then one line of
+   plain words for the options it uses. The first answer is set as the flag. */
 .chalrow > .adm-id > .led{margin-top:7px}
 .chalrow .sm .adm-cat{color:var(--ink-2)}
 .chalrow.is-off .nm{color:var(--ink-3)}
-.chalrow > .adm-flag{justify-self:start;margin-left:18px}
+.chalrow > .adm-flag{display:flex;align-items:center;gap:var(--s2);min-width:0;justify-self:start;margin-left:18px}
+.chalrow > .adm-flag > .adm-note{flex:none;white-space:nowrap}
 @container (min-width:520px){
   #view-admin .chalrow{grid-template-columns:minmax(0,1fr) auto}
   .chalrow > .adm-id{grid-area:1 / 1}
@@ -278,33 +298,215 @@ code.codechip.adm-code > span:not(:last-child){margin-right:.45em}
   .chalrow > .inline-actions{grid-area:1 / 3}
 }
 
-/* The challenge form: four fields on a line when there is room, the description beside
-   the two options and the add button under them. */
-.adm-chal-new{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr) 104px}
-.adm-chal-new .f-title,.adm-chal-new .f-flag,.adm-chal-new .f-desc,.adm-chal-new .f-opts{grid-column:1 / -1}
-.adm-chal-new .f-opts{display:flex;flex-direction:column;gap:var(--s2)}
-.adm-chal-new .f-go{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-top:var(--s2)}
+/* The challenge's own fields, the same in the form that adds one and in the editor under a
+   row: title, category and points on a line, then what the team reads beside the answers
+   that score. Each lays itself out by the width of its own box, not of the window. Under
+   them the button that opens every other option, and last the add button, so it is always
+   the final thing in the form however much of it is open. */
+#adm-chals > .adm-add{container-type:inline-size}
+.adm-chal-fields{display:grid;gap:var(--s4);grid-template-columns:repeat(12,minmax(0,1fr))}
+.adm-chal-fields > *{grid-column:1 / -1;min-width:0}
+.adm-chal-fields > .f-cat{grid-column:span 8}
+.adm-chal-fields > .f-pts{grid-column:span 4}
+.adm-chal-fields .f-flag textarea{font-variant-ligatures:none}
+.adm-chal-new .f-more{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.adm-chal-new .f-go{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3)}
 .adm-chal-new .f-go .msg{margin-left:0}
-@media (min-width:640px){
-  .adm-chal-new{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 104px}
-  .adm-chal-new .f-title{grid-column:auto}
+@container (min-width:600px){
+  .adm-chal-fields > .f-title{grid-column:span 6}
+  .adm-chal-fields > .f-cat{grid-column:span 4}
+  .adm-chal-fields > .f-pts{grid-column:span 2}
 }
-@media (min-width:1000px){
-  .adm-chal-new{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 104px minmax(0,2fr)}
-  .adm-chal-new .f-flag{grid-column:auto}
-  .adm-chal-new .f-desc{grid-column:1 / 3}
-  .adm-chal-new .f-opts{grid-column:3 / -1;padding-top:var(--s5)}
+@container (min-width:880px){
+  .adm-chal-fields > .f-desc{grid-column:span 7}
+  .adm-chal-fields > .f-flag{grid-column:span 5}
 }
-/* The same fields in the editor under a challenge row. */
-.adm-chal-ed .formgrid{grid-template-columns:minmax(0,1fr) 104px}
-.adm-chal-ed .f-title{grid-column:1 / -1}
-.adm-chal-ed .checkline{flex:1 1 100%}
+/* In the editor under a challenge row. */
+.adm-chal-ed > .adm-chal-fields,.adm-chal-ed > .adm-more,.adm-chal-ed > .adm-opts{flex:1 1 100%}
+.adm-chal-ed > .adm-more{margin-top:var(--s2)}
 .adm-chal-ed .adm-ed-actions{flex:1 1 100%;display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-top:var(--s1)}
 .adm-chal-ed .adm-ed-actions .msg{flex:1 1 auto;margin-left:0}
-@container (min-width:520px){
-  .adm-chal-ed .formgrid{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 104px}
-  .adm-chal-ed .f-title{grid-column:auto}
+
+/* ---------------- a challenge's options ----------------
+   One button opens them all. Closed, the line beside it says which are in use. Open, each
+   kind of option is a band: its name and what it does on the left, its controls on the
+   right. On a narrow list the name sits above the controls. */
+.adm-more{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);min-width:0}
+#view-admin .adm-more-btn::after{
+  content:"";flex:none;width:6px;height:6px;margin:-4px 1px 0 0;
+  border-right:1px solid currentColor;border-bottom:1px solid currentColor;
+  transform:rotate(45deg);transition:transform .15s var(--ease);
 }
+#view-admin .adm-more-btn[aria-expanded="true"]{border-color:hsl(var(--signal) / .5);color:var(--ink)}
+#view-admin .adm-more-btn[aria-expanded="true"]::after{margin-top:3px;transform:rotate(-135deg)}
+.adm-more-sum{flex:1 1 240px;min-width:0}
+.adm-opts{container-type:inline-size;min-width:0;border-bottom:1px solid var(--line-soft)}
+.adm-opt{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);
+  padding:var(--s4) 0 20px;border-top:1px solid var(--line-soft);
+}
+.adm-opt-h h3{font:500 var(--fs-name)/1.3 var(--font-display);letter-spacing:-.01em;color:var(--ink)}
+.adm-opt-h .adm-note{margin-top:var(--s1);max-width:64ch}
+.adm-opt-h .adm-note:empty{display:none}
+.adm-opt-b{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.adm-opt-grid{display:grid;gap:var(--s4);align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.adm-opt-grid.is-short{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),240px))}   /* two small numbers do not fill the line */
+.adm-opt-say{max-width:76ch;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-2)}
+.adm-opt-rows{display:flex;flex-direction:column;gap:var(--s3)}
+.adm-opt-rows:empty{display:none}
+.adm-opt-add{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);min-width:0}
+.adm-opt-add .msg{margin-left:0}
+.adm-opt textarea{min-height:64px}
+/* How it is scored: three choices, one lit. Each is a pressable panel (so it has a border)
+   with a round lamp in a well, its name, and one line on what it means. */
+.adm-kind{display:grid;gap:var(--s2);grid-template-columns:minmax(0,1fr)}
+.adm-kind-opt{
+  display:flex;align-items:flex-start;gap:var(--s3);min-width:0;padding:var(--s3);
+  border:1px solid var(--line);border-radius:var(--r);cursor:pointer;transition:border-color .15s;
+}
+.adm-kind-opt:hover{border-color:var(--ink-3)}
+.adm-kind-opt:has(input:checked){border-color:hsl(var(--signal) / .55)}
+.adm-kind-opt:has(input:focus-visible){outline:1px solid hsl(var(--signal));outline-offset:1px}
+.adm-kind-w{display:flex;flex-direction:column;gap:2px;min-width:0}
+.adm-kind-t{color:var(--ink);line-height:1.4}
+.adm-kind-n{font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+#view-admin input[type="radio"]{
+  -webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;
+  width:18px;height:18px;margin:0;background:var(--bg-well);border:1px solid hsl(var(--iron));border-radius:50%;
+  cursor:pointer;transition:border-color .15s;
+}
+#view-admin input[type="radio"]::before{content:"";width:8px;height:8px;border-radius:50%;background:hsl(var(--carbon));transition:background .15s,box-shadow .15s}
+#view-admin input[type="radio"]:checked{border-color:hsl(var(--signal) / .6)}
+#view-admin input[type="radio"]:checked::before{background:hsl(var(--signal));box-shadow:var(--glow)}
+#view-admin input[type="radio"]:focus-visible{outline:none}   /* the panel around it shows the focus */
+@container (min-width:940px){
+  .adm-kind{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* The ways of checking an answer. Gone while the challenge has no answer to check; what
+   they were set to is kept for when it has one again. */
+.adm-flagonly{display:flex;flex-direction:column;gap:var(--s3)}
+.adm-flagonly.is-off{display:none}
+#view-admin .adm-flagonly > .adm-note{max-width:80ch}
+/* A hint or a link: its fields, then the button that takes it out. The button lines up
+   with the fields, under the height of a label. */
+.adm-opt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s2) var(--s3);align-items:start}
+.adm-opt-row > .field:first-child{grid-column:1 / -1}
+#view-admin .adm-opt-row > button.ghost{height:var(--ctl);margin-top:23px;padding:0 12px;letter-spacing:.14em}
+/* A file: its name, its size, and the button that takes it away. */
+.adm-filerows{gap:0}
+.adm-filerow{display:flex;align-items:center;gap:var(--s3);min-height:44px;padding:var(--s1) 0;border-top:1px solid var(--line-soft)}
+.adm-filerow:first-child{border-top:0}
+.adm-filerow .adm-fname{flex:1 1 auto;min-width:0;text-align:left;line-height:20px;overflow-wrap:anywhere}
+.adm-filerow span.adm-fname{color:var(--ink)}
+.adm-filerow .adm-fsize{flex:none;font-size:var(--fs-sm);color:var(--ink-3);white-space:nowrap}
+#view-admin .adm-filerow > button.ghost{flex:none;height:32px;padding:0 12px;letter-spacing:.14em}
+@media (any-pointer:coarse){
+  #view-admin .adm-filerow > button.ghost{height:40px}
+}
+@container (min-width:520px){
+  .adm-hintrow{grid-template-columns:minmax(0,1fr) 132px auto}
+  .adm-linkrow{grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto}
+  .adm-opt-row > .field:first-child{grid-column:auto}
+}
+@container (min-width:760px){
+  .adm-opt{grid-template-columns:232px minmax(0,1fr);gap:var(--s5)}
+}
+
+/* ---------------- files in and out ----------------
+   A row of buttons with the outcome beside them. A step that waits for an answer (a
+   picked file to import, an export that came in parts) is set like an inline editor. */
+.adm-io{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);min-width:0}
+.adm-io .msg{margin-left:0}
+.adm-io-ask{
+  padding:var(--s3) var(--s4);background:var(--bg-well);
+  box-shadow:inset 2px 0 0 hsl(var(--signal) / .8);
+}
+.adm-io-ask > span{flex:1 1 320px;min-width:0;color:var(--ink);overflow-wrap:anywhere}
+
+/* ---------------- notes ----------------
+   One box, a count, one button. Under it what has been posted, newest first. */
+#noteBody{min-height:64px}
+.adm-note-go{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3)}
+.adm-note-go .msg{margin-left:0}
+#adm-notes .adm-add:has(#noteBody:placeholder-shown) #noteAdd::before{
+  background:hsl(var(--carbon));box-shadow:inset 0 0 0 1px hsl(var(--iron));
+}
+#view-admin #noteList{min-height:0;max-height:236px}
+#view-admin .adm-noterow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px var(--s3);align-items:start}
+.adm-noterow > .t{grid-area:1 / 1;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);white-space:nowrap}
+.adm-noterow > .adm-notebody{grid-area:2 / 1;min-width:0;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.adm-noterow > button{grid-area:1 / 2 / 3 / 3}
+.adm-noterow.is-old > .adm-notebody{color:var(--ink-3)}
+.adm-cut{padding:var(--s2) var(--pad);border-top:1px solid var(--line-soft)}
+@container (min-width:480px){
+  /* One line: time, note, button. A note of one line sits level with the button, and a
+     longer one runs on under it while the button stays where it is. */
+  #view-admin .adm-noterow{--btn:32px;grid-template-columns:auto minmax(0,1fr) auto;gap:0 var(--s3)}
+  .adm-noterow > .t{margin-top:calc((var(--btn) - 18px) / 2)}
+  .adm-noterow > .adm-notebody{grid-area:1 / 2;margin-top:calc((var(--btn) - 19.5px) / 2)}
+  .adm-noterow > button{grid-area:1 / 3}
+}
+@media (any-pointer:coarse){
+  #view-admin .adm-noterow{--btn:40px}
+}
+
+/* ---------------- answers to mark ----------------
+   Each waiting answer: who and on what, when it was sent, then the whole text in a well
+   (line breaks kept), then a comment box and the two buttons. A long text is cut on a
+   line and a button under it opens the rest. The marked ones follow, quieter, each with
+   its outcome and comment and a button to change it. */
+#adm-answers .adm-anslist{container-type:inline-size}
+.adm-ans{display:flex;flex-direction:column;gap:var(--s2);min-width:0;padding:var(--s4) var(--pad);border-top:1px solid var(--line-soft)}
+.adm-anslist > .adm-ans:first-child{border-top:0}
+.adm-ans-h{display:flex;align-items:flex-start;gap:var(--s3);min-width:0}
+.adm-ans-h .swatch{align-self:stretch;height:auto;min-height:20px}
+.adm-ans-who{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px var(--s3);min-width:0}
+.adm-ans-who .nm{font:500 var(--fs-name)/1.3 var(--font-display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.adm-ans-on{font-size:var(--fs-sm);line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}
+.adm-ans-h .t{flex:none;margin-top:2px;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);white-space:nowrap}
+.adm-ans-body{
+  padding:10px 12px;background:var(--bg-well);border-radius:6px;
+  font-size:var(--fs-body);line-height:1.6;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;
+}
+/* Cut exactly on a line, with no padding under it, so nothing half shows. */
+.adm-ans-body.is-clamped{max-height:calc(10px + 1.6em * 12);padding-bottom:0;overflow:hidden}
+.adm-ans.is-marked .adm-ans-body.is-clamped{max-height:calc(10px + 1.6em * 3)}
+.adm-ans-more{align-self:flex-start}
+.adm-ans-newl{color:hsl(var(--cyan))}
+.adm-ans-out{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1) var(--s3);font-size:var(--fs-sm);line-height:1.5;color:var(--ink-2)}
+.adm-ans-out .led{margin-right:-4px}
+.adm-ans-st{color:var(--ink)}
+.adm-ans-com{min-width:0;overflow-wrap:anywhere}
+.adm-ans-act{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);margin-top:var(--s1)}
+.adm-ans-btns{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3)}
+.adm-ans-act > .msg,.adm-ans-foot > .msg{margin-left:0}
+.adm-ans-foot{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3)}
+#view-admin .adm-ans-foot > button.ghost{height:32px;padding:0 12px;letter-spacing:.14em}
+.adm-ans.is-marked{gap:6px;padding-block:var(--s3)}
+.adm-ans.is-marked .adm-ans-body{color:var(--ink-2)}
+@container (min-width:600px){
+  /* The comment box and the buttons on one line, the buttons level with the box. */
+  .adm-ans-act{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+  .adm-ans-act > .msg{grid-column:1 / -1}
+  .adm-ans-btns{min-height:var(--ctl)}
+}
+@media (any-pointer:coarse){
+  #view-admin .adm-ans-foot > button.ghost{height:40px}
+}
+.adm-sub{padding:var(--s3) var(--pad) var(--s2);border-top:1px solid var(--line-soft)}
+
+/* ---------------- adjust a score ----------------
+   Team, points and the reason on one line when there is room. The button's light is out
+   until there is a number and a reason, and its words follow the sign. */
+#adm-adjust > .adm-add{container-type:inline-size}
+.adm-adj{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr) 112px}
+.adm-adj > .f-why{grid-column:1 / -1}
+@container (min-width:560px){
+  .adm-adj{grid-template-columns:minmax(0,1.1fr) 112px minmax(0,2fr)}
+  .adm-adj > .f-why{grid-column:auto}
+}
+#view-admin button.go.is-idle::before{background:hsl(var(--carbon));box-shadow:inset 0 0 0 1px hsl(var(--iron))}
+#view-admin .solverow .adm-pts.is-minus{color:hsl(var(--danger))}
 
 /* ---------------- the logs ---------------- */
 #view-admin .adm-give{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3)}
@@ -321,12 +523,14 @@ code.codechip.adm-code > span:not(:last-child){margin-right:.45em}
 .solverow > button{grid-area:1 / 2 / 3 / 3}
 .solverow .nm{font-size:14px}
 .solverow .sm{color:var(--ink-2)}
+.solverow .adm-pts.is-free{color:var(--ink-3)}   /* a hint that cost the team nothing */
 @container (min-width:400px){
   #view-admin .solverow{grid-template-columns:auto minmax(0,1fr) auto auto;gap:0 var(--s3)}
   .solverow > .adm-meta{display:contents}
   .solverow .t{grid-area:1 / 1;margin-top:2px;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);white-space:nowrap}
   .solverow > .adm-id{grid-area:1 / 2}
   .solverow .adm-pts{grid-area:1 / 3;margin-top:1px;font-size:var(--fs-body);color:var(--ink);white-space:nowrap}
+  .solverow .adm-pts.is-free{color:var(--ink-3)}
   .solverow > button{grid-area:1 / 4}
 }
 

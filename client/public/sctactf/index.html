@@ -157,7 +157,11 @@
     <div class="adm-bar" id="admBar">
       <nav class="adm-nav" id="admNav" aria-label="Admin sections">
         <a href="#adm-event" data-jump="adm-event"><span>Event</span></a>
+        <a href="#adm-answers" data-jump="adm-answers" id="navAnswersLink" hidden><span class="led amber" aria-hidden="true"></span><span>To mark</span><span class="adm-n" id="navAnswers"></span></a>
+        <a href="#adm-notes" data-jump="adm-notes"><span>Notes</span><span class="adm-n" id="navNotes"></span></a>
         <a href="#adm-teams" data-jump="adm-teams"><span>Teams</span><span class="adm-n" id="navTeams"></span></a>
+        <a href="#adm-adjust" data-jump="adm-adjust"><span>Adjust</span><span class="adm-n" id="navAdjust"></span></a>
+        <a href="#adm-hints" data-jump="adm-hints" id="navHintsLink" hidden><span>Hints</span><span class="adm-n" id="navHints"></span></a>
         <a href="#adm-solves" data-jump="adm-solves"><span>Solves</span><span class="adm-n" id="navSolves"></span></a>
         <a href="#adm-wrong" data-jump="adm-wrong"><span>Wrong guesses</span><span class="adm-n" id="navWrong"></span></a>
         <a href="#adm-chals" data-jump="adm-chals"><span>Challenges</span><span class="adm-n" id="navChals"></span></a>
@@ -182,9 +186,11 @@
       </div>
       <div class="con-details">
         <div class="con-fields">
-          <div class="field"><label for="cfgName">Event name</label><input type="text" id="cfgName" placeholder="South CTA CTF"></div>
-          <div class="field"><label for="cfgSub">Subtitle</label><input type="text" id="cfgSub" placeholder="Period 3"></div>
-          <div class="field"><label for="cfgEnds">Ends at (optional)</label><input type="datetime-local" id="cfgEnds"></div>
+          <div class="field f-name"><label for="cfgName">Event name</label><input type="text" id="cfgName" placeholder="South CTA CTF" maxlength="60"></div>
+          <div class="field f-sub"><label for="cfgSub">Subtitle</label><input type="text" id="cfgSub" placeholder="Period 3" maxlength="120"></div>
+          <div class="field f-starts"><label for="cfgStarts">Starts at (optional)</label><input type="datetime-local" id="cfgStarts" aria-describedby="cfgStartsNote"><p class="adm-note" id="cfgStartsNote">Until then no team is sent any challenge.</p></div>
+          <div class="field f-ends"><label for="cfgEnds">Ends at (optional)</label><input type="datetime-local" id="cfgEnds"></div>
+          <div class="field f-blood"><label for="cfgBlood">First-solve bonus</label><input type="number" id="cfgBlood" min="0" max="1000" step="1" inputmode="numeric" placeholder="0 points" aria-describedby="cfgBloodNote"><p class="adm-note" id="cfgBloodNote">Extra points for each challenge's first solve.</p></div>
         </div>
         <div class="con-save">
           <button class="go" id="cfgSave" type="button">Save event settings</button>
@@ -199,23 +205,74 @@
     </div>
 
     <div class="adm-live">
-      <div class="card" id="adm-teams">
-        <div class="card-head"><h2 tabindex="-1">Teams</h2><span class="note" id="teamCount"></span></div>
-        <div class="adm-add">
-          <div class="joinbox">
-            <div class="field"><label for="newTeam">Team name</label><input type="text" id="newTeam" placeholder="Null Pointers" maxlength="60"></div>
-            <button class="go" id="addTeam" type="button">Add team</button>
+      <div class="adm-main">
+        <div class="card" id="adm-answers" hidden>
+          <div class="card-head"><h2 tabindex="-1">Answers to mark</h2><span class="note" id="answerNote"></span></div>
+          <div class="adm-anslist" id="answerList"></div>
+          <div class="adm-marked" id="answerMarked" hidden>
+            <div class="label adm-sub">Marked, latest first</div>
+            <div class="adm-anslist adm-scroll" id="answerDone" tabindex="0" role="region" aria-label="Marked answers, latest first"></div>
           </div>
         </div>
-        <div class="row-list" id="teamList"></div>
-        <div class="adm-foot">
-          <div class="hintbox">Each team gets one join code for all of its devices. A student opens this page, types the code, and that browser remembers it. Replacing a code signs out every device that used the old one.</div>
-          <div class="adm-legend" id="teamLegend" hidden>
-            <span>One light per challenge:</span>
-            <span><span class="led signal" aria-hidden="true"></span>solved</span>
-            <span><span class="led amber" aria-hidden="true"></span>solved first</span>
-            <span><span class="led" aria-hidden="true"></span>not yet</span>
+
+        <div class="card" id="adm-notes">
+          <div class="card-head"><h2 tabindex="-1">Notes</h2><span class="note" id="noteCount"></span></div>
+          <div class="adm-add">
+            <div class="field"><label for="noteBody">Message to every team and dashboard</label><textarea id="noteBody" rows="2" maxlength="280" placeholder="Five minutes left."></textarea></div>
+            <div class="adm-note-go">
+              <button class="go" id="noteAdd" type="button">Post note</button>
+              <span class="adm-note data" id="noteLeft">0 / 280</span>
+              <span class="adm-note">Enter posts it</span>
+              <span class="msg" id="noteMsg"></span>
+            </div>
           </div>
+          <div class="row-list adm-scroll" id="noteList" tabindex="0" role="region" aria-label="Notes, newest first"></div>
+        </div>
+
+        <div class="card" id="adm-teams">
+          <div class="card-head"><h2 tabindex="-1">Teams</h2><span class="note" id="teamCount"></span></div>
+          <div class="adm-add">
+            <div class="joinbox">
+              <div class="field"><label for="newTeam">Team name</label><input type="text" id="newTeam" placeholder="Null Pointers" maxlength="60"></div>
+              <button class="go" id="addTeam" type="button">Add team</button>
+            </div>
+          </div>
+          <div class="row-list" id="teamList"></div>
+          <div class="adm-foot">
+            <div class="hintbox">Each team gets one join code for all of its devices. A student opens this page, types the code, and that browser remembers it. Replacing a code signs out every device that used the old one.</div>
+            <div class="adm-legend" id="teamLegend" hidden>
+              <span>One light per challenge:</span>
+              <span><span class="led signal" aria-hidden="true"></span>solved</span>
+              <span><span class="led amber" aria-hidden="true"></span>solved first</span>
+              <span><span class="led" aria-hidden="true"></span>not yet</span>
+            </div>
+            <div class="adm-io">
+              <button class="ghost" id="expScores" type="button">Export scores</button>
+              <span class="adm-note" id="scoreNote">A spreadsheet file: rank, team, points, solves, points by hand and last solve time.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="adm-adjust">
+          <div class="card-head"><h2 tabindex="-1">Adjust a score</h2><span class="note" id="adjNote"></span></div>
+          <div class="adm-add">
+            <div class="adm-adj">
+              <div class="field f-team"><label for="adjTeam">Team</label><select id="adjTeam"></select></div>
+              <div class="field f-pts"><label for="adjPts">Points</label><input type="number" id="adjPts" step="1" min="-10000" max="10000" placeholder="10" aria-describedby="adjHelp"></div>
+              <div class="field f-why"><label for="adjReason">Reason</label><input type="text" id="adjReason" maxlength="120" placeholder="Best write-up" autocomplete="off" aria-describedby="adjHelp"></div>
+            </div>
+            <p class="adm-note" id="adjHelp">A minus number takes points away, like -10. The reason is required: teams and the projector read it beside the points.</p>
+            <div class="adm-note-go">
+              <button class="go" id="adjAdd" type="button">Give points</button>
+              <span class="msg" id="adjMsg" role="status"></span>
+            </div>
+          </div>
+          <div class="row-list adm-scroll" id="adjList" tabindex="0" role="region" aria-label="Points given or taken by hand, newest first"></div>
+        </div>
+
+        <div class="card adm-log" id="adm-hints" hidden>
+          <div class="card-head"><h2 tabindex="-1">Hints opened</h2><span class="note" id="unlockNote"></span></div>
+          <div class="row-list adm-scroll" id="unlockList" tabindex="0" role="region" aria-label="Hints opened, newest first"></div>
         </div>
       </div>
 
@@ -235,6 +292,7 @@
             <div class="card-head"><h2 tabindex="-1">Wrong guesses</h2><span class="note" id="wrongNote">Only you can read these</span></div>
             <div class="adm-scroll" id="attemptLog" tabindex="0" role="region" aria-label="Wrong guesses, newest first"></div>
           </div>
+
         </div>
       </div>
     </div>
@@ -242,20 +300,32 @@
     <div class="card" id="adm-chals">
       <div class="card-head"><h2 tabindex="-1">Challenges</h2><span class="note" id="chalCount"></span></div>
       <div class="adm-add">
-        <div class="adm-chal-new">
-          <div class="field f-title"><label for="nTitle">Title</label><input type="text" id="nTitle" placeholder="Base64 Breakfast"></div>
-          <div class="field f-cat"><label for="nCat">Category</label><input type="text" id="nCat" placeholder="Crypto" list="catlist"><datalist id="catlist"></datalist></div>
+        <div class="adm-chal-new adm-chal-fields">
+          <div class="field f-title"><label for="nTitle">Title</label><input type="text" id="nTitle" placeholder="Base64 Breakfast" maxlength="60"></div>
+          <div class="field f-cat"><label for="nCat">Category</label><input type="text" id="nCat" placeholder="Crypto" list="catlist" maxlength="40"><datalist id="catlist"></datalist></div>
           <div class="field f-pts"><label for="nPts">Points</label><input type="number" id="nPts" value="100" min="0" step="5"></div>
-          <div class="field f-flag"><label for="nFlag">Flag</label><input type="text" id="nFlag" placeholder="flag{sunny_side_up}"></div>
-          <div class="field f-desc"><label for="nDesc">Description</label><textarea id="nDesc" rows="3" placeholder="What the team has to do. Paste ciphertext, a link or a hint here."></textarea></div>
-          <div class="f-opts">
-            <div class="checkline"><input type="checkbox" id="nClick"><label for="nClick">No flag: one click scores it</label></div>
-            <div class="checkline"><input type="checkbox" id="nCase" checked><label for="nCase">Ignore capitalisation when checking</label></div>
-            <div class="f-go"><button class="go" id="addChal" type="button">Add challenge</button> <span class="msg" id="chalMsg"></span></div>
-          </div>
+          <div class="field f-desc"><label for="nDesc">Description</label><textarea id="nDesc" rows="3" maxlength="8000" placeholder="What the team has to do. Paste ciphertext here."></textarea></div>
+          <div class="field f-flag"><label for="nFlag">Answer</label><textarea id="nFlag" rows="3" placeholder="sctf{sunny_side_up}" autocomplete="off" spellcheck="false" aria-describedby="nFlagNote"></textarea><p class="adm-note" id="nFlagNote">One per line, any of them scores. A line starting re: is a pattern, like <span class="adm-nowrap">re:sctf{[0-9]+}</span>.</p></div>
+          <div class="f-more" id="nMore"></div>
+          <div class="f-go"><button class="go" id="addChal" type="button">Add challenge</button> <span class="msg" id="chalMsg" role="status"></span></div>
         </div>
       </div>
       <div class="row-list" id="chalList"></div>
+      <div class="adm-foot">
+        <div class="adm-io">
+          <button class="ghost" id="expChals" type="button">Export challenges</button>
+          <button class="ghost" id="impChals" type="button">Import challenges</button>
+          <input type="file" id="impFile" accept=".json,application/json" hidden>
+          <span class="msg" id="ioMsg" role="status"></span>
+        </div>
+        <div class="adm-io adm-io-ask" id="expParts" hidden></div>
+        <div class="adm-io adm-io-ask" id="impAsk" hidden>
+          <span id="impText"></span>
+          <button class="go" id="impGo" type="button">Import</button>
+          <button class="ghost" id="impNo" type="button">Cancel</button>
+        </div>
+        <div class="hintbox">The file holds every challenge with its answers, hints and links. Attached files are not in it: attach them again by hand. When you import, a challenge that is already here is updated in place and keeps its solves.</div>
+      </div>
     </div>
 
     <div class="adm-pair">
@@ -292,11 +362,11 @@
     <div class="adm-danger" id="adm-reset">
       <div class="dz-text">
         <h2 tabindex="-1">Reset</h2>
-        <p class="adm-note">Clears scores, keeps teams and challenges</p>
+        <p class="adm-note">Clears every solve, wrong guess, opened hint, written answer and score adjustment. Keeps teams and challenges.</p>
       </div>
       <div class="dz-act">
         <span class="msg" id="resetMsg"></span>
-        <button class="ghost danger" id="resetBtn" type="button">Clear every solve and wrong guess</button>
+        <button class="ghost danger" id="resetBtn" type="button">Clear every score</button>
       </div>
     </div>
 
