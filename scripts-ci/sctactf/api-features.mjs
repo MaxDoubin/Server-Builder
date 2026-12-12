@@ -655,6 +655,24 @@ ok("deleting a challenge deletes its files", (await sql(`SELECT COUNT(*) AS n FR
     for (let n = 0; n < 120; n++) await Promise.all([round(D, n), round(E, n)]);
     ok(`${pairs} times over, an accept and a turn-down landing together always leave the answer and its points agreeing`, bad === 0, { bad });
   }
+  // a solve from an accepted answer, taken back by hand from the solves list
+  {
+    await sql(`UPDATE answers SET at = at - 60000 WHERE challenge_id = '${cEssay}' AND team_id = '${E.id}'`);
+    await submit(E.code, cEssay, "Answer to be accepted and then taken back");
+    await admin("admin/answer/decide", { teamId: E.id, challengeId: cEssay, accept: true, at: await sentAt(E.id) });
+    ok("accepted: the team has the solve", (await state(E.code)).mine.some((x) => x.chalId === cEssay));
+    r = await admin("admin/solve/delete", { teamId: E.id, challengeId: cEssay });
+    s = await state(E.code);
+    ok("removing that solve by hand also takes the acceptance back, and says so", r.d.ok && !s.mine.some((x) => x.chalId === cEssay) && s.myAnswers[cEssay].status === "rejected" && /took this solve back/.test(s.myAnswers[cEssay].comment), s.myAnswers[cEssay]);
+    await sql(`UPDATE answers SET at = at - 60000 WHERE challenge_id = '${cEssay}' AND team_id = '${E.id}'`);
+    r = await submit(E.code, cEssay, "A new answer after the solve was taken back");
+    ok("and the team's next answer really is taken and waits", r.status === 202 && r.d.state.myAnswers[cEssay].status === "pending" && /taken back/.test(r.d.state.myAnswers[cEssay].body), r.d);
+    // an answer left accepted without its solve (as an older release could leave it) is replaceable too
+    await sql(`UPDATE answers SET status = 'accepted', at = at - 60000 WHERE challenge_id = '${cEssay}' AND team_id = '${E.id}'`);
+    r = await submit(E.code, cEssay, "Replacing an accepted answer that has no solve");
+    ok("an accepted answer whose solve is gone does not swallow the next one", r.status === 202 && (await sql(`SELECT status, body FROM answers WHERE team_id = '${E.id}' AND challenge_id = '${cEssay}'`))[0].status === "pending");
+    await sql(`UPDATE answers SET status = 'rejected' WHERE team_id = '${E.id}' AND challenge_id = '${cEssay}'`);
+  }
   r = await admin("admin/answer/decide", { teamId: C.id, challengeId: cEssay, accept: true, at: 12345 });
   ok("there is nothing to mark where a team sent nothing", r.status === 404);
   const ex = (await adminGet("admin/export")).d.challenges.find((c) => c.title === "Explain it");

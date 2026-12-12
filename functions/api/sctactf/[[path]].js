@@ -1311,14 +1311,18 @@ export async function onRequest(context) {
         if (!answer) return bad("Write your answer first.");
         const last = await db.prepare("SELECT at FROM answers WHERE team_id = ? AND challenge_id = ?").bind(team.id, chal.id).first();
         if (last && now - (last.at || 0) < ANSWER_COOLDOWN_MS) return bad("You just sent an answer. Give it a few seconds before sending another.", 429);
-        await db.batch([
+        // An accepted answer is only left alone while its solve stands; one whose solve was
+        // taken back is replaced like any other. The check is inside the write, so an accept
+        // that lands a moment earlier is never overwritten.
+        const [saved] = await db.batch([
           db.prepare(
             "INSERT INTO answers (team_id, challenge_id, body, at, status, comment, decided_at) VALUES (?, ?, ?, ?, 'pending', '', 0) " +
             "ON CONFLICT(team_id, challenge_id) DO UPDATE SET body = excluded.body, at = excluded.at, status = 'pending', comment = '', decided_at = 0 " +
-            "WHERE answers.status <> 'accepted'"
-          ).bind(team.id, chal.id, answer, now),
+            "WHERE answers.status <> 'accepted' OR NOT EXISTS (SELECT 1 FROM solves WHERE team_id = ? AND challenge_id = ?)"
+          ).bind(team.id, chal.id, answer, now, team.id, chal.id),
           bump(),
         ]);
+        if (!saved.meta || !saved.meta.changes) return bad("Your team already has this one.");
         // Not `ok: true`: to a page that has never heard of marked answers, that would
         // read as "Correct". This way such a page shows the sentence and scores nothing,
         // and a page that knows looks at `pending`.
@@ -1825,7 +1829,13 @@ export async function onRequest(context) {
       const teamId = str(body.teamId, 40), chalId = str(body.challengeId, 40);
       if (!teamId || !chalId) return bad("Which team and which challenge?");
       if (route === "admin/solve/delete") {
-        await db.prepare("DELETE FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId).run();
+        // A solve that came from an accepted written answer takes that acceptance with it, in
+        // the same transaction, so the team can write again rather than being told it waits.
+        await db.batch([
+          db.prepare("DELETE FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId),
+          db.prepare("UPDATE answers SET status = 'rejected', comment = 'The organiser took this solve back.', decided_at = ? WHERE team_id = ? AND challenge_id = ? AND status = 'accepted'")
+            .bind(Date.now(), teamId, chalId),
+        ]);
         return json({ ok: true });
       }
       const [teamR, chalR] = await db.batch([
