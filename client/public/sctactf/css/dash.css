@@ -63,6 +63,9 @@ body.dash #rackHost:empty::before{left:20%;top:50%;height:min(84vh,87.5vw);trans
 /* ---------------- the event and the clock ---------------- */
 .dash-top{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s6)}
 .dash-brand{flex:1 1 auto;min-width:0}
+/* A <p> with the heading role, not an <h1>: the document keeps the one h1 in the top bar
+   (hidden on this screen), so this rule carries what base.css gives real headings. */
+.dash-title{margin:0;font-family:var(--font-display);font-weight:500;letter-spacing:-.02em;line-height:1.1;text-wrap:balance}
 .dash-title{
   font-size:var(--d-xl);line-height:1.04;letter-spacing:-.03em;padding-bottom:.06em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:initial;
