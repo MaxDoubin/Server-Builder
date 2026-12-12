@@ -322,6 +322,12 @@ select{
   background-repeat:no-repeat;background-position:right 13px center;
 }
 
+/* A phone zooms the whole page when you tap a field whose text is under 16px, and
+   does not zoom back. So on a touch phone or tablet the text in a field is 16px. */
+@media (max-width:899px) and (any-pointer:coarse){
+  input[type="text"],input[type="password"],input[type="number"],input[type="datetime-local"],textarea,select{font-size:16px}
+}
+
 /* A checkbox is a square LED in a well: unlit when off, lime when on. */
 input[type="checkbox"]{
   -webkit-appearance:none;appearance:none;flex:none;display:inline-grid;place-content:center;

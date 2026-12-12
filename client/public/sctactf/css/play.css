@@ -15,6 +15,5 @@
 .ch-desc{font-size:var(--fs-body);color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}
 .ch-solvers{font-size:var(--fs-sm);color:var(--ink-3)}
 .submit-row{display:flex;gap:8px}
-.submit-row input{font-family:var(--font-mono);font-size:var(--fs-body)}
 .submit-row button{height:var(--ctl)}
 .solvedbar{display:flex;align-items:center;gap:8px;font-size:var(--fs-body);color:hsl(var(--signal));background:hsl(var(--signal) / .07);border-radius:6px;padding:8px 12px}
