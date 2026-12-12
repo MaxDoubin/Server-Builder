@@ -214,15 +214,288 @@ function submissionsClosed(config, now) {
   return null;
 }
 
+/* ---------- patterns ----------
+ * An answer line that starts with "re:" is a pattern. It is NOT handed to JavaScript's own
+ * regular expressions: that engine backtracks, and a harmless-looking pattern such as
+ * (a|aa)+ can take minutes on forty characters of the wrong input, with a student's guess
+ * as the input. Patterns are compiled here into a small state machine that reads the guess
+ * once, left to right, keeping the set of places it could be. The work is bounded by
+ * (length of the guess) x (size of the pattern), whatever the pattern is.
+ *
+ * Supported, with the meaning they have in JavaScript: literals, . , [classes] and
+ * [^classes] with ranges, \d \w \s and \D \W \S, groups ( ) and (?: ), | , and the repeats
+ * * + ? {n} {n,} {n,m}. A brace that is not a repeat is just a brace, so flag{[0-9]+} works
+ * as written. Refused when the challenge is saved: backreferences, lookahead and
+ * lookbehind, \b, and ^ or $ anywhere but the two ends (the whole answer always has to
+ * match, so they are never needed). */
+/* pattern-engine:start */
+const PATTERN_MAX_STATES = 2000;
+const PATTERN_MAX_LEN = 200;
+const patternCache = new Map();   // per isolate: source -> compiled, or the Error it raised
+
+function parsePattern(source) {
+  let src = source;
+  if (src.startsWith("^")) src = src.slice(1);
+  if (src.endsWith("$")) {
+    let slashes = 0;
+    for (let k = src.length - 2; k >= 0 && src[k] === "\\"; k--) slashes++;
+    if (slashes % 2 === 0) src = src.slice(0, -1);   // an anchor, not an escaped dollar sign
+  }
+  let i = 0;
+  const fail = (why) => { throw new Error(why); };
+  const more = () => i < src.length;
+  const lit = (c) => ({ t: "char", c });
+  const REPEAT = /^\{(\d{1,3})(?:(,)(\d{1,3})?)?\}/;
+  const repeatAt = (at) => REPEAT.exec(src.slice(at, at + 12));
+
+  function parseAlt() {
+    const options = [parseCat()];
+    while (more() && src[i] === "|") { i++; options.push(parseCat()); }
+    return options.length === 1 ? options[0] : { t: "alt", list: options };
+  }
+  function parseCat() {
+    const list = [];
+    while (more() && src[i] !== "|" && src[i] !== ")") list.push(parseRepeat());
+    return list.length === 1 ? list[0] : { t: "cat", list };
+  }
+  function parseRepeat() {
+    const node = parseAtom();
+    if (!more()) return node;
+    const c = src[i];
+    let min, max;
+    if (c === "*") { min = 0; max = Infinity; i++; }
+    else if (c === "+") { min = 1; max = Infinity; i++; }
+    else if (c === "?") { min = 0; max = 1; i++; }
+    else if (c === "{") {
+      const m = repeatAt(i);
+      if (!m) return node;   // a brace that is not a repeat is just a brace
+      min = Number(m[1]);
+      max = m[2] ? (m[3] !== undefined ? Number(m[3]) : Infinity) : min;
+      if (max < min) fail("A repeat such as {5,2} has its numbers the wrong way round.");
+      if (min > 200 || (max !== Infinity && max > 200)) fail("A repeat count is at most 200.");
+      i += m[0].length;
+    } else return node;
+    if (more() && src[i] === "?") i++;   // "as few as possible": the same set of answers
+    if (more() && (src[i] === "*" || src[i] === "+" || src[i] === "?" || (src[i] === "{" && repeatAt(i)))) {
+      fail("Two repeats in a row (such as a+*) mean nothing. Remove one.");
+    }
+    return { t: "rep", node, min, max };
+  }
+  function parseAtom() {
+    const c = src[i++];
+    if (c === "(") {
+      if (src[i] === "?") {
+        if (src[i + 1] === ":") i += 2;
+        else {
+          const named = /^\?<[A-Za-z_]\w*>/.exec(src.slice(i, i + 40));
+          if (!named) fail("Lookahead and lookbehind are not supported in patterns.");
+          i += named[0].length;
+        }
+      }
+      const inner = parseAlt();
+      if (src[i] !== ")") fail("A ( in the pattern is never closed.");
+      i++;
+      return inner;
+    }
+    if (c === "[") return parseSet();
+    if (c === ".") return { t: "any" };
+    if (c === "*" || c === "+" || c === "?" || (c === "{" && repeatAt(i - 1))) fail("A repeat (* + ? or {n}) in the pattern has nothing in front of it to repeat.");
+    if (c === "^" || c === "$") fail("Leave ^ and $ out: the whole answer always has to match.");
+    if (c === "\\") return parseEscape();
+    return lit(c);
+  }
+  function parseEscape() {
+    if (!more()) fail("The pattern ends with a lone backslash.");
+    const e = src[i++];
+    if ("dDwWsS".includes(e)) return { t: "class", k: e };
+    if (e === "n") return lit("\n");
+    if (e === "t") return lit("\t");
+    if (e === "r") return lit("\r");
+    if (e === "f") return lit("\f");
+    if (e === "v") return lit("\v");
+    if (e === "x" || e === "u") {
+      const len = e === "x" ? 2 : 4;
+      const hex = src.slice(i, i + len);
+      if (hex.length !== len || /[^0-9A-Fa-f]/.test(hex)) fail(`\\${e} in the pattern needs ${len} hex digits after it.`);
+      i += len;
+      return lit(String.fromCharCode(parseInt(hex, 16)));
+    }
+    if (e >= "0" && e <= "9") fail("Backreferences such as \\1 are not supported in patterns.");
+    if ((e >= "a" && e <= "z") || (e >= "A" && e <= "Z")) fail(`\\${e} is not supported in patterns.`);
+    return lit(e);   // an escaped symbol is that symbol
+  }
+  function parseSet() {
+    let neg = false;
+    if (src[i] === "^") { neg = true; i++; }
+    const items = [];
+    for (;;) {
+      if (!more()) fail("A [ in the pattern is never closed.");
+      const c = src[i++];
+      if (c === "]") break;
+      let lo = c;
+      if (c === "\\") {
+        const n = parseEscape();
+        if (n.t === "class") { items.push(n); continue; }
+        lo = n.c;
+      }
+      if (src[i] === "-" && i + 1 < src.length && src[i + 1] !== "]") {
+        i++;
+        let hi = src[i++];
+        if (hi === "\\") {
+          const n = parseEscape();
+          if (n.t === "class") fail("A range in [ ] cannot end in a class such as \\d.");
+          hi = n.c;
+        }
+        if (hi < lo) fail("A range in [ ] is back to front.");
+        items.push({ lo: lo.charCodeAt(0), hi: hi.charCodeAt(0) });
+      } else items.push({ lo: lo.charCodeAt(0), hi: lo.charCodeAt(0) });
+    }
+    return { t: "set", neg, items };
+  }
+
+  const tree = parseAlt();
+  if (more()) fail("A ) in the pattern has no ( to close.");
+  return tree;
+}
+
+/** Compiles a pattern into states. Throws an Error whose message can be shown to the organiser. */
+function compilePattern(source) {
+  if (source.length > PATTERN_MAX_LEN) throw new Error(`A pattern is at most ${PATTERN_MAX_LEN} characters.`);
+  const tree = parsePattern(source);
+  // k: 0 one character, 1 any character, 2 a [set], 3 a class such as \d, 4 a fork, 5 matched
+  const states = [];
+  const add = (st) => {
+    if (states.length >= PATTERN_MAX_STATES) throw new Error("That pattern is too large. Simplify it, or list the answers one per line.");
+    states.push(st);
+    return states.length - 1;
+  };
+  // Built back to front: `next` is where to go once this piece has matched.
+  const build = (node, next) => {
+    switch (node.t) {
+      case "char": return add({ k: 0, c: node.c, n: next });
+      case "any": return add({ k: 1, n: next });
+      case "set": return add({ k: 2, neg: node.neg, items: node.items, n: next });
+      case "class": return add({ k: 3, cls: node.k, n: next });
+      case "cat": {
+        let n = next;
+        for (let j = node.list.length - 1; j >= 0; j--) n = build(node.list[j], n);
+        return n;
+      }
+      case "alt": {
+        let n = build(node.list[node.list.length - 1], next);
+        for (let j = node.list.length - 2; j >= 0; j--) { const a = build(node.list[j], next); n = add({ k: 4, a, b: n }); }
+        return n;
+      }
+      default: {   // "rep"
+        let n = next;
+        if (node.max === Infinity) {
+          const fork = add({ k: 4, a: -1, b: n });
+          states[fork].a = build(node.node, fork);
+          n = fork;
+        } else {
+          for (let j = node.min; j < node.max; j++) { const after = n; const a = build(node.node, after); n = add({ k: 4, a, b: after }); }
+        }
+        for (let j = 0; j < node.min; j++) n = build(node.node, n);
+        return n;
+      }
+    }
+  };
+  const match = add({ k: 5 });
+  const start = build(tree, match);
+  return { states, start, match };
+}
+
+// How JavaScript folds case when a pattern ignores it.
+function patternFold(c) {
+  const u = c.toUpperCase();
+  if (u.length !== 1) return c;
+  if (c.charCodeAt(0) >= 128 && u.charCodeAt(0) < 128) return c;
+  return u;
+}
+function patternClass(k, ch) {
+  const code = ch.charCodeAt(0);
+  let hit;
+  if (k === "d" || k === "D") hit = code >= 48 && code <= 57;
+  else if (k === "w" || k === "W") hit = (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+  else hit = /\s/.test(ch);   // one character: nothing to backtrack over
+  return k === "d" || k === "w" || k === "s" ? hit : !hit;
+}
+function patternTakes(st, ch, ic) {
+  if (st.k === 0) return ic ? patternFold(ch) === patternFold(st.c) : ch === st.c;
+  if (st.k === 1) return ch !== "\n" && ch !== "\r" && ch !== " " && ch !== " ";
+  if (st.k === 3) return patternClass(st.cls, ch);
+  const code = ch.charCodeAt(0);
+  let up = code, low = code;
+  if (ic) {
+    up = patternFold(ch).charCodeAt(0);
+    const l = ch.toLowerCase();
+    if (l.length === 1) low = l.charCodeAt(0);
+  }
+  let hit = false;
+  for (const it of st.items) {
+    if (it.t === "class") { if (patternClass(it.k, ch)) { hit = true; break; } }
+    else if ((code >= it.lo && code <= it.hi) || (ic && ((up >= it.lo && up <= it.hi) || (low >= it.lo && low <= it.hi)))) { hit = true; break; }
+  }
+  return st.neg ? !hit : hit;
+}
+/** Does the whole of `input` fit the compiled pattern? One pass, no backtracking. */
+function patternMatches(prog, input, ic) {
+  const { states, start, match } = prog;
+  const seen = new Int32Array(states.length).fill(-1);
+  const stack = [];
+  const reach = (list, from, step) => {
+    stack.length = 0;
+    stack.push(from);
+    while (stack.length) {
+      const s = stack.pop();
+      if (seen[s] === step) continue;
+      seen[s] = step;
+      const st = states[s];
+      if (st.k === 4) { stack.push(st.a); stack.push(st.b); } else list.push(s);
+    }
+  };
+  let cur = [], next = [];
+  reach(cur, start, 0);
+  for (let p = 0; p < input.length; p++) {
+    const ch = input[p];
+    next.length = 0;
+    for (let j = 0; j < cur.length; j++) {
+      const st = states[cur[j]];
+      if (st.k !== 5 && patternTakes(st, ch, ic)) reach(next, st.n, p + 1);
+    }
+    if (!next.length) return false;
+    const swap = cur; cur = next; next = swap;
+  }
+  return cur.includes(match);
+}
+/** The compiled pattern, from the cache when there. Throws the Error the compile raised. */
+function patternFor(source) {
+  let got = patternCache.get(source);
+  if (got === undefined) {
+    try { got = compilePattern(source); } catch (e) { got = e instanceof Error ? e : new Error("That pattern is not valid."); }
+    if (patternCache.size > 300) patternCache.clear();
+    patternCache.set(source, got);
+  }
+  if (got instanceof Error) throw got;
+  return got;
+}
+/* pattern-engine:end */
+
 /* ---------- answers ----------
  * A challenge's `flag` holds every accepted answer, one per line. A line that starts with
  * "re:" is a pattern the whole answer must match. With `lenient` on, the inside of a
  * wrapper such as flag{...} is accepted on its own, and so is a wrapped answer when the
  * stored one is bare, because students forget the wrapper far more often than they guess. */
-const WRAPPED = /^[A-Za-z0-9_-]{1,24}\{([\s\S]*)\}$/;
 function unwrap(s) {
-  const m = WRAPPED.exec(String(s).trim());
-  return m ? m[1].trim() : null;
+  const t = String(s).trim();
+  const open = t.indexOf("{");
+  if (open < 1 || open > 24 || !t.endsWith("}")) return null;
+  for (let k = 0; k < open; k++) {
+    const code = t.charCodeAt(k);
+    const ok = (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 45;
+    if (!ok) return null;
+  }
+  return t.slice(open + 1, -1).trim();
 }
 function flagMatches(chal, guess) {
   const ic = Number(chal.ignoreCase) === 1;
@@ -236,9 +509,8 @@ function flagMatches(chal, guess) {
     const want = line.trim();
     if (!want) continue;
     if (/^re:/i.test(want)) {
-      const src = want.slice(3).trim();
-      if (!src || src.length > 200) continue;
-      try { if (new RegExp(`^(?:${src})$`, ic ? "i" : "").test(typed)) hit = true; } catch { /* a bad pattern accepts nothing */ }
+      try { if (patternMatches(patternFor(want.slice(3).trim()), typed, ic)) hit = true; }
+      catch { /* a pattern that does not compile accepts nothing */ }
       continue;
     }
     const w = norm(want);
@@ -258,10 +530,7 @@ function flagProblem(flag) {
     if (!/^re:/i.test(want)) continue;
     const src = want.slice(3).trim();
     if (!src) return "A pattern needs something after re:";
-    if (src.length > 200) return "A pattern is at most 200 characters.";
-    // A repeat inside a repeat can take a very long time on the wrong input.
-    if (/\([^()]*[+*][^()]*\)\s*[+*{]/.test(src)) return "That pattern repeats a group that itself repeats. Rewrite it without nesting + or *.";
-    try { new RegExp(`^(?:${src})$`); } catch { return "That pattern is not valid."; }
+    try { patternFor(src); } catch (e) { return e.message; }
   }
   return null;
 }
@@ -1298,7 +1567,20 @@ export async function onRequest(context) {
         if (gate === p.id) return bad(`"${p.row.title}" cannot sit behind itself.`);
         p.row.requires = gate;
       }
-      const hintsNow = await db.prepare("SELECT id, challenge_id AS chalId FROM hints").all();
+      // The event as it would be once this file is in: follow every chain of "sits behind"
+      // and refuse the file if any of them comes back to where it started, because nobody
+      // could ever open the challenges on such a loop.
+      const behind = new Map(existing.results.map((c) => [c.id, c.requires || ""]));
+      const titleOfId = new Map(existing.results.map((c) => [c.id, c.title]));
+      for (const p of plan) { behind.set(p.id, p.row.requires || ""); titleOfId.set(p.id, p.row.title); }
+      for (const p of plan) {
+        const walked = new Set([p.id]);
+        for (let at = behind.get(p.id); at; at = behind.get(at)) {
+          if (walked.has(at)) return bad(`"${p.row.title}" and "${titleOfId.get(at) || "another challenge"}" would lock each other. Change what one of them sits behind.`);
+          walked.add(at);
+        }
+      }
+      const hintsNow = await db.prepare("SELECT id, challenge_id AS chalId, body FROM hints ORDER BY sort ASC, created_at ASC").all();
       const stmts = [];
       for (const p of plan) {
         if (p.isNew) {
@@ -1308,9 +1590,14 @@ export async function onRequest(context) {
           stmts.push(db.prepare(`UPDATE challenges SET ${CHALLENGE_WRITE} WHERE id = ?`).bind(...challengeValues(p.row), p.id));
         }
         if (p.hints) {
-          // Imported hints replace the stored ones outright: they carry no ids to match on.
-          const old = new Set(hintsNow.results.filter((h) => h.chalId === p.id).map((h) => h.id));
-          stmts.push(...hintStatements(db, p.id, p.hints.map((h) => ({ ...h, id: "" })), old));
+          // A file carries no hint ids. A hint whose text is unchanged is the same hint: it
+          // keeps its id, so teams keep what they opened and what they paid for it. Only a
+          // hint whose text is no longer in the file is removed.
+          const old = hintsNow.results.filter((h) => h.chalId === p.id);
+          const free = new Map();
+          for (const h of old) { if (!free.has(h.body)) free.set(h.body, []); free.get(h.body).push(h.id); }
+          const matched = p.hints.map((h) => { const ids = free.get(h.body); return { ...h, id: ids && ids.length ? ids.shift() : "" }; });
+          stmts.push(...hintStatements(db, p.id, matched, new Set(old.map((h) => h.id))));
         }
       }
       await db.batch(stmts);   // one transaction: the whole file lands, or none of it

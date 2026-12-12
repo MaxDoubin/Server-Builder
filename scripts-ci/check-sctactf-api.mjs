@@ -42,6 +42,59 @@ function sameShape(label, sqlite) {
   report(label, { pass, fail: failures.length, failures });
 }
 
+// 0. Answer patterns are matched by the Function's own engine, not by JavaScript's, so
+// that no pattern can hang on a student's guess. It has to mean what JavaScript means,
+// though. Thousands of random patterns and inputs go through both; they must always agree.
+{
+  const src = fs.readFileSync(path.join(REPO, "functions/api/sctactf/[[path]].js"), "utf8");
+  const block = src.slice(src.indexOf("/* pattern-engine:start */"), src.indexOf("/* pattern-engine:end */"));
+  const failures = [];
+  let pass = 0;
+  if (!block) failures.push("the pattern engine block was not found in the Function");
+  else {
+    const E = new Function(block + "\nreturn { compilePattern, patternMatches };")();
+    let seed = 20261212;
+    const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    const pick = (a) => a[rnd(a.length)];
+    const ALPHA = ["a", "b", "c", "A", "0", "1", "_", "{", "}", "-", " "];
+    const atom = (depth) => {
+      const k = rnd(depth > 2 ? 6 : 9);
+      if (k < 3) return pick(["a", "b", "c", "A", "0", "1", "_", "-", " ", "}"]);
+      if (k === 3) return pick([".", "\\d", "\\w", "\\s", "\\D", "\\W", "\\S", "\\.", "\\{", "\\}", "\\-"]);
+      if (k === 4) return "[" + pick(["", "^"]) + pick(["a-c", "abc", "0-9", "a-cA", "\\d_", "b-", "-b", "a\\-c", "\\w", "{}", "A-C0"]) + "]";
+      if (k === 5) return pick(["{", "a{", "{a}", "a{,2}"]);   // braces that are not repeats
+      if (k === 6) return "(" + alt(depth + 1) + ")";
+      if (k === 7) return "(?:" + alt(depth + 1) + ")";
+      return "(" + cat(depth + 1) + "|" + cat(depth + 1) + ")";
+    };
+    const rep = (depth) => atom(depth) + pick(["", "", "", "*", "+", "?", "{2}", "{1,2}", "{0,1}", "{2,}", "*?", "+?"]);
+    const cat = (depth) => { let out = ""; for (let n = rnd(3) + (depth ? 0 : 1); n > 0; n--) out += rep(depth); return out; };
+    const alt = (depth) => (rnd(4) === 0 ? cat(depth) + "|" + cat(depth) : cat(depth));
+    const word = () => { let out = ""; for (let n = rnd(9); n > 0; n--) out += pick(ALPHA); return out; };
+    let compared = 0, patterns = 0;
+    for (let n = 0; n < 6000 && failures.length < 8; n++) {
+      const pattern = alt(0);
+      let js;
+      try { js = [new RegExp(`^(?:${pattern})$`), new RegExp(`^(?:${pattern})$`, "i")]; } catch { continue; }   // not valid JavaScript either
+      let prog;
+      try { prog = E.compilePattern(pattern); }
+      catch (e) { failures.push(`JavaScript accepts ${JSON.stringify(pattern)} but the engine refuses it: ${e.message}`); continue; }
+      patterns++;
+      for (let k = 0; k < 8; k++) {
+        const input = word();
+        for (const ic of [false, true]) {
+          compared++;
+          const want = js[ic ? 1 : 0].test(input), got = E.patternMatches(prog, input, ic);
+          if (want !== got) failures.push(`pattern ${JSON.stringify(pattern)}${ic ? " (ignoring case)" : ""} on ${JSON.stringify(input)}: JavaScript says ${want}, the engine says ${got}`);
+        }
+      }
+    }
+    if (patterns < 3000) failures.push(`only ${patterns} random patterns were usable; the generator needs attention`);
+    pass = compared;
+  }
+  report("answer patterns agree with JavaScript's own engine", { pass: failures.length ? 0 : pass, fail: failures.length, failures });
+}
+
 const core = await import("./sctactf/api-core.mjs");
 const features = await import("./sctactf/api-features.mjs");
 

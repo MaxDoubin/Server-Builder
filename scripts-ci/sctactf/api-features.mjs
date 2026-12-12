@@ -73,14 +73,44 @@ ok("plain answers sit beside patterns", (await submit(B.code, cRe2, "Exact One")
 r = await admin("admin/challenge/add", { title: "Bad 1", flag: "re:" });
 ok("an empty pattern is refused", r.status === 400 && /re:/.test(r.d.reason), r.d);
 r = await admin("admin/challenge/add", { title: "Bad 2", flag: "re:[abc" });
-ok("an invalid pattern is refused", r.status === 400 && /not valid/.test(r.d.reason), r.d);
-r = await admin("admin/challenge/add", { title: "Bad 3", flag: "re:(a+)+b" });
-ok("a pattern that can hang is refused", r.status === 400 && /repeat/.test(r.d.reason), r.d);
-r = await admin("admin/challenge/add", { title: "Bad 4", flag: "re:(x*)*" });
-ok("and its star form", r.status === 400);
-r = await admin("admin/challenge/add", { title: "Bad 5", flag: "re:" + "a".repeat(201) });
-ok("an overlong pattern is refused", r.status === 400);
+ok("an unclosed [ is refused, and says so", r.status === 400 && /never closed/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 3", flag: "re:(ab" });
+ok("an unclosed ( is refused, and says so", r.status === 400 && /never closed/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 4", flag: "re:(?=a)b" });
+ok("lookahead is refused, and says so", r.status === 400 && /Lookahead/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 5", flag: "re:(a)\\1" });
+ok("a backreference is refused, and says so", r.status === 400 && /Backreferences/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 8", flag: "re:a**" });
+ok("a doubled repeat is refused", r.status === 400, r.d);
+r = await admin("admin/challenge/add", { title: "Bad 9", flag: "re:((((a{200}){200}){200}){200})" });
+ok("a pattern that would need a huge machine is refused", r.status === 400 && /too large/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 10", flag: "fine answer\nre:ok[0-9]+\nre:(broken" });
+ok("one bad pattern among good answers refuses the challenge", r.status === 400);
 ok("none of the refused ones were stored", (await sql("SELECT COUNT(*) AS n FROM challenges WHERE title LIKE 'Bad %'"))[0].n === 0);
+
+// Patterns that hang an ordinary regex engine. Here they are just patterns: each answers
+// at once, whatever a student types into it.
+const evil = [
+  ["(a|aa)+", "a".repeat(199) + "!", "aaaa"],
+  ["(a+)+b", "a".repeat(200), "aaab"],
+  ["(a*)*c", "a".repeat(200), "aac"],
+  ["(.*)*x", "y".repeat(200), "yyx"],
+  ["(\\w+\\s?)+!", "word ".repeat(39) + "?", "two words!"],
+  ["(.*.*.*.*.*.*.*.*)+!", "z".repeat(200), "zz!"],
+];
+const evilTeam = (await admin("admin/team/add", { name: "Pattern Prodders" })).d.team;
+for (const [pattern, trap, good] of evil) {
+  const id = await addChal({ title: "Evil " + pattern, category: "Flags", points: 1, flag: "re:" + pattern });
+  const t0 = Date.now();
+  const wrong = await submit(evilTeam.code, id, trap);
+  const took = Date.now() - t0;
+  const right = await submit(evilTeam.code, id, good);
+  ok(`the pattern ${pattern} answers a 200-character trap at once, and still accepts a right answer`, wrong.d.ok === false && took < 1500 && right.d.ok === true, { took, wrong: wrong.d, right: right.d && right.d.ok });
+  await admin("admin/challenge/delete", { id });
+}
+await admin("admin/team/delete", { id: evilTeam.id });
+const cBrace = await addChal({ title: "Braces as typed", category: "Flags", points: 10, flag: "re:sctf{[0-9a-f]{4}}" });
+ok("braces in a pattern need no escaping, and a repeat is still a repeat", (await submit(A.code, cBrace, "sctf{beef}")).d.ok === true && (await submit(B.code, cBrace, "sctf{beefy}")).d.ok === false && (await submit(B.code, cBrace, "sctf{bee}")).d.ok === false);
 
 const cLen = await addChal({ title: "Wrapped", category: "Flags", points: 10, flag: "sctf{in_the_box}", lenient: true });
 ok("lenient: the inside alone is accepted", (await submit(A.code, cLen, "in_the_box")).d.ok === true);
@@ -561,6 +591,46 @@ ok("more than 500 at once is refused", r.status === 400 && /500/.test(r.d.reason
 ok("still nothing written", (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n === before);
 r = await call("POST", "admin/import", { body: { challenges: [{ title: "x", flags: ["x"] }] }, headers: { "x-admin-key": A.code } });
 ok("a team cannot import", r.status === 401);
+
+// re-importing an unchanged export must not quietly refund hints or forget who opened them
+{
+  const cKeep = await addChal({ title: "Keeps its hints", category: "Import", points: 100, flag: "sctf{keep}", hints: [{ body: "stays the same", cost: 25 }, { body: "will be reworded", cost: 5 }] });
+  const hs = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cKeep).hints;
+  await call("POST", "hint", { body: { code: E.code, hintId: hs[0].id } });
+  await call("POST", "hint", { body: { code: E.code, hintId: hs[1].id } });
+  r = await submit(E.code, cKeep, "sctf{keep}");
+  ok("a team pays for two hints and solves", r.d.ok && r.d.points === 70, r.d.points);
+  const file = (await adminGet("admin/export")).d;
+  r = await admin("admin/import", file);
+  let after = (await adminGet("admin/state")).d;
+  ok("importing the unchanged export keeps every hint's id", JSON.stringify(after.challenges.find((c) => c.id === cKeep).hints.map((h) => h.id)) === JSON.stringify(hs.map((h) => h.id)), after.challenges.find((c) => c.id === cKeep).hints);
+  ok("and what the team paid, and its score", after.solves.find((x) => x.chalId === cKeep && x.teamId === E.id).points === 70 && after.unlocks.filter((u) => u.chalId === cKeep).length === 2);
+  ok("and the hints stay open to the team", Object.keys((await state(E.code)).myHints).filter((id) => hs.some((h) => h.id === id)).length === 2);
+  const edited = JSON.parse(JSON.stringify(file));
+  edited.challenges.find((c) => c.title === "Keeps its hints").hints[1].body = "reworded now";
+  await admin("admin/import", edited);
+  after = (await adminGet("admin/state")).d;
+  const nowHints = after.challenges.find((c) => c.id === cKeep).hints;
+  ok("a reworded hint in the file replaces only that hint", nowHints[0].id === hs[0].id && nowHints[1].id !== hs[1].id && nowHints[1].body === "reworded now", nowHints);
+  ok("and only that hint's cost goes back to the team", after.solves.find((x) => x.chalId === cKeep && x.teamId === E.id).points === 75);
+  await admin("admin/challenge/delete", { id: cKeep });
+}
+// chains that loop back on themselves
+{
+  const n0 = (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n;
+  r = await admin("admin/import", { challenges: [{ title: "Loop A", flags: ["a"], requires: "Loop B" }, { title: "Loop B", flags: ["b"], requires: "Loop A" }] });
+  ok("two challenges in a file that sit behind each other are refused", r.status === 400 && /lock each other/.test(r.d.reason), r.d);
+  r = await admin("admin/import", { challenges: [{ title: "Loop A", flags: ["a"], requires: "Loop C" }, { title: "Loop B", flags: ["b"], requires: "Loop A" }, { title: "Loop C", flags: ["c"], requires: "Loop B" }] });
+  ok("a longer loop in a file is refused", r.status === 400 && /lock each other/.test(r.d.reason), r.d);
+  const base1 = await addChal({ title: "Chain start", flag: "x" });
+  const base2 = await addChal({ title: "Chain end", flag: "x", requires: base1 });
+  r = await admin("admin/import", { challenges: [{ title: "Chain start", flags: ["x"], requires: "Chain end" }] });
+  ok("a file that closes a loop through a challenge already in the event is refused", r.status === 400 && /lock each other/.test(r.d.reason), r.d);
+  ok("none of those files wrote anything", (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n === n0 + 2 && (await sql(`SELECT requires FROM challenges WHERE id = '${base1}'`))[0].requires === "");
+  r = await admin("admin/import", { challenges: [{ title: "Chain middle", flags: ["m"], requires: "Chain start" }, { title: "Chain end", flags: ["x"], requires: "Chain middle" }] });
+  ok("a file that makes an honest chain longer is accepted", r.d.ok === true && r.d.added === 1 && r.d.updated === 1, r.d);
+  for (const t of ["Chain start", "Chain middle", "Chain end"]) await sql(`DELETE FROM challenges WHERE title = '${t}'`);
+}
 
 // a fresh set: new challenges, a chain inside the file, hints, patterns
 r = await admin("admin/import", { challenges: [
