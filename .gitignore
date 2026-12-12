@@ -33,6 +33,8 @@ __pycache__/
 *.sql
 # ...except the CTF's schema and example seed, which are source, not dumps.
 !sctactf/*.sql
+# The shape the first CTF release created, kept so the upgrade can be tested against it.
+!scripts-ci/sctactf/*.sql
 *.bak
 *.har
 *.log
