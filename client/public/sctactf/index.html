@@ -152,104 +152,154 @@
     <div id="challengeList" class="stack"></div>
   </section>
 
-  <section id="view-admin" class="stack" hidden>
-    <div class="msg err" id="adminMsg" role="alert"></div>
+  <section id="view-admin" class="stack adm" hidden>
+    <div class="adm-bar" id="admBar">
+      <nav class="adm-nav" id="admNav" aria-label="Admin sections">
+        <a href="#adm-event" data-jump="adm-event"><span>Event</span></a>
+        <a href="#adm-teams" data-jump="adm-teams"><span>Teams</span><span class="adm-n" id="navTeams"></span></a>
+        <a href="#adm-solves" data-jump="adm-solves"><span>Solves</span><span class="adm-n" id="navSolves"></span></a>
+        <a href="#adm-wrong" data-jump="adm-wrong"><span>Wrong guesses</span><span class="adm-n" id="navWrong"></span></a>
+        <a href="#adm-chals" data-jump="adm-chals"><span>Challenges</span><span class="adm-n" id="navChals"></span></a>
+        <a href="#adm-dash" data-jump="adm-dash"><span>Dashboards</span><span class="adm-n" id="navDash"></span></a>
+        <a href="#adminsCard" data-jump="adminsCard" id="navAdminsLink" hidden><span>Admins</span><span class="adm-n" id="navAdmins"></span></a>
+        <a href="#adm-reset" data-jump="adm-reset"><span>Reset</span></a>
+      </nav>
+      <div class="msg err" id="adminMsg" role="alert"></div>
+    </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Event</h2><span class="note">Everyone with a code sees these</span></div>
-      <div class="card-body stack">
-        <div class="formgrid">
+    <div class="card adm-console" id="adm-event">
+      <div class="con-state">
+        <h2 class="marker-unit" tabindex="-1">· Event</h2>
+        <div class="con-now"><span class="led" id="cfgStateLed" aria-hidden="true"></span><span id="cfgStateText"></span></div>
+        <p class="adm-note" id="cfgStateNote"></p>
+      </div>
+      <div class="con-switches">
+        <div class="checkline"><input type="checkbox" id="cfgOpen"><label for="cfgOpen">Submissions open</label></div>
+        <div class="checkline"><input type="checkbox" id="cfgRenames"><label for="cfgRenames">Teams can rename themselves</label></div>
+        <div class="checkline"><input type="checkbox" id="cfgFreeze" aria-describedby="cfgFreezeNote"><label for="cfgFreeze">Freeze the board</label></div>
+        <p class="adm-note" id="cfgFreezeNote">Teams keep scoring, but everyone except you sees the standings as they were the moment you froze it.</p>
+      </div>
+      <div class="con-details">
+        <div class="con-fields">
           <div class="field"><label for="cfgName">Event name</label><input type="text" id="cfgName" placeholder="South CTA CTF"></div>
           <div class="field"><label for="cfgSub">Subtitle</label><input type="text" id="cfgSub" placeholder="Period 3"></div>
           <div class="field"><label for="cfgEnds">Ends at (optional)</label><input type="datetime-local" id="cfgEnds"></div>
         </div>
-        <div class="checkline"><input type="checkbox" id="cfgOpen"><label for="cfgOpen">Submissions open</label></div>
-        <div class="checkline"><input type="checkbox" id="cfgRenames"><label for="cfgRenames">Teams can rename themselves</label></div>
-        <div class="checkline"><input type="checkbox" id="cfgFreeze"><label for="cfgFreeze">Freeze the board. Teams keep scoring, but everyone except you sees the standings as they were the moment you froze it.</label></div>
-        <div><button class="go" id="cfgSave" type="button">Save event settings</button> <span class="msg" id="cfgMsg"></span></div>
+        <div class="con-save">
+          <button class="go" id="cfgSave" type="button">Save event settings</button>
+          <div class="con-status">
+            <span class="con-dirty" id="cfgDirtyNote" hidden><span class="led amber" aria-hidden="true"></span>Unsaved changes</span>
+            <button class="adm-textbtn" id="cfgDiscard" type="button" hidden>Discard</button>
+            <span class="msg" id="cfgMsg"></span>
+            <span class="adm-note con-aud">Everyone with a code sees these</span>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Teams</h2><span class="note" id="teamCount"></span></div>
-      <div class="card-body stack">
-        <div class="joinbox">
-          <div class="field"><label for="newTeam">Team name</label><input type="text" id="newTeam" placeholder="Null Pointers" maxlength="60"></div>
-          <button class="go" id="addTeam" type="button">Add team</button>
+    <div class="adm-live">
+      <div class="card" id="adm-teams">
+        <div class="card-head"><h2 tabindex="-1">Teams</h2><span class="note" id="teamCount"></span></div>
+        <div class="adm-add">
+          <div class="joinbox">
+            <div class="field"><label for="newTeam">Team name</label><input type="text" id="newTeam" placeholder="Null Pointers" maxlength="60"></div>
+            <button class="go" id="addTeam" type="button">Add team</button>
+          </div>
         </div>
         <div class="row-list" id="teamList"></div>
-        <div class="hintbox">Each team gets one join code for all of its devices. A student opens this page, types the code, and that browser remembers it. Replacing a code signs out every device that used the old one.</div>
+        <div class="adm-foot">
+          <div class="hintbox">Each team gets one join code for all of its devices. A student opens this page, types the code, and that browser remembers it. Replacing a code signs out every device that used the old one.</div>
+          <div class="adm-legend" id="teamLegend" hidden>
+            <span>One light per challenge:</span>
+            <span><span class="led signal" aria-hidden="true"></span>solved</span>
+            <span><span class="led amber" aria-hidden="true"></span>solved first</span>
+            <span><span class="led" aria-hidden="true"></span>not yet</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="adm-watch">
+        <div class="adm-watch-in">
+          <div class="card adm-log" id="adm-solves">
+            <div class="card-head"><h2 tabindex="-1">Solves</h2><span class="note" id="solveCount"></span></div>
+            <div class="adm-add adm-give">
+              <div class="field"><label for="giveTeam">Team</label><select id="giveTeam"></select></div>
+              <div class="field"><label for="giveChal">Challenge</label><select id="giveChal"></select></div>
+              <button class="go" id="giveBtn" type="button">Give this solve</button>
+            </div>
+            <div class="row-list adm-scroll" id="solveList" tabindex="0" role="region" aria-label="Solves, newest first"></div>
+          </div>
+
+          <div class="card adm-log" id="adm-wrong">
+            <div class="card-head"><h2 tabindex="-1">Wrong guesses</h2><span class="note" id="wrongNote">Only you can read these</span></div>
+            <div class="adm-scroll" id="attemptLog" tabindex="0" role="region" aria-label="Wrong guesses, newest first"></div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Dashboards</h2><span class="note" id="dashCount"></span></div>
-      <div class="card-body stack">
-        <div class="joinbox">
-          <div class="field"><label for="newDash">Dashboard name</label><input type="text" id="newDash" placeholder="Front whiteboard" maxlength="60"></div>
-          <button class="go" id="addDash" type="button">Add dashboard</button>
+    <div class="card" id="adm-chals">
+      <div class="card-head"><h2 tabindex="-1">Challenges</h2><span class="note" id="chalCount"></span></div>
+      <div class="adm-add">
+        <div class="adm-chal-new">
+          <div class="field f-title"><label for="nTitle">Title</label><input type="text" id="nTitle" placeholder="Base64 Breakfast"></div>
+          <div class="field f-cat"><label for="nCat">Category</label><input type="text" id="nCat" placeholder="Crypto" list="catlist"><datalist id="catlist"></datalist></div>
+          <div class="field f-pts"><label for="nPts">Points</label><input type="number" id="nPts" value="100" min="0" step="5"></div>
+          <div class="field f-flag"><label for="nFlag">Flag</label><input type="text" id="nFlag" placeholder="flag{sunny_side_up}"></div>
+          <div class="field f-desc"><label for="nDesc">Description</label><textarea id="nDesc" rows="3" placeholder="What the team has to do. Paste ciphertext, a link or a hint here."></textarea></div>
+          <div class="f-opts">
+            <div class="checkline"><input type="checkbox" id="nClick"><label for="nClick">No flag: one click scores it</label></div>
+            <div class="checkline"><input type="checkbox" id="nCase" checked><label for="nCase">Ignore capitalisation when checking</label></div>
+            <div class="f-go"><button class="go" id="addChal" type="button">Add challenge</button> <span class="msg" id="chalMsg"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="row-list" id="chalList"></div>
+    </div>
+
+    <div class="adm-pair">
+      <div class="card" id="adm-dash">
+        <div class="card-head"><h2 tabindex="-1">Dashboards</h2><span class="note" id="dashCount"></span></div>
+        <div class="adm-add">
+          <div class="joinbox">
+            <div class="field"><label for="newDash">Dashboard name</label><input type="text" id="newDash" placeholder="Front whiteboard" maxlength="60"></div>
+            <button class="go" id="addDash" type="button">Add dashboard</button>
+          </div>
         </div>
         <div class="row-list" id="dashList"></div>
-        <div class="hintbox">A dashboard code opens the big leaderboard and nothing else. It cannot submit flags or see codes. Use one for the projector, and hand one to anyone who should only watch.</div>
-      </div>
-    </div>
-
-    <div class="card" id="adminsCard" hidden>
-      <div class="card-head"><h2>Admins</h2><span class="note" id="adminCount"></span></div>
-      <div class="card-body stack">
-        <div class="joinbox">
-          <div class="field"><label for="newAdmin">Admin name</label><input type="text" id="newAdmin" placeholder="Who is this code for" maxlength="60"></div>
-          <button class="go" id="addAdmin" type="button">Add admin</button>
+        <div class="adm-foot">
+          <div class="hintbox">A dashboard code opens the big leaderboard and nothing else. It cannot submit flags or see codes. Use one for the projector, and hand one to anyone who should only watch.</div>
         </div>
-        <div class="checkline" id="newAdminSuperLine" hidden><input type="checkbox" id="newAdminSuper"><label for="newAdminSuper">Super admin: can also add and remove admin codes</label></div>
+      </div>
+
+      <div class="card" id="adminsCard" hidden>
+        <div class="card-head"><h2 tabindex="-1">Admins</h2><span class="note" id="adminCount"></span></div>
+        <div class="adm-add">
+          <div class="joinbox">
+            <div class="field"><label for="newAdmin">Admin name</label><input type="text" id="newAdmin" placeholder="Who is this code for" maxlength="60"></div>
+            <button class="go" id="addAdmin" type="button">Add admin</button>
+          </div>
+          <div class="checkline" id="newAdminSuperLine" hidden><input type="checkbox" id="newAdminSuper"><label for="newAdminSuper">Super admin: can also add and remove admin codes</label></div>
+        </div>
         <div class="row-list" id="adminList"></div>
-        <div class="hintbox">An admin code opens everything: every flag, every code, every setting. Give one only to someone running the event with you. Ordinary admins cannot see this card. A super admin can add and remove ordinary admins. Only the owner code, the one set in Cloudflare, can make or change a super admin.</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>Challenges</h2><span class="note" id="chalCount"></span></div>
-      <div class="card-body stack">
-        <div class="formgrid">
-          <div class="field"><label for="nTitle">Title</label><input type="text" id="nTitle" placeholder="Base64 Breakfast"></div>
-          <div class="field"><label for="nCat">Category</label><input type="text" id="nCat" placeholder="Crypto" list="catlist"><datalist id="catlist"></datalist></div>
-          <div class="field"><label for="nPts">Points</label><input type="number" id="nPts" value="100" min="0" step="5"></div>
-          <div class="field wide"><label for="nDesc">Description</label><textarea id="nDesc" rows="3" placeholder="What the team has to do. Paste ciphertext, a link or a hint here."></textarea></div>
-          <div class="field wide"><label for="nFlag">Flag</label><input type="text" id="nFlag" placeholder="flag{sunny_side_up}" style="font-family:var(--font-mono)"></div>
+        <div class="adm-foot">
+          <div class="hintbox">An admin code opens everything: every flag, every code, every setting. Give one only to someone running the event with you. Ordinary admins cannot see this card. A super admin can add and remove ordinary admins. Only the owner code, the one set in Cloudflare, can make or change a super admin.</div>
         </div>
-        <div class="checkline"><input type="checkbox" id="nClick"><label for="nClick">No flag: one click scores it</label></div>
-        <div class="checkline"><input type="checkbox" id="nCase" checked><label for="nCase">Ignore capitalisation when checking</label></div>
-        <div><button class="go" id="addChal" type="button">Add challenge</button> <span class="msg" id="chalMsg"></span></div>
-        <div class="row-list" id="chalList"></div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Solves</h2><span class="note" id="solveCount"></span></div>
-      <div class="card-body stack">
-        <div class="joinbox">
-          <div class="field"><label for="giveTeam">Team</label><select id="giveTeam"></select></div>
-          <div class="field"><label for="giveChal">Challenge</label><select id="giveChal"></select></div>
-          <button class="go" id="giveBtn" type="button">Give this solve</button>
-        </div>
-        <div class="row-list" id="solveList"></div>
+    <div class="adm-danger" id="adm-reset">
+      <div class="dz-text">
+        <h2 tabindex="-1">Reset</h2>
+        <p class="adm-note">Clears scores, keeps teams and challenges</p>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>Wrong guesses</h2><span class="note">Only you can read these</span></div>
-      <div class="card-body" style="padding:0"><div id="attemptLog"></div></div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>Reset</h2><span class="note">Clears scores, keeps teams and challenges</span></div>
-      <div class="card-body">
-        <button class="ghost danger" id="resetBtn" type="button">Clear every solve and wrong guess</button>
+      <div class="dz-act">
         <span class="msg" id="resetMsg"></span>
+        <button class="ghost danger" id="resetBtn" type="button">Clear every solve and wrong guess</button>
       </div>
     </div>
 
-    <div class="hintbox">The admin code is the ADMIN_KEY secret on the Cloudflare Pages project. Change it there, then redeploy.</div>
+    <div class="hintbox" id="ownerNote" hidden>The admin code is the ADMIN_KEY secret on the Cloudflare Pages project. Change it there, then redeploy.</div>
   </section>
 </main>
 <script src="js/core.js"></script>
