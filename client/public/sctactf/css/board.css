@@ -1,41 +1,151 @@
-/* SCTA CTF · board.css: the scoreboard tab (podium, standings table, score chart).
-   These rules moved here from base.css as they were, with only the colours and
-   fonts swapped to the tokens. The chart rules also draw the dashboard's chart. */
+/* SCTA CTF · board.css: the scoreboard tab (the standings table and the score chart).
+   The .chart rules at the end also draw the dashboard's chart.
 
-.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-@media (max-width:620px){.podium{grid-template-columns:1fr}}
-.pod{background:var(--bg-raised);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden}
-.pod::before{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:var(--medal)}
-.pod .place{font:500 var(--fs-micro)/1.4 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--medal)}
-.pod .nm{font-family:var(--font-display);font-size:19px;font-weight:500;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
-.pod .pts{font-family:var(--font-mono);font-size:26px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
-.pod .meta{font-size:var(--fs-sm);color:var(--ink-3)}
+   The table is the screen. Each team is one row: rank, colour key and name, then one
+   light per challenge (lit when the team has solved it, amber and square when it was
+   first), then the numbers. The top three are marked by their rank numerals alone. */
 
 .tablewrap{overflow-x:auto}
-table.board{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-table.board th{text-align:left;font:500 var(--fs-micro)/1.4 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--ink-2);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
-table.board td{padding:11px 12px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
-table.board tr:last-child td{border-bottom:0}
-table.board th:first-child,table.board td:first-child{padding-left:20px}
-table.board th:last-child,table.board td:last-child{padding-right:20px}
-.rank{font-family:var(--font-mono);font-weight:500;font-size:15px;width:1%;white-space:nowrap;color:var(--ink-3)}
-.rank.r1{color:var(--gold)}.rank.r2{color:var(--silver)}.rank.r3{color:var(--bronze)}
-.tname{display:flex;align-items:center;gap:10px;font:500 var(--fs-name)/1.3 var(--font-display);letter-spacing:-.01em;min-width:160px}
-.you{font:500 10px/1.4 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--signal));border:1px solid hsl(var(--signal) / .4);padding:1px 6px;border-radius:var(--r-sm)}
-td.pts{font-family:var(--font-mono);font-weight:500;font-size:16px;text-align:right;white-space:nowrap}
-td.num{font-family:var(--font-mono);text-align:right;color:var(--ink-3);white-space:nowrap}
-.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+table.board{width:100%;border-collapse:separate;border-spacing:0}
+table.board th{
+  padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;
+  font:500 var(--fs-micro)/1.4 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--ink-2);
+}
+table.board th abbr{text-decoration:none}
+table.board td{height:48px;padding:6px 12px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+table.board tbody tr:last-child td{border-bottom:0}
+/* From 900px it is laid out as a table: the name column is as wide as the longest name, the
+   lights start right beside it, and the numbers keep to the right-hand edge. */
+@media (min-width:900px){
+  table.board .c-rank{width:1%;padding-left:20px;padding-right:var(--s2)}
+  table.board .c-team{width:1%;padding-right:var(--s6)}
+  table.board .c-num,table.board .c-pts,table.board .c-last{width:1%;white-space:nowrap;text-align:right}
+  table.board .c-num{padding-left:var(--s4)}
+  table.board .c-pts,table.board .c-last{padding-left:var(--s5)}
+  table.board .c-last{padding-right:20px}
+  .tname{width:max-content;max-width:min(32vw,400px)}
+  tr.me td.c-rank{box-shadow:inset 2px 0 0 hsl(var(--signal))}
+}
+/* No challenges published yet: no lights column, and the name column takes the slack. */
+.no-lamps .c-leds{display:none}
+.no-lamps table.board .c-team{width:auto}
 
-.chart{width:100%;height:auto;display:block;overflow:visible}
-.chart .grid{stroke:hsl(var(--iron) / .5);stroke-width:1}
-.chart .axis{fill:hsl(var(--ash));font-size:11px;font-family:var(--font-mono)}
+td.c-rank{font:500 var(--fs-name)/1 var(--font-mono);color:var(--ink-3)}
+tr.r1 td.c-rank{color:var(--gold)}
+tr.r2 td.c-rank{color:var(--silver)}
+tr.r3 td.c-rank{color:var(--bronze)}
+.tname{display:flex;align-items:center;gap:10px;min-width:0;font:500 var(--fs-name)/1.3 var(--font-display);letter-spacing:-.01em;color:var(--ink)}
+.tname .tn{min-width:0;overflow-wrap:anywhere}
+/* Your own row: a lit light and the word, a lime edge, a faint tint. */
+.you{
+  display:inline-flex;align-items:center;gap:6px;margin-left:10px;vertical-align:middle;white-space:nowrap;
+  font:500 var(--fs-micro)/1 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--signal));
+}
+table.board tr{--row:var(--bg-raised)}
+tr.me{--row:color-mix(in srgb,hsl(var(--signal)) 4.5%,var(--bg-raised));background:var(--row)}
+td.c-num{color:var(--ink-2)}
+td.c-num .u,td.c-last .u{display:none}
+td.c-pts{font:500 var(--fs-name)/1 var(--font-mono);color:var(--ink)}
+td.c-last{color:var(--ink-3)}
+
+/* One light per challenge, grouped by category. A wide event wraps onto a second line. */
+.lamps{display:flex;flex-wrap:wrap;gap:0 10px}
+.lampgroup{display:inline-flex;flex-wrap:wrap}
+.lamp{display:inline-grid;place-items:center;width:14px;height:18px}
+.lamp .led{width:8px;height:8px}
+/* Past two dozen challenges the lights close up, so most events still fit one line. */
+.lamps.dense{gap:0 var(--s2)}
+.lamps.dense .lamp{width:12px}
+
+/* What the lights mean, in words. */
+.board-key{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px var(--s5);
+  padding:var(--s3) 20px;border-top:1px solid var(--line-soft);
+  font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);
+}
+.key-item{display:inline-flex;align-items:center;gap:var(--s2);white-space:nowrap}
+.key-item .led{width:8px;height:8px}
+.key-order{margin-left:auto}
+
+.empty.loading strong::before{
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:10px;vertical-align:middle;
+  background:hsl(var(--cyan));box-shadow:0 0 6px hsl(var(--cyan) / .9);animation:led-blink 1s ease-in-out infinite;
+}
+
+/* A solve lands while you watch: the row flashes in the team's colour, its new light
+   comes on, and a team that changed rank slides to its new place (board.js sets the
+   start position, this eases it home). Nothing here moves a control. */
+table.board tbody tr{transition:transform .6s var(--ease)}
+/* The row that scored is opaque and on top while it moves, so it passes cleanly over the rows it overtakes. */
+tr.bump{position:relative;z-index:1;animation:row-bump 1.6s var(--ease)}
+@keyframes row-bump{from{background-color:color-mix(in srgb,var(--c) 30%,var(--bg-raised))}to{background-color:var(--row)}}
+.lamp.new .led{animation:lamp-on .9s var(--ease)}
+@keyframes lamp-on{0%{transform:scale(.3);opacity:.2}40%{transform:scale(2);opacity:1}100%{transform:scale(1)}}
+
+/* Narrower than that, each team becomes a small block: rank, name and points on the
+   first line, the lights under the name, then the solve count and the last solve. */
+@media (max-width:899px){
+  table.board,table.board tbody{display:block}
+  table.board thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.board tbody tr{
+    display:grid;grid-template-columns:24px minmax(0,1fr) auto;
+    grid-template-areas:"rank team pts" ". leds leds" ". num last";
+    gap:6px var(--s2);align-items:center;padding:var(--s3) var(--s4);border-bottom:1px solid var(--line-soft);
+  }
+  table.board tbody tr:last-child{border-bottom:0}
+  table.board td{display:block;height:auto;padding:0;border:0}
+  td.c-rank{grid-area:rank}
+  td.c-team{grid-area:team}
+  td.c-leds{grid-area:leds}
+  td.c-pts{grid-area:pts;text-align:right}
+  td.c-num{grid-area:num;font-size:var(--fs-sm);color:var(--ink-3)}
+  td.c-last{grid-area:last;font-size:var(--fs-sm);text-align:right}
+  td.c-num .u,td.c-last .u{display:inline}
+  td.c-last .u-none{display:none}
+  tr.me{box-shadow:inset 2px 0 0 hsl(var(--signal))}
+  .lamps{gap:0 var(--s2)}
+  .lamp{width:12px}
+  .board-key{padding:var(--s3) var(--s4)}
+  .key-order{margin-left:0;flex-basis:100%}
+}
+
+/* ---------------- the score chart ----------------
+   board.js draws it one unit to one CSS pixel, so these sizes are real sizes.
+   font-size on .chart sets every label inside it. */
+.chart{width:100%;height:auto;display:block;overflow:visible;font-size:12px}
+#chart{height:240px}
+@media (max-width:719px){#chart{height:210px}}
+.chart .grid{stroke:hsl(var(--iron) / .45);stroke-width:1}
+.chart .grid.base,.chart .tick{stroke:hsl(var(--iron));stroke-width:1}
+.chart .axis{fill:hsl(var(--ash));font:400 1em var(--font-mono)}
 .chart .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.chart .endlabel{font-family:var(--font-display);font-size:11.5px;font-weight:500}
+.chart .line.mine{stroke-width:3.5}
+.chart .endlabel{font:500 1.06em var(--font-display)}
+.chart .endlabel.mine{font-weight:700}
+.chart .freeze{stroke:hsl(var(--amber) / .8);stroke-width:1;stroke-dasharray:3 4}
+.chart .freeze-label{fill:hsl(var(--amber))}
+/* The dashboard is read from across a room. */
+body.dash .chart{font-size:clamp(12px,.72vw,15px)}
 
+/* ---------------- projector ----------------
+   The same table, sized for the back row. */
 body.projector{font-size:17px}
-body.projector table.board td{padding:15px 14px}
-body.projector .tname{font-size:22px}
-body.projector td.pts{font-size:24px}
-body.projector .rank{font-size:22px}
-body.projector .pod .nm{font-size:26px}
-body.projector .pod .pts{font-size:38px}
+body.projector #view-board .card-head h2{font-size:26px}
+body.projector #view-board .card-head .note{font-size:15px}
+body.projector #view-board .banner{font-size:18px}
+body.projector table.board th{font-size:13px;padding-block:var(--s3)}
+body.projector table.board td{height:68px}
+body.projector td.c-rank{font-size:24px}
+body.projector .tname{font-size:26px;gap:var(--s4);max-width:min(34vw,560px)}
+body.projector .tname .swatch{height:28px}
+body.projector .you{font-size:14px;gap:var(--s2);margin-left:var(--s4)}
+body.projector .you .led{width:8px;height:8px}
+body.projector td.c-pts{font-size:28px}
+body.projector td.c-num{font-size:18px}
+body.projector td.c-last{font-size:16px}
+body.projector .lamps{gap:0 var(--s4)}
+body.projector .lamp,body.projector .lamps.dense .lamp{width:20px;height:26px}
+body.projector .lamp .led,body.projector .key-item .led{width:12px;height:12px}
+body.projector .board-key{font-size:15px}
+body.projector .chart{font-size:15px}
+body.projector #chart{height:340px}

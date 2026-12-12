@@ -106,22 +106,24 @@
 
   <section id="view-board" class="stack" hidden>
     <div id="boardBanner"></div>
-    <div class="podium" id="podium"></div>
-    <div class="card" id="chartCard" hidden>
-      <div class="card-head"><h2>Score over time</h2><span class="note" id="chartNote"></span></div>
-      <div class="card-body"><svg class="chart" id="chart" viewBox="0 0 860 230" role="img" aria-label="Cumulative points per team over time"></svg></div>
-    </div>
+    <div id="podium" hidden></div>
     <div class="card">
       <div class="card-head"><h2>Standings</h2><span class="note" id="boardNote"></span></div>
-      <div class="tablewrap post-table-scroll">
-        <table class="board">
-          <thead>
-            <tr><th>#</th><th>Team</th><th style="text-align:right">Solves</th><th style="text-align:right">Points</th><th style="text-align:right">Last solve</th></tr>
+      <div class="tablewrap post-table-scroll" id="boardTable" hidden>
+        <table class="board" role="table">
+          <thead role="rowgroup">
+            <tr role="row"><th role="columnheader" scope="col" class="c-rank"><abbr title="Rank">#</abbr></th><th role="columnheader" scope="col" class="c-team">Team</th><th role="columnheader" scope="col" class="c-leds">Challenges</th><th role="columnheader" scope="col" class="c-num">Solves</th><th role="columnheader" scope="col" class="c-pts">Points</th><th role="columnheader" scope="col" class="c-last">Last solve</th></tr>
           </thead>
-          <tbody id="boardBody"></tbody>
+          <tbody id="boardBody" role="rowgroup"></tbody>
         </table>
       </div>
+      <div class="board-key" id="boardKey" hidden></div>
       <div class="empty" id="boardEmpty" hidden><strong>No teams yet</strong>The organiser adds teams in the Admin tab.</div>
+      <div class="empty loading" id="boardLoading" hidden><strong>Loading…</strong></div>
+    </div>
+    <div class="card" id="chartCard" hidden>
+      <div class="card-head"><h2>Score over time</h2><span class="note" id="chartNote"></span></div>
+      <div class="card-body"><svg class="chart" id="chart" viewBox="0 0 860 240" role="img" aria-label="Cumulative points per team over time"></svg></div>
     </div>
   </section>
 
