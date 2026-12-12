@@ -11,8 +11,6 @@ function syncChrome(){
   var tabs = allowedTabs(), dash = S.role === "dashboard";
   if(tabs.length && tabs.indexOf(S.tab) < 0) S.tab = tabs[0];
   document.body.classList.toggle("dash", dash);
-  if(dash) document.documentElement.setAttribute("data-theme", "dark");
-  else document.documentElement.removeAttribute("data-theme");
   $("view-enter").hidden = !!S.role;
   $("view-dash").hidden = !dash;
   ["board","play","admin"].forEach(function(n){
@@ -22,6 +20,7 @@ function syncChrome(){
     $("tab-"+n).setAttribute("aria-selected", String(n === S.tab));
   });
   $("tabs").hidden = tabs.length < 2;
+  syncRack();
 }
 
 var rafQueued = false;
@@ -115,8 +114,14 @@ async function doEnter(){
     S.enterMsg = !res ? "Could not reach the server. Check your connection and try again."
       : (d && d.reason) ? d.reason : ("That did not work (HTTP " + res.status + ").");
     msg.textContent = S.enterMsg;
+    if(rack) rack.flash("deny");
     inp.focus(); inp.select();
     return;
+  }
+  // With the rack on screen, let it answer first: a short surge of light, then the page moves on.
+  if(rack){
+    rack.flash("ok");
+    await new Promise(function(done){ setTimeout(done, 420); });
   }
   inp.value = ""; inp.type = "password"; $("showCode").checked = false;
   S.code = String(d.code || typed); S.token = String(d.token || "");

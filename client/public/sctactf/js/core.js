@@ -12,8 +12,9 @@
 var API = "/api/sctactf";
 var LS_SESSION = "sctactf.session.v2";  // a team or dashboard code: survives a reload on that device
 var SS_ADMIN = "sctactf.adminkey.v1";   // the admin code: gone when the tab closes
-var TEAM_COLORS = ["#2a4fd6","#0f9b6c","#c2410c","#8b36c9","#0d8ab5","#b8860b","#c0366b","#4b6b1f","#6d4ac4","#a3471b","#1f7a7a","#8c2f4a"];
-var DASH_COLORS = ["#7d97ff","#4cc98b","#ff9a5c","#c78bff","#4cc3e8","#e6c14a","#ff7fae","#a5cf5a","#a995ff","#f0a070","#5fd1d1","#f08aa5"];
+// One colour per team, in the order teams were added. Picked to stay distinct and readable
+// on the dark ground, as chart lines, as row markers and as lights on the 3D rack.
+var TEAM_COLORS = ["#7d97ff","#4cc98b","#ff9a5c","#c78bff","#4cc3e8","#e6c14a","#ff7fae","#a5cf5a","#a995ff","#f0a070","#5fd1d1","#f08aa5"];
 
 var S = {
   config:{}, teams:[], dashboards:[], challenges:[], solves:[], attempts:[],
@@ -128,6 +129,58 @@ function signOut(why){
   render();
 }
 
+/* ---------------- the 3D rack ----------------
+   The rack behind the code screen and beside the dashboard is the home page's own rack,
+   shipped as one separate script (scene.js) because it carries three.js. It is fetched
+   only on the two screens that show it, after the page is already usable, and every
+   screen is complete without it: a weak device, a failed download or no WebGL just leaves
+   the line drawing standing where the rack would be. */
+var rack = null;         // the mounted scene, or null. Views read this each time they draw.
+var rackWanted = null;   // "gate" (code screen), "board" (dashboard) or null (nothing to show)
+var rackLoading = null;
+var rackListeners = [];
+/* fn(handle) runs when a rack is mounted and fn(null) when it is taken down. */
+function onRack(fn){ rackListeners.push(fn); if(rack) fn(rack); }
+function tellRack(){ rackListeners.forEach(function(fn){ try{ fn(rack); }catch(e){} }); }
+function rackWorthLoading(mode){
+  var c = navigator.connection;
+  if(c && c.saveData) return false;
+  if(mode === "board") return true;   // one projector machine, and the rack is the point of that screen
+  // The code screen is opened by every student. A small Chromebook gets the drawing instead.
+  if(navigator.deviceMemory && navigator.deviceMemory < 4) return false;
+  if(navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4) return false;
+  return true;
+}
+function loadRackScript(){
+  if(window.SctaRack) return Promise.resolve(window.SctaRack);
+  if(rackLoading) return rackLoading;
+  rackLoading = new Promise(function(resolve){
+    var s = document.createElement("script");
+    s.src = "scene.js"; s.async = true;
+    s.onload = function(){ resolve(window.SctaRack || null); };
+    s.onerror = function(){ rackLoading = null; resolve(null); };
+    document.body.appendChild(s);
+  });
+  return rackLoading;
+}
+function syncRack(){
+  var want = !S.role ? "gate" : S.role === "dashboard" ? "board" : null;
+  if(want === rackWanted) return;
+  rackWanted = want;
+  if(!want){
+    if(rack){ try{ rack.destroy(); }catch(e){} rack = null; tellRack(); }
+    return;
+  }
+  if(rack){ rack.setMode(want); return; }
+  if(!rackWorthLoading(want)) return;
+  loadRackScript().then(function(R){
+    if(!R || rack || !rackWanted) return;   // gone, already up, or no longer wanted
+    var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    try{ rack = R.mount($("rackHost"), {mode: rackWanted, reducedMotion: reduced}); }catch(e){ rack = null; }
+    if(rack) tellRack();
+  });
+}
+
 /* ---------------- talking to the API ---------------- */
 async function apiGet(path, headers){
   var r = await fetch(API + path, {headers: headers || {}, credentials:"same-origin", cache:"no-store"});
@@ -227,8 +280,7 @@ function chalById(id){ for(var i=0;i<S.challenges.length;i++) if(S.challenges[i]
 function teamColor(id){
   var i = -1, k;
   for(k=0;k<S.teams.length;k++) if(S.teams[k].id===id){ i=k; break; }
-  var pal = S.role === "dashboard" ? DASH_COLORS : TEAM_COLORS;
-  return pal[(i<0?0:i) % pal.length];
+  return TEAM_COLORS[(i<0?0:i) % TEAM_COLORS.length];
 }
 function myTeamId(){ return S.myTeam ? S.myTeam.id : null; }
 function visibleChallenges(){ return S.challenges.filter(function(c){ return c.visible !== 0; }); }
