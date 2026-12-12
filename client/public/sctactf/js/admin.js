@@ -213,7 +213,12 @@ function challengeEditor(ch){
   field("p", "Points", pts, "f-pts");
   var desc = document.createElement("textarea"); desc.rows = 3; desc.value = ch.description || "";
   field("d", "Description", desc, "wide");
-  var flag = field("f", "Flag", text(ch.flag || ""), "wide");
+  // Answers are a list, one per line. A one-line box would drop the line breaks and save
+  // "one" and "two" back as "onetwo", so this is a box that keeps them.
+  var flag = document.createElement("textarea");
+  flag.rows = Math.max(1, Math.min(6, String(ch.flag || "").split("\n").length));
+  flag.value = ch.flag || ""; flag.autocomplete = "off"; flag.spellcheck = false;
+  field("f", "Flag (one accepted answer per line)", flag, "wide");
   box.appendChild(grid);
   var click = check("k", "No flag: one click scores it", !!ch.click);
   var ic = check("i", "Ignore capitalisation when checking", Number(ch.ignoreCase) !== 0);

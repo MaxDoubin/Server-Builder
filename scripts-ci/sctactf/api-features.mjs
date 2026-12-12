@@ -764,6 +764,37 @@ ok("a team cannot import", r.status === 401);
   ok("an exported set comes back into an event that no longer has it, twins and chain intact", r.d.ok && r.d.added === 3 && rows.find((c) => c.id === twinB).requires === twinA && rows.find((c) => c.id === after).requires === twinB && rows.find((c) => c.id === twinA).flag === "sctf{first-twin}", r.d);
   for (const id of [after, twinB, twinA]) await admin("admin/challenge/delete", { id });
 }
+// a large export restored into an empty event: a later part must not land on an earlier part's
+// challenge just because the two share a title
+{
+  const before = await sql("SELECT id FROM challenges");
+  r = await admin("admin/import", { challenges: Array.from({ length: 500 }, (_, i) => ({ title: i === 0 ? "Bookend" : "Shelf " + String(i).padStart(3, "0"), flags: ["first" + i] })) });
+  const lastOne = await addChal({ title: "Bookend", flag: "the-other-bookend", category: "Zz last" });
+  const parts = [(await adminGet("admin/export")).d];
+  for (let k = 2; k <= parts[0].parts; k++) parts.push((await adminGet("admin/export?part=" + k)).d);
+  const mineOnly = parts.map((p) => ({ challenges: p.challenges.filter((c) => c.title === "Bookend" || /^Shelf \d{3}$/.test(c.title)) }));
+  const bookends = mineOnly.flatMap((p, k) => p.challenges.filter((c) => c.title === "Bookend").map(() => k));
+  ok("the two same-titled challenges are in the export, in different parts", bookends.length === 2 && bookends[0] !== bookends[1], { parts: parts.length, bookends });
+  await sql("DELETE FROM challenges WHERE title = 'Bookend' OR title LIKE 'Shelf ___'");
+  let added = 0, updated = 0;
+  for (const p of mineOnly) { if (!p.challenges.length) continue; r = await admin("admin/import", p); if (r.d.ok) { added += r.d.added; updated += r.d.updated; } else console.log("        part refused:", JSON.stringify(r.d)); }
+  const back = await sql("SELECT flag FROM challenges WHERE title = 'Bookend' ORDER BY flag");
+  ok("restored into an event that has none of them, both come back as themselves", added === 501 && updated === 0 && back.length === 2 && back[0].flag === "first0" && back[1].flag === "the-other-bookend", { added, updated, back });
+  await sql("DELETE FROM challenges WHERE title = 'Bookend' OR title LIKE 'Shelf ___'");
+  ok("clean", (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n === before.length);
+}
+// an old tab's one-line answer box must not fuse a list of answers into one
+{
+  const cList = await addChal({ title: "Listed answers", flag: "one\ntwo\nre:thr+ee" });
+  r = await admin("admin/challenge/update", { id: cList, title: "Listed answers, retitled", flag: "onetwore:thr+ee" });
+  row = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cList);
+  ok("answers sent back run together by an old one-line box are left as they were", r.d.ok && row.flag === "one\ntwo\nre:thr+ee" && row.title === "Listed answers, retitled", row.flag);
+  r = await admin("admin/challenge/update", { id: cList, flag: "just one now" });
+  row = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cList);
+  ok("a deliberate change to a single answer still goes through", row.flag === "just one now");
+  await admin("admin/challenge/delete", { id: cList });
+}
+
 // more challenges than one import takes: the export splits by count as well as by size
 {
   const keep = (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n;
