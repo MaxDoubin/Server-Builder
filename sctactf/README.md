@@ -215,8 +215,13 @@ is updated in place, so the solves it has are kept, and a hint whose text has no
 stays the same hint, so teams keep what they opened and what they paid. A file whose
 challenges would sit behind each other in a loop is refused. The whole file is checked before
 anything is written, and it is written in one transaction: one bad entry refuses the file
-and says which entry it was. A file holds up to 500 challenges. Attachments are not part of
-an export; attach them again by hand.
+and says which entry it was. A file holds up to 500 challenges and about 1.4 MB.
+
+An export of an ordinary event is one file. An event too large to come back through one
+import is exported in parts (`GET /admin/export?part=2`, and the reply says how many there
+are). Each part is small enough to import, and lists every challenge after the one it sits
+behind, so importing the parts in order always works. Attachments are not part of an
+export; attach them again by hand.
 
 ## Trying it on your own computer
 
