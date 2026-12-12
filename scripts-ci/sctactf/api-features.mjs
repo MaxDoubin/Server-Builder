@@ -1,0 +1,623 @@
+// The CTF challenge features, checked end to end against the real Pages Function: accepted
+// answers and patterns, hints and their cost, attachments, timed and locked challenges,
+// limited guesses, first blood, decaying values, notes, export and import.
+// Run by scripts-ci/check-sctactf-api.mjs against scripts-ci/sctactf/harness.mjs.
+// It expects a completely EMPTY database: its first checks are that the Function builds
+// every table by itself on the first request.
+import { TEST_ADMIN_KEY } from "./harness.mjs";
+
+export async function run(base) {
+const ADMIN = TEST_ADMIN_KEY;
+let pass = 0, fail = 0;
+const failures = [];
+const ok = (name, cond, extra = "") => { if (cond) pass++; else { fail++; failures.push(name + (extra ? "  " + (typeof extra === "string" ? extra : JSON.stringify(extra)) : "")); } };
+
+async function call(method, route, { body, headers = {}, ip, rawRes } = {}) {
+  const h = { ...headers };
+  if (body !== undefined) h["content-type"] = "application/json";
+  if (ip) h["x-test-ip"] = ip;
+  const r = await fetch(base + "/api/sctactf/" + route, { method, headers: h, body: body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body)) });
+  if (rawRes) return r;
+  let d = null; try { d = await r.json(); } catch {}
+  return { status: r.status, d, headers: r.headers };
+}
+const admin = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": ADMIN } });
+const adminGet = (route) => call("GET", route, { headers: { "x-admin-key": ADMIN } });
+const sql = async (q) => (await fetch(base + "/__sql", { method: "POST", body: q })).json();
+const flush = () => fetch(base + "/__flush");
+// No waiting and no cache flush: a change has to show on the very next poll.
+const state = async (code) => (await call("GET", "state", { headers: { "x-code": code } })).d;
+const submit = (code, challengeId, flag) => call("POST", "submit", { body: { code, challengeId, flag } });
+const CONFIG = { name: "Test CTF", subtitle: "", open: true, renames: true, freeze: false, endsAt: 0 };
+const addChal = async (c) => { const r = await admin("admin/challenge/add", c); if (!r.d || !r.d.ok) throw new Error("add failed: " + JSON.stringify(r.d)); return r.d.id; };
+const b64 = (buf) => Buffer.from(buf).toString("base64");
+
+// ================= the database builds itself =================
+let r = await call("POST", "enter", { body: { code: ADMIN } });
+ok("an empty database works on the first request", r.status === 200 && r.d.kind === "admin", r.d);
+let t = await sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+ok("every table was created", t.map((x) => x.name).join(",") === "admins,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,solves,teams", t.map((x) => x.name).join(","));
+t = await sql("SELECT v FROM config WHERE k = 'schema'");
+ok("the schema version is recorded", t.length === 1 && Number(t[0].v) >= 4, t);
+t = await sql("SELECT v FROM config WHERE k = 'event'");
+ok("a default event row is seeded", t.length === 1 && JSON.parse(t[0].v).name === "South CTA CTF");
+
+// ================= people =================
+const T = [];
+for (const name of ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]) T.push((await admin("admin/team/add", { name })).d.team);
+const [A, B, C, D, E] = T;
+const dash = (await admin("admin/dashboard/add", { name: "Wall" })).d.dashboard;
+await admin("admin/config", CONFIG);
+
+// ================= answers =================
+const cMulti = await addChal({ title: "Two answers", category: "Flags", points: 10, flag: "flag{one}\n  flag{two}  \n\n" });
+r = await adminGet("admin/state");
+ok("answers are stored one per line, trimmed, blanks dropped", r.d.challenges.find((c) => c.id === cMulti).flag === "flag{one}\nflag{two}");
+ok("first answer accepted", (await submit(A.code, cMulti, "flag{one}")).d.ok === true);
+ok("second answer accepted", (await submit(B.code, cMulti, "FLAG{TWO}")).d.ok === true);
+ok("both lines joined is not an answer", (await submit(C.code, cMulti, "flag{one}\nflag{two}")).d.ok === false);
+ok("a near miss is refused", (await submit(C.code, cMulti, "flag{three}")).d.ok === false);
+
+const cCase = await addChal({ title: "Exact case", category: "Flags", points: 10, flag: "CaSe", ignoreCase: false });
+ok("case matters when asked to", (await submit(A.code, cCase, "case")).d.ok === false && (await submit(A.code, cCase, "CaSe")).d.ok === true);
+
+const cRe = await addChal({ title: "Pattern", category: "Flags", points: 10, flag: "re: flag\\{[0-9]{3}-ok\\}", ignoreCase: false });
+ok("a pattern accepts what it describes", (await submit(A.code, cRe, "flag{123-ok}")).d.ok === true);
+ok("a pattern must match the whole answer", (await submit(B.code, cRe, "xxflag{123-ok}xx")).d.ok === false);
+ok("a case-sensitive pattern stays case-sensitive", (await submit(B.code, cRe, "FLAG{123-ok}")).d.ok === false);
+const cRe2 = await addChal({ title: "Loose pattern", category: "Flags", points: 10, flag: "re:paris|lutetia\nexact one" });
+ok("a pattern follows ignoreCase", (await submit(A.code, cRe2, "PARIS")).d.ok === true);
+ok("alternation cannot be widened by anchoring tricks", (await submit(B.code, cRe2, "parisxx")).d.ok === false);
+ok("plain answers sit beside patterns", (await submit(B.code, cRe2, "Exact One")).d.ok === true);
+
+r = await admin("admin/challenge/add", { title: "Bad 1", flag: "re:" });
+ok("an empty pattern is refused", r.status === 400 && /re:/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 2", flag: "re:[abc" });
+ok("an invalid pattern is refused", r.status === 400 && /not valid/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 3", flag: "re:(a+)+b" });
+ok("a pattern that can hang is refused", r.status === 400 && /repeat/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 4", flag: "re:(x*)*" });
+ok("and its star form", r.status === 400);
+r = await admin("admin/challenge/add", { title: "Bad 5", flag: "re:" + "a".repeat(201) });
+ok("an overlong pattern is refused", r.status === 400);
+ok("none of the refused ones were stored", (await sql("SELECT COUNT(*) AS n FROM challenges WHERE title LIKE 'Bad %'"))[0].n === 0);
+
+const cLen = await addChal({ title: "Wrapped", category: "Flags", points: 10, flag: "sctf{in_the_box}", lenient: true });
+ok("lenient: the inside alone is accepted", (await submit(A.code, cLen, "in_the_box")).d.ok === true);
+ok("lenient: the full form still works", (await submit(B.code, cLen, "sctf{in_the_box}")).d.ok === true);
+ok("lenient: a different wrapper around the right inside is refused", (await submit(C.code, cLen, "other{in_the_box}")).d.ok === false);
+const cLen2 = await addChal({ title: "Bare", category: "Flags", points: 10, flag: "plainanswer", lenient: true });
+ok("lenient: a wrapper around a bare answer is accepted", (await submit(A.code, cLen2, "flag{plainanswer}")).d.ok === true);
+const cStrict = await addChal({ title: "Strict", category: "Flags", points: 10, flag: "sctf{strict}" });
+ok("not lenient: the inside alone is refused", (await submit(A.code, cStrict, "strict")).d.ok === false);
+
+r = await admin("admin/challenge/add", { title: "No flag" });
+ok("a challenge needs a flag unless it is one-click", r.status === 400);
+r = await admin("admin/challenge/add", { title: "", flag: "x" });
+ok("a challenge needs a title", r.status === 400);
+r = await admin("admin/challenge/add", { title: "Bad 6", flag: Array.from({ length: 40 }, (_, i) => "answer-number-" + i + "-" + "z".repeat(40)).join("\n") });
+ok("too many answers is refused, not silently cut", r.status === 400 && /too many answers/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Bad 7", flag: "y".repeat(201) });
+ok("an answer nobody could type is refused, not silently cut", r.status === 400 && /200 characters/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Longest", flag: "y".repeat(200) });
+ok("an answer of exactly the limit works", r.d.ok && (await submit(E.code, r.d.id, "y".repeat(200))).d.ok === true);
+await admin("admin/challenge/delete", { id: r.d.id });
+ok("still none of the refused ones were stored", (await sql("SELECT COUNT(*) AS n FROM challenges WHERE title LIKE 'Bad %'"))[0].n === 0);
+
+// editing keeps what it is not told to change
+await admin("admin/challenge/update", { id: cStrict, visible: false });
+r = await adminGet("admin/state");
+let row = r.d.challenges.find((c) => c.id === cStrict);
+ok("an edit that sends one field keeps the rest", row.visible === 0 && row.title === "Strict" && row.flag === "sctf{strict}" && row.points === 10 && row.category === "Flags", row);
+await admin("admin/challenge/update", { id: cStrict, visible: true, flag: "", title: "Strict 2" });
+row = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cStrict);
+ok("an edit with an empty flag keeps the stored flag", row.flag === "sctf{strict}" && row.title === "Strict 2");
+r = await admin("admin/challenge/update", { id: cStrict, title: "   " });
+ok("an edit cannot blank the title", r.status === 400);
+r = await admin("admin/challenge/update", { id: "nope", title: "x" });
+ok("editing a missing challenge is a 404", r.status === 404);
+
+// ================= fields, links, and what a team can see =================
+const cMeta = await addChal({
+  title: "Meta", category: "Web", points: 50, flag: "sctf{meta-secret-answer}", difficulty: "Hard", author: "Ms. Rivera", sort: 3,
+  description: "Line one\r\nLine two\u0000\u0007",
+  links: [{ label: "The site", url: "https://example.com/a?b=1" }, { label: "bad", url: "javascript:alert(1)" }, { label: "plain http", url: "http://example.com" },
+          { url: "https://no-label.example/path" }, { label: "data", url: "data:text/html,x" }, "nonsense", { label: "spacey", url: "https://a b.example" }],
+});
+let s = await state(A.code);
+let m = s.challenges.find((c) => c.id === cMeta);
+ok("difficulty, author and sort reach the team", m.difficulty === "Hard" && m.author === "Ms. Rivera" && m.sort === 3, m);
+ok("description keeps its line breaks and loses control characters", m.description === "Line one\nLine two", JSON.stringify(m.description));
+ok("only https links are kept", m.links.length === 2 && m.links.every((l) => /^https:\/\//.test(l.url)), m.links);
+ok("a link without a label gets one", m.links[1].label === "no-label.example/path", m.links[1]);
+const teamJson = JSON.stringify(s);
+ok("no flag is anywhere in what a team is sent", !/meta-secret-answer|in_the_box|plainanswer|flag\{one\}|lutetia/.test(teamJson));
+ok("no flag settings are sent either", !("flag" in m) && !("ignoreCase" in m) && !("lenient" in m) && !("visible" in m) && !("decay" in m) && !("minPoints" in m), Object.keys(m));
+ok("no codes are anywhere in what a team is sent", !T.some((x) => x.id !== A.id && teamJson.includes(x.code)) && !teamJson.includes(dash.code));
+const dj = JSON.stringify(await state(dash.code));
+ok("a dashboard is sent no flags and no codes", !/meta-secret-answer|in_the_box/.test(dj) && !T.some((x) => dj.includes(x.code)));
+ok("a dashboard gets no private parts", !("mine" in JSON.parse(dj)) && !("myHints" in JSON.parse(dj)) && !("myAttempts" in JSON.parse(dj)));
+
+// ================= body limits per route =================
+r = await call("POST", "enter", { body: { code: "x".repeat(20_000) } });
+ok("ordinary routes still cap the body at 16 KB", r.status === 413);
+r = await admin("admin/challenge/add", { title: "Big text", flag: "x", description: "d".repeat(50_000) });
+ok("a challenge may carry a long description", r.status === 200);
+row = (await adminGet("admin/state")).d.challenges.find((c) => c.id === r.d.id);
+ok("which is cut at 8000 characters", row.description.length === 8000);
+await admin("admin/challenge/delete", { id: r.d.id });
+r = await admin("admin/challenge/add", { title: "Too big", flag: "x", description: "d".repeat(100_000) });
+ok("but not an unbounded one", r.status === 413);
+r = await admin("admin/team/add", { name: "x".repeat(20_000) });
+ok("the larger limit does not leak to other admin routes", r.status === 413);
+
+// ================= timed release =================
+const soon = Date.now() + 3600_000;
+const cTimed = await addChal({ title: "Later", category: "Timed", points: 30, flag: "sctf{later}", opensAt: soon, description: "secret until it opens" });
+s = await state(A.code);
+ok("a challenge that has not opened is not on the board", !s.challenges.some((c) => c.id === cTimed));
+ok("its text is nowhere in the reply", !JSON.stringify(s).includes("secret until it opens"));
+ok("the board says one more is coming, and when", s.upcoming.count === 1 && s.upcoming.nextAt === soon, s.upcoming);
+r = await submit(A.code, cTimed, "sctf{later}");
+ok("it cannot be solved early, even with the right flag and its id", r.status === 404 && r.d.ok === false, r.d);
+ok("and no solve was recorded", (await sql(`SELECT COUNT(*) AS n FROM solves WHERE challenge_id = '${cTimed}'`))[0].n === 0);
+await admin("admin/challenge/update", { id: cTimed, opensAt: Date.now() - 1000 });
+s = await state(A.code);
+ok("once its time passes it appears", s.challenges.some((c) => c.id === cTimed) && s.upcoming.count === 0);
+ok("and can be solved", (await submit(A.code, cTimed, "sctf{later}")).d.ok === true);
+
+// a challenge that opens by the clock appears with nothing written in between
+const cClock = await addChal({ title: "By the clock", category: "Timed", points: 5, flag: "sctf{clock}", opensAt: Date.now() + 600 });
+s = await state(B.code);
+ok("a challenge due in a moment is not there yet", !s.challenges.some((c) => c.id === cClock) && s.upcoming.count === 1);
+await new Promise((res) => setTimeout(res, 750));
+s = await state(B.code);
+ok("and is there once its time comes, though nothing was written", s.challenges.some((c) => c.id === cClock) && s.upcoming.count === 0);
+await admin("admin/challenge/delete", { id: cClock });
+
+// event start
+const startsAt = Date.now() + 3600_000;
+await admin("admin/config", { ...CONFIG, startsAt });
+s = await state(B.code);
+ok("before the start no challenge is sent to anyone", s.challenges.length === 0 && s.config.startsAt === startsAt, s.challenges.length);
+ok("teams are still listed before the start", s.teams.length === 5);
+r = await submit(B.code, cTimed, "sctf{later}");
+ok("nothing can be solved before the start", r.status === 400 && /not started/.test(r.d.reason), r.d);
+r = await admin("admin/config", { name: "Test CTF", open: true, renames: true, freeze: false, endsAt: 0 });
+ok("a settings save from an older page keeps the start time", r.d.config.startsAt === startsAt, r.d.config);
+await admin("admin/config", { ...CONFIG, startsAt: 0 });
+s = await state(B.code);
+ok("clearing the start time opens the board", s.challenges.length > 0 && s.config.startsAt === 0);
+
+// ================= locked behind another =================
+const cGate = await addChal({ title: "Door", category: "Chain", points: 10, flag: "sctf{door}" });
+const cBehind = await addChal({ title: "Room", category: "Chain", points: 20, flag: "sctf{room}", requires: cGate, description: "the room text nobody should read early",
+  links: [{ label: "room link", url: "https://room.example/secret-path" }], hints: [{ body: "room hint body", cost: 0 }] });
+s = await state(C.code);
+m = s.challenges.find((c) => c.id === cBehind);
+ok("a locked challenge shows its title and what it needs", m && m.title === "Room" && m.requires === cGate && !m.open, m);
+ok("but none of its text, links or hints", m.description === "" && m.links.length === 0 && m.hints.length === 0 && m.files.length === 0, m);
+ok("the locked text is nowhere in the reply", !/nobody should read early|secret-path|room hint body/.test(JSON.stringify(s)));
+r = await submit(C.code, cBehind, "sctf{room}");
+ok("the right flag for a locked challenge is refused", r.status === 403 && /Door/.test(r.d.reason), r.d);
+ok("and that try was not logged as a wrong guess", (await sql(`SELECT COUNT(*) AS n FROM attempts WHERE challenge_id = '${cBehind}'`))[0].n === 0);
+const roomHint = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cBehind).hints[0].id;
+r = await call("POST", "hint", { body: { code: C.code, hintId: roomHint } });
+ok("a locked challenge's hint cannot be opened", r.status === 403, r.d);
+ok("the dashboard never gets the locked text", !/nobody should read early/.test(JSON.stringify(await state(dash.code))));
+r = await submit(C.code, cGate, "sctf{door}");
+ok("solving the door", r.d.ok === true);
+m = r.d.state.challenges.find((c) => c.id === cBehind);
+ok("the reply to the solve already carries the room", m.open === 1 && /nobody should read early/.test(m.description) && m.links.length === 1 && m.hints.length === 1, m);
+s = await state(D.code);
+ok("another team still sees it locked", s.challenges.find((c) => c.id === cBehind).description === "");
+ok("the unlocked team can solve it", (await submit(C.code, cBehind, "sctf{room}")).d.ok === true);
+
+r = await admin("admin/challenge/update", { id: cGate, requires: cGate });
+ok("a challenge cannot sit behind itself", r.status === 400 && /itself/.test(r.d.reason));
+r = await admin("admin/challenge/update", { id: cGate, requires: cBehind });
+ok("two challenges cannot lock each other", r.status === 400 && /lock each other/.test(r.d.reason), r.d);
+const cThird = await addChal({ title: "Vault", category: "Chain", points: 30, flag: "sctf{vault}", requires: cBehind });
+r = await admin("admin/challenge/update", { id: cGate, requires: cThird });
+ok("nor can a longer chain loop back", r.status === 400 && /lock each other/.test(r.d.reason), r.d);
+r = await admin("admin/challenge/add", { title: "Orphan", flag: "x", requires: "no-such-id" });
+ok("sitting behind a missing challenge is refused", r.status === 400);
+r = await admin("admin/challenge/update", { id: cThird, requires: "no-such-id" });
+ok("on edit too", r.status === 400);
+// hiding the door opens what is behind it
+await admin("admin/challenge/update", { id: cGate, visible: false });
+s = await state(D.code);
+m = s.challenges.find((c) => c.id === cBehind);
+ok("when the door is hidden, the room is simply open", m.requires === "" && /nobody should read early/.test(m.description), m);
+ok("and can be solved without it", (await submit(D.code, cBehind, "sctf{room}")).d.ok === true);
+await admin("admin/challenge/update", { id: cGate, visible: true });
+// deleting the door frees what is behind it
+await admin("admin/challenge/delete", { id: cGate });
+row = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cBehind);
+ok("deleting the door clears the lock on the room", row.requires === "");
+
+// ================= limited guesses =================
+const cCap = await addChal({ title: "Three tries", category: "Limits", points: 10, flag: "sctf{cap}", maxAttempts: 3 });
+s = await state(A.code);
+ok("the limit is shown to teams", s.challenges.find((c) => c.id === cCap).maxAttempts === 3 && s.myAttempts && (s.myAttempts[cCap] || 0) === 0, s.myAttempts);
+r = await submit(A.code, cCap, "wrong1");
+ok("a wrong guess says how many are left", r.d.ok === false && r.d.left === 2 && /2 guesses left/.test(r.d.reason), r.d);
+r = await submit(A.code, cCap, "wrong2");
+ok("singular when one is left", r.d.left === 1 && /1 guess left/.test(r.d.reason), r.d);
+r = await submit(A.code, cCap, "wrong3");
+ok("the last one says so", r.d.left === 0 && /last guess/.test(r.d.reason), r.d);
+r = await submit(A.code, cCap, "sctf{cap}");
+ok("after that even the right flag is refused", r.status === 429 && /No guesses left/.test(r.d.reason), r.d);
+ok("and nothing was scored", (await sql(`SELECT COUNT(*) AS n FROM solves WHERE challenge_id = '${cCap}'`))[0].n === 0);
+s = await state(A.code);
+ok("the team's count of used guesses is in its state", s.myAttempts[cCap] === 3, s.myAttempts);
+ok("another team's count is not", !("attempts" in s) && Object.keys(s.myAttempts).every((k) => typeof s.myAttempts[k] === "number"));
+r = await submit(B.code, cCap, "sctf{cap}");
+ok("a right first guess scores and uses none", r.d.ok === true && (await sql(`SELECT COUNT(*) AS n FROM attempts WHERE challenge_id = '${cCap}' AND team_id = '${B.id}'`))[0].n === 0);
+// a burst of parallel wrong guesses cannot exceed the cap
+const burst = await Promise.all(Array.from({ length: 12 }, (_, i) => submit(C.code, cCap, "burst" + i)));
+const checked = burst.filter((x) => x.status === 200 && x.d.ok === false).length;
+ok("a parallel burst gets exactly the allowed number of guesses checked", checked === 3 && (await sql(`SELECT COUNT(*) AS n FROM attempts WHERE challenge_id = '${cCap}' AND team_id = '${C.id}'`))[0].n === 3, { checked });
+r = await admin("admin/challenge/update", { id: cCap, maxAttempts: 0 });
+ok("lifting the limit lets the team try again (the per-minute limit still applies)", [200, 429].includes((await submit(A.code, cCap, "sctf{cap}")).status));
+
+// ================= what guessing costs the database =================
+{
+  const cost = async () => { const [q, t] = (await (await fetch(base + "/__queries")).text()).split(" ").map(Number); return { q, t }; };
+  const tok = (await call("POST", "enter", { body: { code: E.code } })).d.token;
+  const poll = () => call("GET", "state", { headers: { "x-code": E.code, "x-token": tok } });
+  const cFree = await addChal({ title: "Guess away", category: "Limits", points: 1, flag: "sctf{free}" });
+  await poll(); await poll();
+  await submit(E.code, cFree, "nope");
+  let k0 = await cost(); await poll(); let k1 = await cost();
+  ok("a wrong guess where guesses are unlimited does not make anyone's board rebuild", k1.t - k0.t === 1, `trips=${k1.t - k0.t}`);
+  await admin("admin/challenge/update", { id: cCap, maxAttempts: 9 });
+  await poll();
+  const before = (await poll()).d.myAttempts[cCap] || 0;
+  await submit(E.code, cCap, "nope again");
+  const after = (await poll()).d.myAttempts[cCap] || 0;
+  ok("a wrong guess where guesses are limited shows in the count on the next poll", after === before + 1, `${before} -> ${after}`);
+  await admin("admin/challenge/update", { id: cCap, maxAttempts: 0 });
+  await admin("admin/challenge/delete", { id: cFree });
+}
+
+// ================= hints =================
+// A hint's cost comes off what that challenge is worth to the team that opened it.
+const cHint = await addChal({ title: "Hinted", category: "Hints", points: 100, flag: "sctf{hinted}",
+  hints: [{ body: "First nudge: look at the header.", cost: 0 }, { body: "Second nudge: it is base64.", cost: 15 }, { body: "   ", cost: 5 }] });
+let hinted = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cHint);
+ok("blank hints are dropped, order kept", hinted.hints.length === 2 && /header/.test(hinted.hints[0].body) && hinted.hints[1].cost === 15, hinted.hints);
+const [h1, h2] = hinted.hints.map((h) => h.id);
+s = await state(A.code);
+m = s.challenges.find((c) => c.id === cHint);
+ok("a team sees that hints exist and what they cost, not what they say", m.hints.length === 2 && m.hints[1].cost === 15 && !("body" in m.hints[0]) && !/base64|header/.test(JSON.stringify(s)), m.hints);
+r = await call("POST", "hint", { body: { code: A.code, hintId: h1 } });
+ok("a free hint opens and costs nothing", r.d.ok && /header/.test(r.d.body) && r.d.cost === 0, r.d);
+r = await call("POST", "hint", { body: { code: A.code, hintId: h2 } });
+ok("a priced hint opens and says what it cost", r.d.ok && /base64/.test(r.d.body) && r.d.cost === 15, r.d);
+ok("the reply's state already shows what the team has spent on that challenge", r.d.state.mySpent && r.d.state.mySpent[cHint] === 15, r.d.state.mySpent);
+ok("and the hint text for this team", r.d.state.myHints[h2] && /base64/.test(r.d.state.myHints[h2]) && /header/.test(r.d.state.myHints[h1]));
+r = await call("POST", "hint", { body: { code: A.code, hintId: h2 } });
+ok("opening it again is free", r.d.ok && r.d.cost === 0 && r.d.state.mySpent[cHint] === 15);
+s = await state(B.code);
+ok("another team learns nothing of it: not the hint, not that it was opened", (!s.myHints || !s.myHints[h2]) && (!s.mySpent || !s.mySpent[cHint]) && !/base64/.test(JSON.stringify(s)) && !("penalties" in s));
+const many = await Promise.all(Array.from({ length: 8 }, () => call("POST", "hint", { body: { code: B.code, hintId: h2 } })));
+ok("opening one hint many times at once records it once", many.every((x) => x.d.ok) && (await sql(`SELECT COUNT(*) AS n FROM hint_unlocks WHERE team_id = '${B.id}' AND hint_id = '${h2}'`))[0].n === 1);
+s = await state(B.code);
+ok("and charges once", s.mySpent[cHint] === 15, s.mySpent);
+r = await call("POST", "hint", { body: { code: dash.code, hintId: h1 } });
+ok("a dashboard cannot open hints", r.status === 403);
+r = await call("POST", "hint", { body: { code: C.code, hintId: "nope" } });
+ok("an unknown hint is a 404", r.status === 404);
+r = await call("POST", "hint", { body: { code: C.code } });
+ok("a hint request needs a hint", r.status === 400);
+// what the hint does to the score
+r = await submit(C.code, cHint, "sctf{hinted}");
+ok("a team that used no hints gets the full value", r.d.ok && r.d.points === 100, r.d.points);
+r = await call("POST", "hint", { body: { code: C.code, hintId: h2 } });
+ok("after solving, a hint is free to read and takes nothing back", r.d.ok && r.d.cost === 0 && r.d.state.mine.find((x) => x.chalId === cHint).points === 100, r.d.state && r.d.state.mine);
+r = await submit(A.code, cHint, "sctf{hinted}");
+ok("a team that paid for a hint gets the value less the hint", r.d.ok && r.d.points === 85, r.d.points);
+s = await state(dash.code);
+ok("the board shows each team's own value for the same challenge", s.solves.find((x) => x.chalId === cHint && x.teamId === A.id).points === 85 && s.solves.find((x) => x.chalId === cHint && x.teamId === C.id).points === 100);
+ok("admin state agrees", (await adminGet("admin/state")).d.solves.find((x) => x.chalId === cHint && x.teamId === A.id).points === 85);
+// a hint dearer than the challenge cannot take a team below zero for it
+const cCheap = await addChal({ title: "Cheap", category: "Hints", points: 5, flag: "sctf{cheap}", hints: [{ body: "pricey", cost: 50 }] });
+const hCheap = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cCheap).hints[0].id;
+await call("POST", "hint", { body: { code: D.code, hintId: hCheap } });
+r = await submit(D.code, cCheap, "sctf{cheap}");
+ok("a hint that costs more than the challenge leaves it worth zero, never less", r.d.ok && r.d.points === 0, r.d.points);
+// closed event
+await admin("admin/config", { ...CONFIG, open: false });
+r = await call("POST", "hint", { body: { code: E.code, hintId: h2 } });
+ok("hints cannot be bought while submissions are closed", r.status === 400, r.d);
+r = await call("POST", "hint", { body: { code: B.code, hintId: h2 } });
+ok("but one already opened can be read again", r.d.ok === true);
+await admin("admin/config", CONFIG);
+// editing hints
+await admin("admin/challenge/update", { id: cHint, hints: [{ id: h2, body: "Second nudge, reworded.", cost: 20 }, { body: "A brand new hint", cost: 1 }] });
+hinted = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cHint);
+ok("an edited hint keeps its id, a new one gets one, a dropped one is gone", hinted.hints.length === 2 && hinted.hints[0].id === h2 && hinted.hints[0].cost === 20 && hinted.hints[1].id !== h1, hinted.hints);
+s = await state(A.code);
+ok("a team keeps a hint it opened, with the new wording, at the price it paid", /reworded/.test(s.myHints[h2]) && s.mySpent[cHint] === 15 && s.mine.find((x) => x.chalId === cHint).points === 85, s.mySpent);
+ok("the dropped hint is gone from the team's list", !(h1 in s.myHints));
+await admin("admin/challenge/update", { id: cHint, title: "Hinted!" });
+hinted = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cHint);
+ok("an edit that does not mention hints leaves them alone", hinted.hints.length === 2);
+r = await admin("admin/challenge/update", { id: cHint, hints: Array.from({ length: 7 }, (_, i) => ({ body: "h" + i })) });
+ok("more than six hints is refused", r.status === 400);
+r = await admin("admin/challenge/update", { id: cHint, hints: "nope" });
+ok("hints must be a list", r.status === 400);
+// refund
+r = await admin("admin/unlock/refund", { teamId: A.id, hintId: h2 });
+s = await state(A.code);
+ok("a refund gives the points back and keeps the hint open", r.d.ok && !s.mySpent[cHint] && s.mine.find((x) => x.chalId === cHint).points === 100 && /reworded/.test(s.myHints[h2]), s.mine);
+// removing a priced hint gives everyone back what it cost
+r = await submit(B.code, cHint, "sctf{hinted}");
+ok("a second team that paid scores less too", r.d.points === 85, r.d.points);
+await admin("admin/challenge/update", { id: cHint, hints: [] });
+s = await state(B.code);
+ok("removing a hint gives back what it cost", s.mine.find((x) => x.chalId === cHint).points === 100 && (await sql("SELECT COUNT(*) AS n FROM hint_unlocks WHERE challenge_id = '" + cHint + "'"))[0].n === 0, s.mine);
+ok("admin state lists who opened what", Array.isArray((await adminGet("admin/state")).d.unlocks));
+
+// ================= first blood =================
+await admin("admin/config", { ...CONFIG, firstBlood: 7 });
+const cFb = await addChal({ title: "Race", category: "Blood", points: 40, flag: "sctf{race}" });
+r = await submit(A.code, cFb, "sctf{race}");
+ok("the first solver gets the bonus", r.d.ok && r.d.points === 47, r.d.points);
+r = await submit(B.code, cFb, "sctf{race}");
+ok("the second does not", r.d.ok && r.d.points === 40, r.d.points);
+const cFb2 = await addChal({ title: "Photo finish", category: "Blood", points: 40, flag: "sctf{photo}" });
+const race = await Promise.all([A, B, C, D, E].map((x) => submit(x.code, cFb2, "sctf{photo}")));
+const bonuses = await sql(`SELECT bonus FROM solves WHERE challenge_id = '${cFb2}'`);
+ok("five teams landing together: all score, exactly one gets the bonus", race.every((x) => x.d.ok) && bonuses.length === 5 && bonuses.filter((b) => b.bonus === 7).length === 1, bonuses);
+r = await admin("admin/config", { name: "Test CTF", open: true, renames: true, freeze: false, endsAt: 0 });
+ok("a settings save from an older page keeps the bonus", r.d.config.firstBlood === 7);
+s = await state(dash.code);
+ok("the shared list carries the bonus inside the points", s.solves.find((x) => x.chalId === cFb && x.teamId === A.id).points === 47);
+await admin("admin/solve/add", { teamId: C.id, challengeId: cFb });
+ok("a solve given by hand carries no bonus", (await sql(`SELECT bonus FROM solves WHERE challenge_id = '${cFb}' AND team_id = '${C.id}'`))[0].bonus === 0);
+await admin("admin/config", { ...CONFIG, firstBlood: 0 });
+
+// ================= decaying value =================
+const cDyn = await addChal({ title: "Shrinking", category: "Dynamic", points: 100, minPoints: 20, decay: 4, flag: "sctf{dyn}" });
+s = await state(A.code);
+ok("a decaying challenge is marked and starts at full value", s.challenges.find((c) => c.id === cDyn).dynamic === 1 && s.challenges.find((c) => c.id === cDyn).points === 100);
+r = await submit(A.code, cDyn, "sctf{dyn}");
+ok("the first solver sees the full value", r.d.points === 100, r.d.points);
+r = await submit(B.code, cDyn, "sctf{dyn}");
+ok("the second solve lowers it for both", r.d.points === 92 && r.d.state.solves.filter((x) => x.chalId === cDyn).every((x) => x.points === 92), r.d.points);
+await submit(C.code, cDyn, "sctf{dyn}");
+r = await submit(D.code, cDyn, "sctf{dyn}");
+ok("at the stated number of solves it is at the floor", r.d.points === 20 && r.d.state.solves.filter((x) => x.chalId === cDyn).every((x) => x.points === 20), r.d.points);
+r = await submit(E.code, cDyn, "sctf{dyn}");
+ok("and it never goes below the floor", r.d.points === 20);
+s = await state(dash.code);
+ok("the board shows the floor as the value now", s.challenges.find((c) => c.id === cDyn).points === 20);
+await admin("admin/solve/delete", { teamId: E.id, challengeId: cDyn });
+await admin("admin/solve/delete", { teamId: D.id, challengeId: cDyn });
+await admin("admin/solve/delete", { teamId: C.id, challengeId: cDyn });
+s = await state(dash.code);
+ok("taking solves away raises it again for those who remain", s.solves.filter((x) => x.chalId === cDyn).every((x) => x.points === 92) && s.challenges.find((c) => c.id === cDyn).points === 65, s.solves.filter((x) => x.chalId === cDyn));
+ok("admin state agrees with the board", (await adminGet("admin/state")).d.solves.filter((x) => x.chalId === cDyn).every((x) => x.points === 92));
+await admin("admin/challenge/update", { id: cDyn, visible: false });
+s = await state(dash.code);
+ok("hiding a decaying challenge does not change what its solves are worth", s.solves.filter((x) => x.chalId === cDyn).every((x) => x.points === 92));
+await admin("admin/challenge/update", { id: cDyn, visible: true });
+r = await admin("admin/challenge/update", { id: cDyn, minPoints: 500 });
+row = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cDyn);
+ok("the floor cannot exceed the value", row.minPoints === 100, row.minPoints);
+
+// freeze and decaying value together
+const cDyn2 = await addChal({ title: "Frozen shrink", category: "Dynamic", points: 100, minPoints: 10, decay: 3, flag: "sctf{dyn2}" });
+await submit(A.code, cDyn2, "sctf{dyn2}");
+await new Promise((res) => setTimeout(res, 20));
+await admin("admin/config", { ...CONFIG, freeze: true });
+await new Promise((res) => setTimeout(res, 20));
+r = await submit(B.code, cDyn2, "sctf{dyn2}");
+ok("during a freeze a team still learns its own score", r.d.ok && r.d.state.mine.some((x) => x.chalId === cDyn2), r.d.state && r.d.state.mine);
+s = await state(dash.code);
+ok("the frozen board does not move", s.solves.filter((x) => x.chalId === cDyn2).length === 1 && s.solves.find((x) => x.chalId === cDyn2).points === 100);
+r = await call("POST", "hint", { body: { code: E.code, hintId: "nope" } });
+await admin("admin/config", CONFIG);
+s = await state(dash.code);
+ok("thawing shows the real values", s.solves.filter((x) => x.chalId === cDyn2).length === 2 && s.solves.filter((x) => x.chalId === cDyn2).every((x) => x.points === 78), s.solves.filter((x) => x.chalId === cDyn2));
+
+// ================= files =================
+const cFile = await addChal({ title: "With a file", category: "Files", points: 10, flag: "sctf{file}" });
+const bytes = new Uint8Array(3000); for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 7 + 3) % 256;
+r = await admin("admin/file/add", { challengeId: cFile, name: "capture.pcap", data: b64(bytes) });
+ok("a file can be attached", r.d.ok && r.d.file.size === 3000 && r.d.file.name === "capture.pcap", r.d);
+const fileId = r.d.file.id;
+s = await state(A.code);
+m = s.challenges.find((c) => c.id === cFile);
+ok("a team sees the file's name and size, not its content", m.files.length === 1 && m.files[0].id === fileId && m.files[0].size === 3000 && !("data" in m.files[0]), m.files);
+r = await call("GET", "file/" + fileId, { headers: { "x-code": A.code } });
+let got = r.d && r.d.data ? new Uint8Array(Buffer.from(r.d.data, "base64")) : new Uint8Array(0);
+ok("a team downloads exactly the bytes that were uploaded", r.status === 200 && r.d.ok && r.d.name === "capture.pcap" && r.d.size === 3000 && got.length === 3000 && got.every((v, i) => v === bytes[i]));
+ok("it travels as JSON a browser will neither run nor store", /^application\/json/.test(r.headers.get("content-type")) && r.headers.get("x-content-type-options") === "nosniff" && /no-store/.test(r.headers.get("cache-control") || ""), [...r.headers]);
+r = await call("GET", "file/" + fileId);
+ok("no code, no file", r.status === 403 && !("data" in r.d));
+r = await call("GET", "file/" + fileId, { headers: { "x-code": dash.code } });
+ok("a dashboard code cannot download", r.status === 403 && !("data" in r.d));
+r = await call("GET", "file/" + fileId, { headers: { "x-admin-key": ADMIN } });
+ok("an organiser can download", r.status === 200 && Buffer.from(r.d.data, "base64").length === 3000);
+r = await call("GET", "file/" + fileId, { headers: { "x-admin-key": "wrong key" } });
+ok("a wrong admin code cannot", r.status === 401);
+r = await call("GET", "file/nope", { headers: { "x-code": A.code } });
+ok("an unknown file is a 404", r.status === 404);
+r = await admin("admin/file/add", { challengeId: cFile, name: "../../<script>alert(1)</script>\".html\r\nSet-Cookie: x=1", data: b64("hi") });
+ok("an awkward name is accepted and made safe as it is stored", r.d.ok && /^[A-Za-z0-9_][A-Za-z0-9._ -]*$/.test(r.d.file.name) && !/[<>"\r\n\/\\]/.test(r.d.file.name), r.d);
+const awkward = r.d.file.id;
+r = await call("GET", "file/" + awkward, { headers: { "x-code": A.code } });
+ok("and that is the name the download carries", r.status === 200 && /^[A-Za-z0-9_][A-Za-z0-9._ -]*$/.test(r.d.name) && Buffer.from(r.d.data, "base64").toString() === "hi" && !r.headers.get("set-cookie"), r.d && r.d.name);
+await admin("admin/file/delete", { id: awkward });
+r = await admin("admin/file/add", { challengeId: cFile, name: "bad.bin", data: "this is not base64!!" });
+ok("data that is not base64 is refused", r.status === 400);
+r = await admin("admin/file/add", { challengeId: cFile, name: "bad2.bin", data: 'QUJD","ok":false,"x":"QUJD' });
+ok("data that tries to break out of the reply is refused", r.status === 400);
+r = await admin("admin/file/add", { challengeId: cFile, name: "bad3.bin", data: "QU=DQUJD" });
+ok("padding in the middle is refused", r.status === 400);
+r = await admin("admin/file/add", { challengeId: cFile, name: "empty.bin", data: "" });
+ok("an empty file is refused", r.status === 400);
+r = await admin("admin/file/add", { challengeId: "nope", name: "x.bin", data: b64("x") });
+ok("a file for a missing challenge is refused", r.status === 404);
+r = await admin("admin/file/add", { challengeId: cFile, name: "big.bin", data: b64(new Uint8Array(1_000_001)) });
+ok("a file over 1 MB is refused", r.status === 413, r.status);
+r = await admin("admin/file/add", { challengeId: cFile, name: "max.bin", data: b64(new Uint8Array(1_000_000).fill(65)) });
+ok("a file of exactly 1 MB is accepted", r.d && r.d.ok && r.d.file.size === 1_000_000, r.status);
+const big = r.d.file.id;
+r = await call("GET", "file/" + big, { headers: { "x-code": A.code } });
+ok("and comes back whole", r.status === 200 && Buffer.from(r.d.data, "base64").length === 1_000_000);
+await admin("admin/file/delete", { id: big });
+r = await call("POST", "admin/file/add", { body: { challengeId: cFile, name: "x.bin", data: b64("x") }, headers: { "x-admin-key": A.code } });
+ok("a team cannot attach files", r.status === 401);
+for (let i = 0; i < 4; i++) await admin("admin/file/add", { challengeId: cFile, name: `f${i}.txt`, data: b64("file " + i) });
+r = await admin("admin/file/add", { challengeId: cFile, name: "sixth.txt", data: b64("six") });
+ok("a sixth file on one challenge is refused", r.status === 400 && (await sql(`SELECT COUNT(*) AS n FROM files WHERE challenge_id = '${cFile}'`))[0].n === 5, r.d);
+ok("admin state lists files without their content", (await adminGet("admin/state")).d.challenges.find((c) => c.id === cFile).files.length === 5 && !JSON.stringify((await adminGet("admin/state")).d).includes(b64(bytes).slice(0, 80)));
+ok("the board never carries file content either", !JSON.stringify(await state(A.code)).includes(b64(bytes).slice(0, 80)));
+// a locked challenge's file
+const cFileGate = await addChal({ title: "File door", category: "Files", points: 5, flag: "sctf{fd}" });
+const cFileBehind = await addChal({ title: "File room", category: "Files", points: 5, flag: "sctf{fr}", requires: cFileGate });
+r = await admin("admin/file/add", { challengeId: cFileBehind, name: "locked.txt", data: b64("locked content") });
+const lockedFile = r.d.file.id;
+r = await call("GET", "file/" + lockedFile, { headers: { "x-code": E.code } });
+ok("a locked challenge's file cannot be downloaded", r.status === 403 && !("data" in r.d));
+await submit(E.code, cFileGate, "sctf{fd}");
+r = await call("GET", "file/" + lockedFile, { headers: { "x-code": E.code } });
+ok("until the team unlocks it", r.status === 200 && Buffer.from(r.d.data, "base64").toString() === "locked content");
+await admin("admin/challenge/update", { id: cFile, visible: false });
+r = await call("GET", "file/" + fileId, { headers: { "x-code": A.code } });
+ok("a hidden challenge's file cannot be downloaded by a team", r.status === 404 && !("data" in r.d));
+await admin("admin/config", { ...CONFIG, startsAt: Date.now() + 3600_000 });
+r = await call("GET", "file/" + lockedFile, { headers: { "x-code": E.code } });
+ok("nor any file before the event starts", r.status === 400 && !("data" in r.d));
+await admin("admin/config", { ...CONFIG, startsAt: 0 });
+await admin("admin/challenge/delete", { id: cFile });
+ok("deleting a challenge deletes its files", (await sql(`SELECT COUNT(*) AS n FROM files WHERE challenge_id = '${cFile}'`))[0].n === 0);
+
+// ================= notes =================
+r = await admin("admin/note/add", { body: "  Lunch is at   noon.\u0007\n Bring your badge. " });
+ok("a note is stored, tidied to one line", r.d.ok && r.d.id > 0);
+s = await state(A.code);
+ok("teams see it", s.notes.length === 1 && s.notes[0].body === "Lunch is at noon. Bring your badge." && s.notes[0].at > 0, s.notes);
+ok("dashboards see it", (await state(dash.code)).notes.length === 1);
+r = await admin("admin/note/add", { body: "" });
+ok("an empty note is refused", r.status === 400);
+r = await admin("admin/note/add", { body: "n".repeat(1000) });
+ok("a long note is cut", r.d.ok && (await sql(`SELECT length(body) AS n FROM notes WHERE id = ${r.d.id}`))[0].n === 280);
+for (let i = 0; i < 6; i++) await admin("admin/note/add", { body: "note " + i });
+s = await state(A.code);
+ok("only the newest five are sent to the room, newest first", s.notes.length === 5 && s.notes[0].body === "note 5", s.notes.map((n) => n.body));
+r = await call("POST", "admin/note/add", { body: { body: "from a team" }, headers: { "x-admin-key": A.code } });
+ok("a team cannot post notes", r.status === 401);
+const firstNote = (await sql("SELECT id FROM notes ORDER BY id ASC LIMIT 1"))[0].id;
+await admin("admin/note/delete", { id: firstNote });
+ok("a note can be deleted", (await sql(`SELECT COUNT(*) AS n FROM notes WHERE id = ${firstNote}`))[0].n === 0);
+ok("admin state lists notes", (await adminGet("admin/state")).d.notes.length >= 5);
+
+// ================= export and import =================
+r = await adminGet("admin/export");
+const exported = r.d;
+ok("export has the expected shape", exported.format === "sctactf-challenges" && exported.version === 1 && Array.isArray(exported.challenges) && exported.challenges.length > 5, Object.keys(exported));
+const eRoom = exported.challenges.find((c) => c.title === "File room");
+ok("a locked challenge names what it sits behind by title", eRoom.requires === "File door", eRoom);
+ok("answers are a list", Array.isArray(exported.challenges.find((c) => c.title === "Two answers").flags) && exported.challenges.find((c) => c.title === "Two answers").flags.length === 2);
+ok("export carries no ids, codes or team data", !/"id"/.test(JSON.stringify(exported)) && !T.some((x) => JSON.stringify(exported).includes(x.code)));
+r = await call("GET", "admin/export", { headers: { "x-admin-key": A.code } });
+ok("a team cannot export", r.status === 401);
+r = await call("GET", "admin/export", { headers: { "x-code": A.code } });
+ok("not with its own header either", r.status === 401);
+
+// importing the same file again changes nothing and keeps solves
+const solvesBefore = (await sql("SELECT COUNT(*) AS n FROM solves"))[0].n;
+const chalsBefore = (await sql("SELECT id, title FROM challenges ORDER BY id"));
+r = await admin("admin/import", exported);
+ok("importing an export of itself updates in place", r.d.ok && r.d.added === 0 && r.d.updated === exported.challenges.length, r.d);
+ok("ids are unchanged, so solves survive", JSON.stringify(await sql("SELECT id, title FROM challenges ORDER BY id")) === JSON.stringify(chalsBefore) && (await sql("SELECT COUNT(*) AS n FROM solves"))[0].n === solvesBefore);
+row = (await adminGet("admin/state")).d.challenges.find((c) => c.title === "File room");
+ok("the lock is re-linked by title", row.requires === (await sql("SELECT id FROM challenges WHERE title = 'File door'"))[0].id);
+const again = (await adminGet("admin/export")).d;
+ok("export, import, export gives the same file", JSON.stringify(again.challenges) === JSON.stringify(exported.challenges));
+
+// a bad entry stops everything
+const before = (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n;
+r = await admin("admin/import", { challenges: [{ title: "Fine one", flags: ["a"] }, { title: "Broken one" }] });
+ok("one bad entry refuses the whole file and names it", r.status === 400 && /Entry 2/.test(r.d.reason) && /Broken one/.test(r.d.reason), r.d);
+ok("and nothing from that file was written", (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n === before);
+r = await admin("admin/import", { challenges: [{ title: "Twin", flags: ["a"] }, { title: "twin", flags: ["b"] }] });
+ok("the same title twice is refused", r.status === 400 && /twice/.test(r.d.reason));
+r = await admin("admin/import", { challenges: [{ title: "Needs ghost", flags: ["a"], requires: "No such title" }] });
+ok("a lock on a title that does not exist is refused", r.status === 400);
+r = await admin("admin/import", { challenges: [{ title: "Self", flags: ["a"], requires: "Self" }] });
+ok("a lock on itself is refused", r.status === 400);
+r = await admin("admin/import", { challenges: [] });
+ok("an empty file is refused", r.status === 400);
+r = await admin("admin/import", { challenges: "nope" });
+ok("a file of the wrong shape is refused", r.status === 400);
+r = await admin("admin/import", { challenges: Array.from({ length: 501 }, (_, i) => ({ title: "c" + i, flags: ["x"] })) });
+ok("more than 500 at once is refused", r.status === 400 && /500/.test(r.d.reason), r.d);
+ok("still nothing written", (await sql("SELECT COUNT(*) AS n FROM challenges"))[0].n === before);
+r = await call("POST", "admin/import", { body: { challenges: [{ title: "x", flags: ["x"] }] }, headers: { "x-admin-key": A.code } });
+ok("a team cannot import", r.status === 401);
+
+// a fresh set: new challenges, a chain inside the file, hints, patterns
+r = await admin("admin/import", { challenges: [
+  { title: "Imported B", category: "Import", points: 20, flags: ["sctf{ib}"], requires: "Imported A", hints: [{ body: "imported hint", cost: 3 }], difficulty: "Easy" },
+  { title: "Imported A", category: "Import", points: 10, flag: "sctf{ia}", links: [{ label: "x", url: "https://example.org" }, { label: "bad", url: "ftp://example.org" }] },
+  { title: "Imported click", category: "Import", points: 1, click: true },
+] });
+ok("a new set is added, in any order", r.d.ok && r.d.added === 3 && r.d.updated === 0, r.d);
+const imp = (await adminGet("admin/state")).d.challenges;
+const iA = imp.find((c) => c.title === "Imported A"), iB = imp.find((c) => c.title === "Imported B");
+ok("the chain inside the file is linked", iB.requires === iA.id && iB.hints.length === 1 && iB.hints[0].cost === 3 && iB.difficulty === "Easy" && iA.links.length === 1, iB);
+ok("an imported challenge plays like any other", (await submit(A.code, iA.id, "sctf{ia}")).d.ok && (await submit(A.code, iB.id, "sctf{ib}")).d.ok);
+ok("an imported one-click challenge works", (await submit(A.code, imp.find((c) => c.title === "Imported click").id, "")).d.ok);
+// 200 challenges in one go
+r = await admin("admin/import", { challenges: Array.from({ length: 200 }, (_, i) => ({ title: "Bulk " + i, category: "Bulk " + (i % 8), points: 10 + i, flags: ["sctf{bulk" + i + "}"], hints: [{ body: "hint for " + i, cost: 1 }] })) });
+ok("two hundred challenges import in one request", r.d.ok && r.d.added === 200, r.d);
+s = await state(A.code);
+ok("and the board carries them all", s.challenges.filter((c) => c.title.startsWith("Bulk ")).length === 200);
+ok("a state reply with 200 challenges stays a sensible size", JSON.stringify(s).length < 120_000, JSON.stringify(s).length);
+ok("one of the bulk ones solves", (await submit(B.code, s.challenges.find((c) => c.title === "Bulk 137").id, "sctf{bulk137}")).d.ok);
+// an export of a full event must fit back in
+const full = (await adminGet("admin/export")).d;
+r = await admin("admin/import", full);
+ok("an export of more than 200 challenges imports again, in place", r.d.ok && r.d.added === 0 && r.d.updated === full.challenges.length && full.challenges.length > 200, r.d);
+for (const c of s.challenges.filter((c) => c.title.startsWith("Bulk "))) await sql(`DELETE FROM challenges WHERE id = '${c.id}'`);
+await sql("DELETE FROM hints WHERE challenge_id NOT IN (SELECT id FROM challenges)");
+
+// ================= clean-up rules =================
+const cDel = await addChal({ title: "To delete", flag: "sctf{del}", hints: [{ body: "h", cost: 2 }] });
+const delHint = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cDel).hints[0].id;
+await call("POST", "hint", { body: { code: D.code, hintId: delHint } });
+await submit(D.code, cDel, "wrong");
+await admin("admin/file/add", { challengeId: cDel, name: "a.txt", data: b64("a") });
+await admin("admin/challenge/delete", { id: cDel });
+const leftover = await sql(`SELECT (SELECT COUNT(*) FROM hints WHERE challenge_id = '${cDel}') AS h, (SELECT COUNT(*) FROM hint_unlocks WHERE challenge_id = '${cDel}') AS u, (SELECT COUNT(*) FROM files WHERE challenge_id = '${cDel}') AS f, (SELECT COUNT(*) FROM attempts WHERE challenge_id = '${cDel}') AS a`);
+ok("deleting a challenge removes its hints, unlocks, files and guesses", leftover[0].h + leftover[0].u + leftover[0].f + leftover[0].a === 0, leftover);
+
+const cDel2 = await addChal({ title: "Team delete", flag: "sctf{td}", hints: [{ body: "h", cost: 4 }] });
+const tmp = (await admin("admin/team/add", { name: "Temp" })).d.team;
+await call("POST", "hint", { body: { code: tmp.code, hintId: (await adminGet("admin/state")).d.challenges.find((c) => c.id === cDel2).hints[0].id } });
+await admin("admin/team/delete", { id: tmp.id });
+ok("deleting a team removes its hint unlocks", (await sql(`SELECT COUNT(*) AS n FROM hint_unlocks WHERE team_id = '${tmp.id}'`))[0].n === 0);
+
+await call("POST", "hint", { body: { code: E.code, hintId: (await adminGet("admin/state")).d.challenges.find((c) => c.id === cDel2).hints[0].id } });
+await admin("admin/reset");
+const after = await sql("SELECT (SELECT COUNT(*) FROM solves) AS s, (SELECT COUNT(*) FROM attempts) AS a, (SELECT COUNT(*) FROM hint_unlocks) AS u, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM hints) AS h, (SELECT COUNT(*) FROM teams) AS t");
+ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints and teams", after[0].s === 0 && after[0].a === 0 && after[0].u === 0 && after[0].c > 5 && after[0].h > 0 && after[0].t === 5, after);
+
+// ================= one more look for leaks, with everything in play =================
+const cSecret = await addChal({ title: "Leak check", flag: "sctf{NEVER-IN-A-REPLY}\nre:never-[0-9]+-pattern", hints: [{ body: "HINT-BODY-NEVER-FREE", cost: 9 }] });
+const everything = [
+  JSON.stringify(await state(A.code)), JSON.stringify(await state(dash.code)),
+  JSON.stringify((await submit(A.code, cSecret, "wrong")).d), JSON.stringify((await call("POST", "enter", { body: { code: A.code } })).d),
+].join("\n");
+ok("answers and unopened hints appear in no reply a team or dashboard can get", !/NEVER-IN-A-REPLY|never-\[0-9\]|HINT-BODY-NEVER-FREE/.test(everything));
+ok("the admin export does carry them, for the organiser", /NEVER-IN-A-REPLY/.test(JSON.stringify((await adminGet("admin/export")).d)));
+ok("no reply mentions SQL or table names on a refused request", !/sqlite|SELECT|INSERT|challenges WHERE/i.test(JSON.stringify((await call("POST", "hint", { body: { code: A.code, hintId: "x' OR 1=1 --" } })).d)));
+
+return { pass, fail, failures };
+}

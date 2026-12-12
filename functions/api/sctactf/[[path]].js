@@ -4,8 +4,8 @@
  * CORS and the site's `connect-src 'self'` CSP needs no change.
  *
  * Bindings expected:
- *   CTF_DB     D1 database (see schema.sql)
- *   ADMIN_KEY  secret; the admin code, typed into the same box as every other code
+ *   CTF_DB     D1 database. The Function creates and upgrades its own tables (see SCHEMA).
+ *   ADMIN_KEY  secret; the owner's admin code, typed into the same box as every other code
  *
  * Three kinds of code, all typed into one box on the landing screen:
  *   admin      Opens the organiser panel. Three levels:
@@ -18,12 +18,24 @@
  * Nothing about the event is public. /state needs a team or dashboard code.
  */
 
-const CACHE_SECONDS = 2;      // edge cache of the state payload: keeps D1 reads flat as the class grows
+const CACHE_SECONDS = 30;     // how long a cached board may be reused at most; see sharedState()
 const WRONG_PER_MINUTE = 5;   // wrong flags, per team per challenge
 const FAIL_WINDOW_MS = 10 * 60_000;
 const FAIL_LIMIT = 100;       // wrong codes per network per window; a class shares one IP, so this is generous
 const MAX_BODY = 16 * 1024;
-const MAX_FLAG_LEN = 200;
+const MAX_BODY_CHALLENGE = 96 * 1024;   // a long description, its answers, hints and links
+const MAX_BODY_IMPORT = 1_450_000;      // a whole event's challenges in one file
+const MAX_IMPORT = 500;                 // challenges in one file; an export of a full event must fit back in
+const MAX_BODY_FILE = 1_450_000;        // a 1 MB attachment as base64, plus the JSON around it
+const MAX_FILE_BYTES = 1_000_000;       // D1 holds at most 2 MB in one value; base64 adds a third
+const MAX_FILES_PER_CHALLENGE = 5;
+const MAX_FLAG_LEN = 200;               // one typed answer
+const MAX_FLAGS_LEN = 1200;             // every accepted answer of one challenge, one per line
+const MAX_DESC_LEN = 8000;
+const MAX_HINTS = 6;
+const MAX_HINT_LEN = 1000;
+const MAX_LINKS = 8;
+const MAX_NOTE_LEN = 280;
 const MAX_NAME_LEN = 60;
 const RENAME_COOLDOWN_MS = 10_000;
 const MAX_POINTS = 10_000;
@@ -33,6 +45,89 @@ const CUSTOM_CODE = /^[A-Z0-9]{5,12}$/;
 const ADMIN_CODE = /^[A-Z0-9]{8,24}$/;  // extra admin codes are longer: they open everything
 const ADMIN_CODE_LEN = 10;
 const LOOKUP_CODE = /^[A-Z0-9]{4,12}$/;
+
+/* ---------- the database looks after itself ----------
+ * Every table and every column this file uses is created here if it is missing, the first
+ * time an isolate handles a request. A deploy therefore never has to be paired with a
+ * manual SQL step, and a brand-new empty D1 database works as soon as it is bound.
+ * sctactf/schema.sql describes the same shape for people; scripts-ci/check-sctactf-api.mjs
+ * keeps the two identical. To change the shape: add to SCHEMA or COLUMNS, raise
+ * SCHEMA_VERSION, and mirror it in schema.sql. */
+const SCHEMA_VERSION = 4;
+// Tables as they first shipped. Later columns are in COLUMNS, so that a table made by an
+// older release and a table made today end up the same.
+const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS teams (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, renamed_at INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS dashboards (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, super INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS entry_failures (ip TEXT NOT NULL, at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_entry_failures_ip ON entry_failures(ip, at)",
+  "CREATE TABLE IF NOT EXISTS challenges (id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Misc', points INTEGER NOT NULL DEFAULT 0, description TEXT NOT NULL DEFAULT '', flag TEXT NOT NULL, ignore_case INTEGER NOT NULL DEFAULT 1, visible INTEGER NOT NULL DEFAULT 1, click INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS solves (team_id TEXT NOT NULL, challenge_id TEXT NOT NULL, points INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (team_id, challenge_id))",
+  "CREATE TABLE IF NOT EXISTS attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id TEXT NOT NULL, challenge_id TEXT NOT NULL, value TEXT NOT NULL, at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_attempts_recent ON attempts(team_id, challenge_id, at)",
+  "CREATE TABLE IF NOT EXISTS hints (id TEXT PRIMARY KEY, challenge_id TEXT NOT NULL, body TEXT NOT NULL, cost INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_hints_challenge ON hints(challenge_id, sort)",
+  "CREATE TABLE IF NOT EXISTS hint_unlocks (team_id TEXT NOT NULL, hint_id TEXT NOT NULL, challenge_id TEXT NOT NULL, cost INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (team_id, hint_id))",
+  // data is last on purpose: listing files by name and size then never has to walk past it.
+  "CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, challenge_id TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_files_challenge ON files(challenge_id)",
+  "CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, at INTEGER NOT NULL)",
+];
+// Columns added after a table first shipped: [the version that added it, table, column, definition].
+const COLUMNS = [
+  [1, "teams", "renamed_at", "INTEGER NOT NULL DEFAULT 0"],
+  [1, "admins", "super", "INTEGER NOT NULL DEFAULT 0"],
+  [1, "challenges", "click", "INTEGER NOT NULL DEFAULT 0"],
+  [4, "challenges", "lenient", "INTEGER NOT NULL DEFAULT 0"],
+  [4, "challenges", "difficulty", "TEXT NOT NULL DEFAULT ''"],
+  [4, "challenges", "author", "TEXT NOT NULL DEFAULT ''"],
+  [4, "challenges", "sort", "INTEGER NOT NULL DEFAULT 0"],
+  [4, "challenges", "opens_at", "INTEGER NOT NULL DEFAULT 0"],
+  [4, "challenges", "requires", "TEXT NOT NULL DEFAULT ''"],
+  [4, "challenges", "max_attempts", "INTEGER NOT NULL DEFAULT 0"],
+  [4, "challenges", "links", "TEXT NOT NULL DEFAULT '[]'"],
+  [4, "challenges", "decay", "INTEGER NOT NULL DEFAULT 0"],
+  [4, "challenges", "min_points", "INTEGER NOT NULL DEFAULT 0"],
+  [4, "solves", "bonus", "INTEGER NOT NULL DEFAULT 0"],
+];
+const DEFAULT_EVENT = { name: "South CTA CTF", subtitle: "", open: 1, renames: 1, freeze: 0, frozenAt: 0, startsAt: 0, endsAt: 0, firstBlood: 0 };
+// The revision: a counter that goes up with every write that changes what anyone sees.
+// A cached board is only reused while the revision it was built at is still the current one.
+const BUMP_SQL = "INSERT INTO config (k, v) VALUES ('rev', '2') ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT)";
+
+let schemaReady = null;   // one promise per isolate
+function ensureSchema(db) {
+  if (!schemaReady) schemaReady = migrate(db).catch((e) => { schemaReady = null; throw e; });
+  return schemaReady;
+}
+async function migrate(db) {
+  let have = 0;
+  try {
+    const row = await db.prepare("SELECT v FROM config WHERE k = 'schema'").first();
+    have = row ? Number(row.v) || 0 : 0;
+  } catch { have = 0; }   // no config table yet: a brand-new database
+  if (have >= SCHEMA_VERSION) return;
+  // The free plan allows 50 database calls per request and a batch counts as one, so the
+  // tables go in a single batch. One at a time is only the fallback.
+  try { await db.batch(SCHEMA.map((sql) => db.prepare(sql))); }
+  catch { for (const sql of SCHEMA) await db.prepare(sql).run(); }
+  for (const [since, table, column, ddl] of COLUMNS) {
+    if (since <= have) continue;
+    try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`).run(); }
+    catch (e) {
+      // Refused because the column is already there (an older release made it, or another
+      // isolate got here first)? Then there is nothing to do. Anything else is a failure.
+      try { await db.prepare(`SELECT ${column} FROM ${table} LIMIT 0`).first(); } catch { throw e; }
+    }
+  }
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('event', ?)").bind(JSON.stringify(DEFAULT_EVENT)),
+    db.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('rev', '1')"),
+    db.prepare("INSERT INTO config (k, v) VALUES ('schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(SCHEMA_VERSION)),
+  ]);
+}
 
 const json = (data, status = 200, extra = {}) => raw(JSON.stringify(data), status, extra);
 
@@ -78,14 +173,21 @@ async function hashIp(ip, pepper) {
   return hex;
 }
 
-/** Proof that this exact code already came through /enter. Only the server can make one. */
-async function sign(secret, code) {
+async function hmacHex(secret, message) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`sctactf-session|${code}`)));
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(message)));
   let hex = "";
   for (let i = 0; i < 16; i++) hex += mac[i].toString(16).padStart(2, "0");
   return hex;
+}
+/** Proof that this exact code already came through /enter. Only the server can make one. */
+const sign = (secret, code) => hmacHex(secret, `sctactf-session|${code}`);
+/** Where cached boards are kept. Derived from the secret, so the address cannot be guessed. */
+let cacheTag = { secret: "", tag: "" };   // per isolate; the secret never changes once made
+async function cacheTagFor(secret) {
+  if (cacheTag.secret !== secret) cacheTag = { secret, tag: await hmacHex(secret, "sctactf-cache-address") };
+  return cacheTag.tag;
 }
 
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
@@ -93,88 +195,395 @@ const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 const cleanName = (v) => String(v == null ? "" : v).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LEN);
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const points = (v) => Math.max(0, Math.min(MAX_POINTS, Math.round(num(v, 0))));
+const whole = (v, max) => Math.max(0, Math.min(max, Math.round(num(v, 0))));
+const parseJson = (text, fallback) => { try { const v = JSON.parse(text); return v == null ? fallback : v; } catch { return fallback; } };
 
+function parseEvent(text) {
+  const c = parseJson(text, null);
+  return c && typeof c === "object" ? { ...DEFAULT_EVENT, ...c } : { ...DEFAULT_EVENT };
+}
 async function readConfig(db) {
   const row = await db.prepare("SELECT v FROM config WHERE k = 'event'").first();
-  if (!row) return { name: "South CTA CTF", subtitle: "", open: 1, freeze: 0, frozenAt: 0, endsAt: 0 };
-  try { return JSON.parse(row.v); } catch { return {}; }
+  return parseEvent(row ? row.v : "");
 }
 
-function submissionsClosed(config) {
+function submissionsClosed(config, now) {
   if (!config.open) return "Submissions are closed.";
-  if (config.endsAt && Date.now() > config.endsAt) return "The event has ended.";
+  if (config.startsAt && now < config.startsAt) return "The event has not started yet.";
+  if (config.endsAt && now > config.endsAt) return "The event has ended.";
   return null;
 }
 
-/** What a team or dashboard sees. Carries no codes and no flags. */
-async function publicState(db) {
-  const [cfgR, teamsR, chalR, solvesR] = await db.batch([
+/* ---------- answers ----------
+ * A challenge's `flag` holds every accepted answer, one per line. A line that starts with
+ * "re:" is a pattern the whole answer must match. With `lenient` on, the inside of a
+ * wrapper such as flag{...} is accepted on its own, and so is a wrapped answer when the
+ * stored one is bare, because students forget the wrapper far more often than they guess. */
+const WRAPPED = /^[A-Za-z0-9_-]{1,24}\{([\s\S]*)\}$/;
+function unwrap(s) {
+  const m = WRAPPED.exec(String(s).trim());
+  return m ? m[1].trim() : null;
+}
+function flagMatches(chal, guess) {
+  const ic = Number(chal.ignoreCase) === 1;
+  const lenient = Number(chal.lenient) === 1;
+  const norm = (s) => (ic ? String(s).trim().toLowerCase() : String(s).trim());
+  const typed = String(guess).trim();
+  const g = norm(typed);
+  const gInner = lenient ? unwrap(typed) : null;
+  let hit = false;   // no early exit: every answer is compared, so timing says nothing about which
+  for (const line of String(chal.flag || "").split("\n")) {
+    const want = line.trim();
+    if (!want) continue;
+    if (/^re:/i.test(want)) {
+      const src = want.slice(3).trim();
+      if (!src || src.length > 200) continue;
+      try { if (new RegExp(`^(?:${src})$`, ic ? "i" : "").test(typed)) hit = true; } catch { /* a bad pattern accepts nothing */ }
+      continue;
+    }
+    const w = norm(want);
+    if (timingSafeEqual(g, w)) hit = true;
+    if (lenient) {
+      const wInner = unwrap(want);
+      if (wInner !== null && timingSafeEqual(g, norm(wInner))) hit = true;
+      if (gInner !== null && timingSafeEqual(norm(gInner), w)) hit = true;
+    }
+  }
+  return hit;
+}
+/** Why a stored answer list is not acceptable, or null. */
+function flagProblem(flag) {
+  for (const line of String(flag).split("\n")) {
+    const want = line.trim();
+    if (!/^re:/i.test(want)) continue;
+    const src = want.slice(3).trim();
+    if (!src) return "A pattern needs something after re:";
+    if (src.length > 200) return "A pattern is at most 200 characters.";
+    // A repeat inside a repeat can take a very long time on the wrong input.
+    if (/\([^()]*[+*][^()]*\)\s*[+*{]/.test(src)) return "That pattern repeats a group that itself repeats. Rewrite it without nesting + or *.";
+    try { new RegExp(`^(?:${src})$`); } catch { return "That pattern is not valid."; }
+  }
+  return null;
+}
+
+/* ---------- scoring ----------
+ * A solve is worth the challenge's value, less what the team spent on hints for that
+ * challenge (never below zero), plus the first-blood bonus if it was the first.
+ *
+ * A challenge with `decay` set is worth less the more teams solve it. The first team to
+ * solve it sees the full `points`, the value falls along a curve, and it sits at
+ * `min_points` from the moment `decay` teams have it. Everyone who solved it holds the
+ * current value, so an early solve is not worth more than a late one, only sooner. */
+function dynamicValue(c, solves) {
+  const initial = Number(c.points) || 0;
+  const decay = Number(c.decay) || 0;
+  if (decay <= 0) return initial;
+  const min = Math.min(initial, Number(c.minPoints) || 0);
+  const span = Math.max(1, decay - 1);        // solves after the first until the floor
+  const n = Math.min(span, Math.max(0, solves - 1));
+  return Math.max(min, Math.ceil(((min - initial) / (span * span)) * (n * n) + initial));
+}
+/** unlocks: rows of { teamId, chalId, cost }. Returns "team:challenge" -> points spent on hints. */
+function hintSpending(unlocks) {
+  const spent = new Map();
+  for (const u of unlocks) {
+    const cost = Number(u.cost) || 0;
+    if (cost > 0) spent.set(`${u.teamId}:${u.chalId}`, (spent.get(`${u.teamId}:${u.chalId}`) || 0) + cost);
+  }
+  return spent;
+}
+function scoreSolves(solves, chalById, spent) {
+  const counts = new Map();
+  for (const s of solves) counts.set(s.chalId, (counts.get(s.chalId) || 0) + 1);
+  return solves.map((s) => {
+    const c = chalById.get(s.chalId);
+    const base = c && Number(c.decay) > 0 ? dynamicValue(c, counts.get(s.chalId) || 0) : Number(s.points) || 0;
+    const paid = spent.get(`${s.teamId}:${s.chalId}`) || 0;
+    return { teamId: s.teamId, chalId: s.chalId, points: Math.max(0, base - paid) + (Number(s.bonus) || 0), at: s.at };
+  });
+}
+
+const CHALLENGE_COLUMNS =
+  "id, title, category, points, description, flag, ignore_case AS ignoreCase, lenient, visible, click, difficulty, author, sort, " +
+  "opens_at AS opensAt, requires, max_attempts AS maxAttempts, links, decay, min_points AS minPoints, created_at AS createdAt";
+
+function cleanLinks(v) {
+  const list = Array.isArray(v) ? v : parseJson(typeof v === "string" ? v : "[]", []);
+  const out = [];
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item || typeof item !== "object") continue;
+    const url = str(item.url, 500);
+    if (!/^https:\/\/[^\s<>"']+$/i.test(url)) continue;   // https only: nothing scriptable, nothing local
+    out.push({ label: str(item.label, 80) || url.replace(/^https:\/\//i, "").slice(0, 60), url });
+    if (out.length >= MAX_LINKS) break;
+  }
+  return out;
+}
+
+/**
+ * The shared state, built once and cached for everyone. `pub` is what any team or dashboard
+ * may see. `gated` holds the text of challenges that sit behind another challenge: it stays
+ * on the server and is handed to a team only once that team has solved the one in front.
+ * `rev` is the revision the data was read at (same transaction), and `until` is the next
+ * moment the board changes by itself with nothing written: the event starting, or a
+ * challenge opening. Zero means no such moment.
+ */
+async function buildState(db) {
+  const now = Date.now();
+  const [cfgR, revR, teamsR, chalR, solvesR, hintsR, unlocksR, filesR, notesR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
+    db.prepare("SELECT v FROM config WHERE k = 'rev'"),
     db.prepare("SELECT id, name FROM teams ORDER BY created_at ASC"),
-    db.prepare("SELECT id, title, category, points, description, click FROM challenges WHERE visible = 1"),
-    db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, at FROM solves"),
+    db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges`),
+    db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, bonus, at FROM solves"),
+    db.prepare("SELECT id, challenge_id AS chalId, cost FROM hints ORDER BY sort ASC, created_at ASC"),
+    db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, cost FROM hint_unlocks WHERE cost > 0"),
+    db.prepare("SELECT id, challenge_id AS chalId, name, size FROM files ORDER BY created_at ASC"),
+    db.prepare("SELECT id, body, at FROM notes ORDER BY id DESC LIMIT 5"),
   ]);
 
-  let config = {};
-  if (cfgR.results.length) { try { config = JSON.parse(cfgR.results[0].v); } catch { config = {}; } }
+  const config = parseEvent(cfgR.results.length ? cfgR.results[0].v : "");
+  const started = !(config.startsAt && now < config.startsAt);
+  const frozen = config.freeze && config.frozenAt ? config.frozenAt : 0;
 
-  let solves = solvesR.results;
+  // `open` is what is on the board right now. Scoring looks at every challenge, shown or not,
+  // so a solve keeps the same value whether or not its challenge is currently hidden.
+  const open = [], chalById = new Map(), everyChal = new Map();
+  let waiting = 0, nextAt = 0;
+  for (const c of chalR.results) {
+    everyChal.set(c.id, c);
+    if (Number(c.visible) !== 1) continue;
+    if (c.opensAt && c.opensAt > now) { waiting++; nextAt = nextAt ? Math.min(nextAt, c.opensAt) : c.opensAt; continue; }
+    open.push(c); chalById.set(c.id, c);
+  }
+
   // While the board is frozen, everyone but the organiser sees it as it stood at the freeze.
-  if (config.freeze && config.frozenAt) solves = solves.filter((s) => s.at <= config.frozenAt);
+  // Hint spending needs no such cut: a hint only costs anything before the solve it reduces.
+  const shown = frozen ? solvesR.results.filter((r) => r.at <= frozen) : solvesR.results;
+  const solves = scoreSolves(shown, everyChal, hintSpending(unlocksR.results));
+
+  const counts = new Map();
+  for (const s of solves) counts.set(s.chalId, (counts.get(s.chalId) || 0) + 1);
+  const hintsOf = new Map(), filesOf = new Map();
+  for (const h of hintsR.results) { if (!hintsOf.has(h.chalId)) hintsOf.set(h.chalId, []); hintsOf.get(h.chalId).push({ id: h.id, cost: Number(h.cost) || 0 }); }
+  for (const f of filesR.results) { if (!filesOf.has(f.chalId)) filesOf.set(f.chalId, []); filesOf.get(f.chalId).push({ id: f.id, name: f.name, size: f.size }); }
+
+  const challenges = [], gated = {};
+  for (const c of started ? open : []) {
+    // A challenge can only sit behind one that is itself on the board.
+    const requires = c.requires && chalById.has(c.requires) ? c.requires : "";
+    const body = {
+      description: c.description || "",
+      links: cleanLinks(c.links),
+      hints: hintsOf.get(c.id) || [],
+      files: filesOf.get(c.id) || [],
+    };
+    const head = {
+      id: c.id, title: c.title, category: c.category, click: Number(c.click) === 1 ? 1 : 0,
+      // For a decaying challenge: what it would be worth to the next team to solve it.
+      points: Number(c.decay) > 0 ? dynamicValue(c, (counts.get(c.id) || 0) + 1) : Number(c.points) || 0,
+      difficulty: c.difficulty || "", author: c.author || "", sort: Number(c.sort) || 0,
+      maxAttempts: Number(c.maxAttempts) || 0, dynamic: Number(c.decay) > 0 ? 1 : 0, requires,
+    };
+    if (requires) { gated[c.id] = body; challenges.push({ ...head, description: "", links: [], hints: [], files: [] }); }
+    else challenges.push({ ...head, ...body });
+  }
 
   return {
-    config,
-    teams: teamsR.results,
-    challenges: chalR.results,
-    solves,
-    now: Date.now(),
+    rev: revR.results.length ? Number(revR.results[0].v) || 0 : 0,
+    until: started ? nextAt : config.startsAt,
+    pub: {
+      config,
+      teams: teamsR.results,
+      challenges,
+      solves,
+      notes: notesR.results,
+      upcoming: started ? { count: waiting, nextAt } : { count: 0, nextAt: 0 },
+      now,
+    },
+    gated,
+    // What the per-team part has to look up, so a poll costs nothing it does not need.
+    needs: {
+      hints: hintsR.results.length > 0,
+      attempts: open.some((c) => Number(c.maxAttempts) > 0),
+    },
   };
 }
 
 /**
- * While the board is frozen, the public feed hides every solve after the freeze, the team's
- * own included. A team still needs to know what it has solved, or its play view would keep
- * offering challenges it already has. So a team gets its own solves alongside, as `mine`.
- * It is only its own: the frozen standings for everyone else stay exactly as they were.
+ * What only one team may know and the database has to be asked for: its own solves (the
+ * shared list hides recent ones while the board is frozen), the hints it has opened and
+ * what they cost it, and how many guesses it has used where guesses are limited.
+ * It depends on nothing but the team and the revision, which is what lets it be cached.
  */
-async function withMine(db, payload, teamId) {
-  const c = payload.config || {};
-  if (!(c.freeze && c.frozenAt) || !teamId) return payload;
-  const rows = await db
-    .prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, at FROM solves WHERE team_id = ?")
-    .bind(teamId)
-    .all();
-  return { ...payload, mine: rows.results };
+async function teamPrivate(db, state, teamId) {
+  const stmts = [db.prepare("SELECT challenge_id AS chalId, points, bonus, at FROM solves WHERE team_id = ?").bind(teamId)];
+  if (state.needs.hints) stmts.push(db.prepare("SELECT u.hint_id AS id, u.challenge_id AS chalId, u.cost AS cost, h.body AS body FROM hint_unlocks u JOIN hints h ON h.id = u.hint_id WHERE u.team_id = ?").bind(teamId));
+  if (state.needs.attempts) stmts.push(db.prepare("SELECT challenge_id AS chalId, COUNT(*) AS n FROM attempts WHERE team_id = ? GROUP BY challenge_id").bind(teamId));
+  const out = await db.batch(stmts);
+  let at = 1;
+
+  const priv = { mine: [] };
+  const spent = {};
+  if (state.needs.hints) {
+    priv.hints = {};
+    for (const h of out[at++].results) {
+      priv.hints[h.id] = h.body;
+      if (Number(h.cost) > 0) spent[h.chalId] = (spent[h.chalId] || 0) + Number(h.cost);
+    }
+    priv.spent = spent;
+  }
+  if (state.needs.attempts) {
+    // Only where guesses are limited: nothing else about a wrong guess is anyone's business.
+    const capped = new Set(state.pub.challenges.filter((c) => c.maxAttempts > 0).map((c) => c.id));
+    priv.attempts = {};
+    for (const r of out[at++].results) if (capped.has(r.chalId)) priv.attempts[r.chalId] = r.n;
+  }
+
+  const onBoard = new Map(state.pub.challenges.map((c) => [c.id, c]));
+  const price = new Map(state.pub.solves.filter((s) => s.teamId === teamId).map((s) => [s.chalId, s.points]));
+  priv.mine = out[0].results.map((s) => {
+    // The shared list already carries the scored value, unless the freeze is hiding the solve.
+    if (price.has(s.chalId)) return { teamId, chalId: s.chalId, at: s.at, points: price.get(s.chalId) };
+    const c = onBoard.get(s.chalId);
+    const base = c && c.dynamic ? c.points : Number(s.points) || 0;
+    return { teamId, chalId: s.chalId, at: s.at, points: Math.max(0, base - (spent[s.chalId] || 0)) + (Number(s.bonus) || 0) };
+  });
+  return priv;
 }
 
-/** Everything, for the Admin tab: codes, flags, hidden challenges, wrong guesses. */
+/** Everything, for the Admin tab: codes, flags, hidden challenges, hints, wrong guesses. */
 async function adminState(db, who) {
-  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR] = await db.batch([
+  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT id, name, code FROM teams ORDER BY created_at ASC"),
     db.prepare("SELECT id, name, code FROM dashboards ORDER BY created_at ASC"),
-    db.prepare("SELECT id, title, category, points, description, flag, ignore_case AS ignoreCase, visible, click FROM challenges"),
-    db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, at FROM solves"),
+    db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges`),
+    db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, bonus, at FROM solves"),
     db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, value, at FROM attempts ORDER BY at DESC LIMIT 100"),
     db.prepare("SELECT id, name, code, super FROM admins ORDER BY created_at ASC"),
+    db.prepare("SELECT id, challenge_id AS chalId, body, cost FROM hints ORDER BY sort ASC, created_at ASC"),
+    db.prepare("SELECT team_id AS teamId, hint_id AS hintId, challenge_id AS chalId, cost, at FROM hint_unlocks ORDER BY at DESC"),
+    db.prepare("SELECT id, challenge_id AS chalId, name, size FROM files ORDER BY created_at ASC"),
+    db.prepare("SELECT id, body, at FROM notes ORDER BY id DESC LIMIT 20"),
   ]);
 
-  let config = {};
-  if (cfgR.results.length) { try { config = JSON.parse(cfgR.results[0].v); } catch { config = {}; } }
+  const chalById = new Map(chalR.results.map((c) => [c.id, c]));
+  const hintsOf = new Map(), filesOf = new Map();
+  for (const h of hintsR.results) { if (!hintsOf.has(h.chalId)) hintsOf.set(h.chalId, []); hintsOf.get(h.chalId).push({ id: h.id, body: h.body, cost: Number(h.cost) || 0 }); }
+  for (const f of filesR.results) { if (!filesOf.has(f.chalId)) filesOf.set(f.chalId, []); filesOf.get(f.chalId).push({ id: f.id, name: f.name, size: f.size }); }
 
   return {
-    config,
+    config: parseEvent(cfgR.results.length ? cfgR.results[0].v : ""),
     teams: teamsR.results,
     dashboards: dashR.results,
     // You are only shown the admin codes you are allowed to manage: the owner sees them all,
     // a super admin sees the ordinary ones, an ordinary admin sees none.
     level: who.root ? "owner" : who.super ? "super" : "admin",
     admins: who.root ? adminsR.results : who.super ? adminsR.results.filter((x) => Number(x.super) !== 1) : [],
-    challenges: chalR.results,
-    solves: solvesR.results,
+    challenges: chalR.results.map((c) => ({ ...c, links: cleanLinks(c.links), hints: hintsOf.get(c.id) || [], files: filesOf.get(c.id) || [] })),
+    solves: scoreSolves(solvesR.results, chalById, hintSpending(unlocksR.results)),
+    unlocks: unlocksR.results,
     attempts: attemptsR.results,
+    notes: notesR.results,
     now: Date.now(),
   };
+}
+
+/**
+ * Reads a challenge out of a request or an import, on top of what is stored (`cur`) when it
+ * is an edit. Returns { row, hints } or { error }. One place, so adding, editing and
+ * importing can never disagree about what a valid challenge is.
+ */
+function readChallenge(b, cur) {
+  const has = (k) => b[k] !== undefined && b[k] !== null;
+  const row = cur ? { ...cur } : {
+    title: "", category: "Misc", points: 0, description: "", flag: "", ignoreCase: 1, lenient: 0, visible: 1, click: 0,
+    difficulty: "", author: "", sort: 0, opensAt: 0, requires: "", maxAttempts: 0, links: "[]", decay: 0, minPoints: 0,
+  };
+  if (has("title")) row.title = str(b.title, MAX_NAME_LEN);
+  if (has("category")) row.category = str(b.category, 40) || "Misc";
+  if (has("points")) row.points = points(b.points);
+  if (has("description")) row.description = String(b.description).replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, MAX_DESC_LEN);
+  // An edit that sends no answer keeps the one it has.
+  const flagGiven = has("flag") ? String(b.flag) : has("flags") && Array.isArray(b.flags) ? b.flags.join("\n") : null;
+  if (flagGiven !== null && (flagGiven.trim() !== "" || !cur)) {
+    const lines = flagGiven.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
+    // Refused, not trimmed: an answer cut short is an answer nobody can type.
+    if (lines.some((l) => l.length > MAX_FLAG_LEN)) return { error: `An answer is at most ${MAX_FLAG_LEN} characters.` };
+    row.flag = lines.join("\n");
+    if (row.flag.length > MAX_FLAGS_LEN) return { error: "That is too many answers for one challenge. Use a pattern (a line starting with re:) instead." };
+  }
+  if (has("ignoreCase")) row.ignoreCase = b.ignoreCase ? 1 : 0;
+  if (has("lenient")) row.lenient = b.lenient ? 1 : 0;
+  if (has("visible")) row.visible = b.visible ? 1 : 0;
+  if (has("click")) row.click = b.click ? 1 : 0;
+  if (has("difficulty")) row.difficulty = str(b.difficulty, 20);
+  if (has("author")) row.author = str(b.author, 60);
+  if (has("sort")) row.sort = Math.max(-9999, Math.min(9999, Math.round(num(b.sort, 0))));
+  if (has("opensAt")) row.opensAt = Math.max(0, Math.round(num(b.opensAt, 0)));
+  if (has("requires")) row.requires = str(b.requires, 40);
+  if (has("maxAttempts")) row.maxAttempts = whole(b.maxAttempts, 1000);
+  if (has("links")) row.links = JSON.stringify(cleanLinks(b.links));
+  if (has("decay")) row.decay = whole(b.decay, 1000);
+  if (has("minPoints")) row.minPoints = points(b.minPoints);
+  if (row.minPoints > row.points) row.minPoints = row.points;
+
+  if (!row.title) return { error: "Give it a title." };
+  if (!row.click && !row.flag) return { error: "Give it a flag, or make it a one-click challenge." };
+  const why = flagProblem(row.flag);
+  if (why) return { error: why };
+
+  let hints = null;
+  if (has("hints")) {
+    if (!Array.isArray(b.hints)) return { error: "Hints must be a list." };
+    hints = [];
+    for (const h of b.hints) {
+      const text = str(h && h.body, MAX_HINT_LEN);
+      if (!text) continue;
+      hints.push({ id: str(h.id, 40), body: text, cost: points(h.cost) });
+      if (hints.length > MAX_HINTS) return { error: `A challenge can have at most ${MAX_HINTS} hints.` };
+    }
+  }
+  return { row, hints };
+}
+const CHALLENGE_WRITE =
+  "title = ?, category = ?, points = ?, description = ?, flag = ?, ignore_case = ?, lenient = ?, visible = ?, click = ?, " +
+  "difficulty = ?, author = ?, sort = ?, opens_at = ?, requires = ?, max_attempts = ?, links = ?, decay = ?, min_points = ?";
+const challengeValues = (r) => [
+  r.title, r.category, r.points, r.description, r.flag, r.ignoreCase, r.lenient, r.visible, r.click,
+  r.difficulty, r.author, r.sort, r.opensAt, r.requires, r.maxAttempts, r.links, r.decay, r.minPoints,
+];
+function hintStatements(db, chalId, hints, existingIds) {
+  const stmts = [], keep = new Set();
+  hints.forEach((h, i) => {
+    if (h.id && existingIds.has(h.id)) {
+      keep.add(h.id);
+      stmts.push(db.prepare("UPDATE hints SET body = ?, cost = ?, sort = ? WHERE id = ? AND challenge_id = ?").bind(h.body, h.cost, i, h.id, chalId));
+    } else {
+      stmts.push(db.prepare("INSERT INTO hints (id, challenge_id, body, cost, sort, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(newId(), chalId, h.body, h.cost, i, Date.now()));
+    }
+  });
+  for (const id of existingIds) {
+    if (keep.has(id)) continue;
+    // A hint that is taken away gives back what it cost.
+    stmts.push(db.prepare("DELETE FROM hint_unlocks WHERE hint_id = ?").bind(id));
+    stmts.push(db.prepare("DELETE FROM hints WHERE id = ?").bind(id));
+  }
+  return stmts;
+}
+
+function bodyLimit(route) {
+  if (route === "admin/file/add") return MAX_BODY_FILE;
+  if (route === "admin/import") return MAX_BODY_IMPORT;
+  if (route === "admin/challenge/add" || route === "admin/challenge/update") return MAX_BODY_CHALLENGE;
+  return MAX_BODY;
+}
+
+/** A file name that is safe to show, to save under, and to put in a header. */
+function safeFileName(v) {
+  const name = String(v == null ? "" : v).replace(/[^A-Za-z0-9._ -]/g, "_").replace(/^[. ]+/, "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return name || "file";
 }
 
 export async function onRequest(context) {
@@ -203,12 +612,13 @@ export async function onRequest(context) {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") || "")) {
       return bad("Send JSON.", 415);
     }
+    const limit = bodyLimit(route);
     const declared = Number(request.headers.get("content-length") || 0);
-    if (declared > MAX_BODY) return bad("That request is too large.", 413);
+    if (declared > limit) return bad("That request is too large.", 413);
     const text = await request.text();
-    if (text.length > MAX_BODY) return bad("That request is too large.", 413);
+    if (text.length > limit) return bad("That request is too large.", 413);
     try { body = JSON.parse(text); } catch { body = {}; }
-    if (!body || typeof body !== "object") body = {};
+    if (!body || typeof body !== "object" || Array.isArray(body)) body = {};
   }
 
   /* ---------- who is this? ----------
@@ -230,22 +640,26 @@ export async function onRequest(context) {
    */
   async function resolveCode(input, kinds) {
     const typed = str(input, 200);
+    // No code at all is not a guess. It is refused without a word to the database, so a
+    // crawler that finds this address costs nothing.
+    if (!typed) return { deny: invalid(kinds) };
     const norm = typed.toUpperCase();
     const token = str(request.headers.get("x-token"), 64);
     const lookup = LOOKUP_CODE.test(norm);
     const wantTeam = lookup && kinds.includes("team");
     const wantDash = lookup && kinds.includes("dashboard");
     const wantAdmin = ADMIN_CODE.test(norm) && kinds.includes("admin") && Boolean(env.ADMIN_KEY);
-    const stmts = [db.prepare("SELECT v FROM config WHERE k = 'secret'")];
+    const stmts = [db.prepare("SELECT v FROM config WHERE k = 'secret'"), db.prepare("SELECT v FROM config WHERE k = 'rev'")];
     if (wantTeam) stmts.push(db.prepare("SELECT id, name FROM teams WHERE code = ?").bind(norm));
     if (wantDash) stmts.push(db.prepare("SELECT id, name FROM dashboards WHERE code = ?").bind(norm));
     if (wantAdmin) stmts.push(db.prepare("SELECT id, name, super FROM admins WHERE code = ?").bind(norm));
     const out = await db.batch(stmts);
 
     const secret = String(out[0].results[0]?.v || "");
+    const rev = Number(out[1].results[0]?.v) || 0;
     const trusted = Boolean(secret && token && typed) && timingSafeEqual(token, await sign(secret, typed));
 
-    let who = null, at = 1;
+    let who = null, at = 2;
     if (kinds.includes("admin") && env.ADMIN_KEY && timingSafeEqual(typed, env.ADMIN_KEY)) {
       who = { kind: "admin", code: typed, root: true, super: true };
     }
@@ -264,7 +678,7 @@ export async function onRequest(context) {
 
     // A device that already got in is not guessing. If its code has since been replaced it
     // is simply refused, and that refusal is not counted against the network.
-    if (trusted) return who ? { who, secret } : { deny: invalid(kinds) };
+    if (trusted) return who ? { who, secret, rev } : { deny: invalid(kinds) };
 
     // Anything else is a guess until proven otherwise. It takes a slot in the network's
     // allowance FIRST, in a single statement, so a burst of parallel guesses cannot all
@@ -282,7 +696,7 @@ export async function onRequest(context) {
     if (who) {
       // A right answer hands its slot back: right answers are never counted.
       await db.prepare("DELETE FROM entry_failures WHERE rowid = ?").bind(slot.meta.last_row_id).run();
-      return { who, secret };
+      return { who, secret, rev };
     }
     await db.prepare("DELETE FROM entry_failures WHERE at < ?").bind(now - FAIL_WINDOW_MS).run();
     return { deny: invalid(kinds) };
@@ -344,7 +758,89 @@ export async function onRequest(context) {
   const TABLES = { team: "teams", dashboard: "dashboards", admin: "admins" };
   const NOUN = { team: "team", dashboard: "dashboard", admin: "admin" };
 
-  try {
+  /* The board is built from the database once per change, not once per poll.
+   *
+   * Every write that changes what anyone sees raises a counter (the revision), and every
+   * request reads that counter in the round trip that checks its code. A cached board is
+   * reused only while the revision it was built at is still the current one, so a change
+   * shows on the very next poll and an idle room costs the database almost nothing:
+   * a projector left on overnight makes thousands of polls and not one rebuild.
+   *
+   * The cache always sits behind the code check, never in front of it, and its address is
+   * derived from the secret in D1, so it cannot be guessed. CACHE_SECONDS is only a
+   * backstop for a write that forgot to raise the revision. */
+  const bump = () => db.prepare(BUMP_SQL);
+  const cacheKey = async (secret, name) =>
+    new Request(new URL(`/api/sctactf/__cache/${await cacheTagFor(secret)}/${name}`, request.url).toString(), { method: "GET" });
+  const cachePut = (key, value) => waitUntil(caches.default.put(key, new Response(JSON.stringify(value), {
+    headers: { "content-type": "application/json", "cache-control": `public, max-age=${CACHE_SECONDS}` },
+  })));
+
+  async function sharedState(rev, secret, fresh) {
+    const key = await cacheKey(secret, "board");
+    if (!fresh) {
+      const hit = await caches.default.match(key);
+      if (hit) {
+        const state = await hit.json();
+        // Still good if nothing has been written since, and no challenge was due to open
+        // (or the event to start) in the meantime.
+        if (state.rev === rev && !(state.until && Date.now() >= state.until)) return state;
+      }
+    }
+    const state = await buildState(db);
+    cachePut(key, state);
+    return state;
+  }
+  async function privateFor(state, secret, teamId, fresh) {
+    const key = await cacheKey(secret, `team/${teamId}/${state.rev}`);
+    if (!fresh) {
+      const hit = await caches.default.match(key);
+      if (hit) return hit.json();
+    }
+    const priv = await teamPrivate(db, state, teamId);
+    cachePut(key, priv);
+    return priv;
+  }
+  /**
+   * What one caller is sent: the shared board, plus, for a team, its own part. Dashboards
+   * get the shared part only. `known` is what resolveCode() returned for this request.
+   */
+  async function viewFor(who, known, fresh) {
+    const secret = known.secret || (await makeSecret());
+    const state = await sharedState(known.rev, secret, fresh);
+    const pub = { ...state.pub, now: Date.now() };
+    if (who.kind !== "team") return { me: { kind: "dashboard", name: who.name }, ...pub };
+    const priv = await privateFor(state, secret, who.id, fresh);
+    // A challenge behind another one opens for a team once it has solved the one in front.
+    const have = new Set(priv.mine.map((s) => s.chalId));
+    const challenges = pub.challenges.map((c) =>
+      c.requires && state.gated[c.id] && (have.has(c.requires) || have.has(c.id)) ? { ...c, ...state.gated[c.id], open: 1 } : c);
+    const view = { me: { kind: "team", id: who.id, name: who.name }, ...pub, challenges, mine: priv.mine };
+    if (priv.hints) { view.myHints = priv.hints; view.mySpent = priv.spent; }
+    if (priv.attempts) view.myAttempts = priv.attempts;
+    return view;
+  }
+
+  /** Is this challenge on the board, open, and (when it sits behind another) unlocked for this team? */
+  async function reachable(chalId, teamId, now) {
+    const chal = await db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges WHERE id = ? AND visible = 1`).bind(chalId).first();
+    if (!chal || (chal.opensAt && chal.opensAt > now)) return { deny: bad("That challenge is not available.", 404) };
+    if (chal.requires) {
+      const [gate, done] = await db.batch([
+        db.prepare("SELECT title, opens_at AS opensAt FROM challenges WHERE id = ? AND visible = 1").bind(chal.requires),
+        db.prepare("SELECT 1 AS x FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chal.requires),
+      ]);
+      const g = gate.results[0];
+      // If the one in front is hidden or gone, there is nothing to solve first.
+      if (g && !(g.opensAt && g.opensAt > now) && !done.results.length) {
+        return { deny: bad(`Locked. Solve "${g.title}" first.`, 403) };
+      }
+    }
+    return { chal };
+  }
+
+  const respond = async () => {
+
     /* ---------- anyone with a code ---------- */
 
     if (route === "enter" && method === "POST") {
@@ -362,25 +858,7 @@ export async function onRequest(context) {
     if (route === "state" && method === "GET") {
       const r = await resolveCode(request.headers.get("x-code") || "", ["team", "dashboard"]);
       if (r.deny) return r.deny;
-
-      // The cache sits behind the code check, never in front of it. The entry is the same
-      // for every viewer, so one D1 read per couple of seconds serves the whole room.
-      const cache = caches.default;
-      const key = new Request(new URL("/api/sctactf/state", request.url).toString(), { method: "GET" });
-      let payload;
-      const hit = await cache.match(key);
-      if (hit) {
-        payload = await hit.json();
-      } else {
-        payload = await publicState(db);
-        waitUntil(cache.put(key, new Response(JSON.stringify(payload), {
-          headers: { "content-type": "application/json", "cache-control": `public, max-age=${CACHE_SECONDS}` },
-        })));
-      }
-      const me = r.who.kind === "team" ? { kind: "team", id: r.who.id, name: r.who.name } : { kind: "dashboard", name: r.who.name };
-      // The shared cache entry never carries one team's solves; they are added per request.
-      if (r.who.kind === "team") payload = await withMine(db, payload, r.who.id);
-      return json({ me, ...payload });
+      return json(await viewFor(r.who, r, false));
     }
 
     if (route === "team/rename" && method === "POST") {
@@ -395,7 +873,10 @@ export async function onRequest(context) {
       if (row && Date.now() - (row.at || 0) < RENAME_COOLDOWN_MS) return bad("You just renamed the team. Give it a few seconds.", 429);
       const taken = await db.prepare("SELECT 1 FROM teams WHERE lower(name) = lower(?) AND id <> ?").bind(name, r.who.id).first();
       if (taken) return bad("Another team already has that name.");
-      await db.prepare("UPDATE teams SET name = ?, renamed_at = ? WHERE id = ?").bind(name, Date.now(), r.who.id).run();
+      await db.batch([
+        db.prepare("UPDATE teams SET name = ?, renamed_at = ? WHERE id = ?").bind(name, Date.now(), r.who.id),
+        bump(),
+      ]);
       return json({ ok: true, teamName: name });
     }
 
@@ -407,16 +888,15 @@ export async function onRequest(context) {
       const r = await resolveCode(body.code, ["team"]);
       if (r.deny) return r.deny;
       const team = r.who;
+      const now = Date.now();
 
       const config = await readConfig(db);
-      const closed = submissionsClosed(config);
+      const closed = submissionsClosed(config, now);
       if (closed) return bad(closed);
 
-      const chal = await db
-        .prepare("SELECT id, points, flag, click, ignore_case AS ignoreCase FROM challenges WHERE id = ? AND visible = 1")
-        .bind(chalId)
-        .first();
-      if (!chal) return bad("That challenge is not available.", 404);
+      const got = await reachable(chalId, team.id, now);
+      if (got.deny) return got.deny;
+      const chal = got.chal;
 
       const already = await db
         .prepare("SELECT 1 FROM solves WHERE team_id = ? AND challenge_id = ?")
@@ -424,47 +904,134 @@ export async function onRequest(context) {
         .first();
       if (already) return bad("Your team already has this one.");
 
+      // The first team to solve a challenge keeps the event's first-blood bonus. "First" is
+      // decided inside the insert itself, so two teams landing together cannot both get it.
+      const bonus = whole(config.firstBlood, 1000);
+      const record = () => db
+        .prepare(
+          "INSERT OR IGNORE INTO solves (team_id, challenge_id, points, bonus, at) " +
+          "SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM solves WHERE challenge_id = ?) THEN 0 ELSE ? END, ?"
+        )
+        .bind(team.id, chal.id, chal.points, chal.id, bonus, Date.now());
+      const scored = async () => {
+        const view = await viewFor(team, r, true);
+        const mine = view.mine.find((s) => s.chalId === chal.id);
+        return json({ ok: true, points: mine ? mine.points : chal.points, state: view });
+      };
+
       // A one-click challenge has no flag at all: asking for it is solving it.
       if (Number(chal.click) === 1) {
-        await db
-          .prepare("INSERT OR IGNORE INTO solves (team_id, challenge_id, points, at) VALUES (?, ?, ?, ?)")
-          .bind(team.id, chal.id, chal.points, Date.now())
-          .run();
-        return json({ ok: true, points: chal.points, state: await withMine(db, await publicState(db), team.id) });
+        await db.batch([record(), bump()]);
+        return scored();
       }
       if (!guess) return bad("Type a flag first.");
 
-      // The flag never leaves the server; only a yes or no does.
-      const ic = Number(chal.ignoreCase) === 1;
-      const want = ic ? String(chal.flag).trim().toLowerCase() : String(chal.flag).trim();
-      const got = ic ? guess.toLowerCase() : guess;
+      const cap = Number(chal.maxAttempts) || 0;
+      if (cap > 0) {
+        const used = await db.prepare("SELECT COUNT(*) AS n FROM attempts WHERE team_id = ? AND challenge_id = ?").bind(team.id, chal.id).first();
+        if ((used?.n || 0) >= cap) return bad(`No guesses left on this one. Your team has used all ${cap}.`, 429);
+      }
 
       // Take a slot in this team's allowance for this challenge BEFORE looking at the
       // guess, in a single statement. Counting first and inserting afterwards would let a
-      // burst of parallel guesses all read the same count and all get checked.
-      const at = Date.now();
+      // burst of parallel guesses all read the same count and all get checked. The same
+      // statement holds the challenge's own limit on guesses, where it has one.
       const slot = await db
         .prepare(
           "INSERT INTO attempts (team_id, challenge_id, value, at) SELECT ?, ?, ?, ? " +
-          "WHERE (SELECT COUNT(*) FROM attempts WHERE team_id = ? AND challenge_id = ? AND at > ?) < ?"
+          "WHERE (SELECT COUNT(*) FROM attempts WHERE team_id = ? AND challenge_id = ? AND at > ?) < ? " +
+          "AND (? = 0 OR (SELECT COUNT(*) FROM attempts WHERE team_id = ? AND challenge_id = ?) < ?)"
         )
-        .bind(team.id, chal.id, guess, at, team.id, chal.id, at - 60_000, WRONG_PER_MINUTE)
+        .bind(team.id, chal.id, guess, now, team.id, chal.id, now - 60_000, WRONG_PER_MINUTE, cap, team.id, chal.id, cap)
         .run();
       if (!slot.meta || !slot.meta.changes) {
         return bad("Too many wrong guesses on this one. Wait a minute and think it through.", 429);
       }
+      // Where guesses are limited, a guess changes what the team's own screens show.
+      if (cap > 0) await bump().run();
 
-      if (!timingSafeEqual(got, want)) return json({ ok: false, reason: "Not the flag. Try again." });
+      // The flag never leaves the server; only a yes or no does.
+      if (!flagMatches(chal, guess)) {
+        const reply = { ok: false, reason: "Not the flag. Try again." };
+        if (cap > 0) {
+          const used = await db.prepare("SELECT COUNT(*) AS n FROM attempts WHERE team_id = ? AND challenge_id = ?").bind(team.id, chal.id).first();
+          reply.left = Math.max(0, cap - (used?.n || 0));
+          reply.reason = reply.left ? `Not the flag. ${reply.left} ${reply.left === 1 ? "guess" : "guesses"} left.` : "Not the flag. That was your last guess on this one.";
+        }
+        return json(reply);
+      }
 
       // Right: it was not a wrong guess after all, so it comes back out of that log.
       await db.batch([
         db.prepare("DELETE FROM attempts WHERE id = ?").bind(slot.meta.last_row_id),
-        db.prepare("INSERT OR IGNORE INTO solves (team_id, challenge_id, points, at) VALUES (?, ?, ?, ?)")
-          .bind(team.id, chal.id, chal.points, Date.now()),
+        record(),
+        bump(),
       ]);
+      return scored();
+    }
 
-      // Hand back fresh state so the solver sees it immediately, ahead of the cache.
-      return json({ ok: true, points: chal.points, state: await withMine(db, await publicState(db), team.id) });
+    // Open a hint. The first time, its cost comes off what this challenge will be worth to
+    // the team. After that it is free to read again, and it is free to a team that has
+    // already solved the challenge.
+    if (route === "hint" && method === "POST") {
+      const hintId = str(body.hintId, 40);
+      if (!str(body.code, 200) || !hintId) return bad("Missing team code or hint.");
+      const r = await resolveCode(body.code, ["team"]);
+      if (r.deny) return r.deny;
+      const team = r.who;
+      const now = Date.now();
+      const hint = await db.prepare("SELECT id, challenge_id AS chalId, body, cost FROM hints WHERE id = ?").bind(hintId).first();
+      if (!hint) return bad("That hint is not available.", 404);
+      const got = await reachable(hint.chalId, team.id, now);
+      if (got.deny) return got.deny;
+
+      const [had, solved] = await db.batch([
+        db.prepare("SELECT cost FROM hint_unlocks WHERE team_id = ? AND hint_id = ?").bind(team.id, hint.id),
+        db.prepare("SELECT 1 AS x FROM solves WHERE team_id = ? AND challenge_id = ?").bind(team.id, hint.chalId),
+      ]);
+      if (had.results.length) return json({ ok: true, id: hint.id, body: hint.body, cost: 0, state: await viewFor(team, r, false) });
+      const free = solved.results.length > 0;
+      if (!free) {
+        const closed = submissionsClosed(await readConfig(db), now);
+        if (closed) return bad(closed);
+      }
+      const cost = free ? 0 : Number(hint.cost) || 0;
+      // The primary key makes a second, simultaneous request for the same hint a no-op.
+      await db.batch([
+        db.prepare("INSERT OR IGNORE INTO hint_unlocks (team_id, hint_id, challenge_id, cost, at) VALUES (?, ?, ?, ?, ?)").bind(team.id, hint.id, hint.chalId, cost, now),
+        bump(),
+      ]);
+      return json({ ok: true, id: hint.id, body: hint.body, cost, state: await viewFor(team, r, true) });
+    }
+
+    // An attachment. It needs a code like everything else, so the page fetches it and hands
+    // the bytes to the browser as a download. It travels as base64 text inside JSON, exactly
+    // as it is stored: this Function never decodes it (a megabyte of decoding would not fit
+    // the free plan's CPU allowance), and a browser never sees a response it could run or
+    // display, whatever the file is or claims to be.
+    if (segs[0] === "file" && segs.length === 2 && method === "GET") {
+      const id = str(segs[1], 40);
+      let teamId = null;
+      if (request.headers.get("x-admin-key")) {
+        const a = await asAdmin();
+        if (a.deny) return a.deny;
+      } else {
+        const r = await resolveCode(request.headers.get("x-code") || "", ["team"]);
+        if (r.deny) return r.deny;
+        teamId = r.who.id;
+      }
+      const file = await db.prepare("SELECT id, challenge_id AS chalId, name, size, data FROM files WHERE id = ?").bind(id).first();
+      if (!file) return bad("That file is not available.", 404);
+      if (teamId) {
+        const now = Date.now();
+        const config = await readConfig(db);
+        if (config.startsAt && now < config.startsAt) return bad("The event has not started yet.");
+        const got = await reachable(file.chalId, teamId, now);
+        if (got.deny) return got.deny;
+      }
+      // The data was checked to be nothing but base64 characters when it was stored, so it
+      // can be placed in the reply as it is, without a second pass over a megabyte of text.
+      return raw(`{"ok":true,"name":${JSON.stringify(safeFileName(file.name))},"size":${Number(file.size) || 0},"data":"${file.data}"}`);
     }
 
     /* ---------- admin ---------- */
@@ -479,6 +1046,7 @@ export async function onRequest(context) {
       const a = await asAdmin();
       if (a.deny) return a.deny;
       const prev = await readConfig(db);
+      const has = (k) => body[k] !== undefined && body[k] !== null;
       const freeze = body.freeze ? 1 : 0;
       const next = {
         name: str(body.name, MAX_NAME_LEN) || "South CTA CTF",
@@ -489,7 +1057,10 @@ export async function onRequest(context) {
         freeze,
         // Keep the original freeze moment if it was already frozen.
         frozenAt: freeze ? (prev.freeze && prev.frozenAt ? prev.frozenAt : Date.now()) : 0,
+        // Settings an older page does not send are kept as they were, not wiped.
+        startsAt: has("startsAt") ? Math.max(0, num(body.startsAt, 0)) : prev.startsAt || 0,
         endsAt: Math.max(0, num(body.endsAt, 0)),
+        firstBlood: has("firstBlood") ? whole(body.firstBlood, 1000) : prev.firstBlood || 0,
       };
       await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
         .bind(JSON.stringify(next)).run();
@@ -535,6 +1106,7 @@ export async function onRequest(context) {
         if (kind === "team") {
           stmts.push(db.prepare("DELETE FROM solves WHERE team_id = ?").bind(id));
           stmts.push(db.prepare("DELETE FROM attempts WHERE team_id = ?").bind(id));
+          stmts.push(db.prepare("DELETE FROM hint_unlocks WHERE team_id = ?").bind(id));
         }
         stmts.push(db.prepare(`DELETE FROM ${table} WHERE id = ?`).bind(id));
         await db.batch(stmts);
@@ -569,18 +1141,19 @@ export async function onRequest(context) {
     if (route === "admin/challenge/add" && method === "POST") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
-      const title = str(body.title, MAX_NAME_LEN);
-      const flag = str(body.flag, MAX_FLAG_LEN);
-      const click = body.click ? 1 : 0;
-      if (!title) return bad("Give it a title.");
-      if (!flag && !click) return bad("Give it a flag, or make it a one-click challenge.");
+      const got = readChallenge(body, null);
+      if (got.error) return bad(got.error);
+      if (got.row.requires) {
+        const gate = await db.prepare("SELECT 1 AS x FROM challenges WHERE id = ?").bind(got.row.requires).first();
+        if (!gate) return bad("The challenge it should sit behind does not exist.");
+      }
       const id = newId();
-      await db.prepare(
-        "INSERT INTO challenges (id, title, category, points, description, flag, ignore_case, visible, click, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)"
-      ).bind(
-        id, title, str(body.category, 40) || "Misc", points(body.points),
-        str(body.description, 4000), flag, body.ignoreCase === false ? 0 : 1, click, Date.now()
-      ).run();
+      const stmts = [
+        db.prepare(`INSERT INTO challenges (id, created_at, ${CHALLENGE_WRITE.replace(/ = \?/g, "")}) VALUES (?, ?, ${challengeValues(got.row).map(() => "?").join(", ")})`)
+          .bind(id, Date.now(), ...challengeValues(got.row)),
+      ];
+      if (got.hints) stmts.push(...hintStatements(db, id, got.hints, new Set()));
+      await db.batch(stmts);
       return json({ ok: true, id });
     }
 
@@ -589,24 +1162,28 @@ export async function onRequest(context) {
       if (a.deny) return a.deny;
       const id = str(body.id, 40);
       if (!id) return bad("Which challenge?");
-      const cur = await db.prepare("SELECT flag, click FROM challenges WHERE id = ?").bind(id).first();
+      const cur = await db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges WHERE id = ?`).bind(id).first();
       if (!cur) return bad("That challenge no longer exists.", 404);
       if (body.title !== undefined && !str(body.title, MAX_NAME_LEN)) return bad("Give it a title.");
-      const nextClick = body.click !== undefined ? (body.click ? 1 : 0) : Number(cur.click);
-      const nextFlag = body.flag ? str(body.flag, MAX_FLAG_LEN) : cur.flag;
-      if (!nextClick && !nextFlag) return bad("Give it a flag, or make it a one-click challenge.");
-      const sets = [], vals = [];
-      if (body.title !== undefined)       { sets.push("title = ?");       vals.push(str(body.title, MAX_NAME_LEN)); }
-      if (body.category !== undefined)    { sets.push("category = ?");    vals.push(str(body.category, 40) || "Misc"); }
-      if (body.points !== undefined)      { sets.push("points = ?");      vals.push(points(body.points)); }
-      if (body.description !== undefined) { sets.push("description = ?"); vals.push(str(body.description, 4000)); }
-      if (body.flag)                      { sets.push("flag = ?");        vals.push(str(body.flag, MAX_FLAG_LEN)); }
-      if (body.ignoreCase !== undefined)  { sets.push("ignore_case = ?"); vals.push(body.ignoreCase ? 1 : 0); }
-      if (body.visible !== undefined)     { sets.push("visible = ?");     vals.push(body.visible ? 1 : 0); }
-      if (body.click !== undefined)       { sets.push("click = ?");       vals.push(body.click ? 1 : 0); }
-      if (!sets.length) return bad("Nothing to change.");
-      vals.push(id);
-      await db.prepare(`UPDATE challenges SET ${sets.join(", ")} WHERE id = ?`).bind(...vals).run();
+      const got = readChallenge(body, cur);
+      if (got.error) return bad(got.error);
+      if (got.row.requires) {
+        if (got.row.requires === id) return bad("A challenge cannot sit behind itself.");
+        // Walk the chain in front of it: if it leads back here, nobody could ever open either.
+        let at = got.row.requires;
+        for (let hops = 0; at && hops < 50; hops++) {
+          const g = await db.prepare("SELECT requires FROM challenges WHERE id = ?").bind(at).first();
+          if (!g) { if (hops === 0) return bad("The challenge it should sit behind does not exist."); break; }
+          if (g.requires === id) return bad("Those challenges would lock each other. Pick a different one to sit behind.");
+          at = g.requires;
+        }
+      }
+      const stmts = [db.prepare(`UPDATE challenges SET ${CHALLENGE_WRITE} WHERE id = ?`).bind(...challengeValues(got.row), id)];
+      if (got.hints) {
+        const have = await db.prepare("SELECT id FROM hints WHERE challenge_id = ?").bind(id).all();
+        stmts.push(...hintStatements(db, id, got.hints, new Set(have.results.map((h) => h.id))));
+      }
+      await db.batch(stmts);
       return json({ ok: true });
     }
 
@@ -618,8 +1195,141 @@ export async function onRequest(context) {
       await db.batch([
         db.prepare("DELETE FROM solves WHERE challenge_id = ?").bind(id),
         db.prepare("DELETE FROM attempts WHERE challenge_id = ?").bind(id),
+        db.prepare("DELETE FROM hint_unlocks WHERE challenge_id = ?").bind(id),
+        db.prepare("DELETE FROM hints WHERE challenge_id = ?").bind(id),
+        db.prepare("DELETE FROM files WHERE challenge_id = ?").bind(id),
+        // Anything that sat behind it is simply open now.
+        db.prepare("UPDATE challenges SET requires = '' WHERE requires = ?").bind(id),
         db.prepare("DELETE FROM challenges WHERE id = ?").bind(id),
       ]);
+      return json({ ok: true });
+    }
+
+    // Attach a file to a challenge. It is stored in the database and only ever sent to
+    // someone with a code, so it does not have to be published anywhere.
+    if (route === "admin/file/add" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const chalId = str(body.challengeId, 40);
+      const name = safeFileName(body.name);
+      const data = typeof body.data === "string" ? body.data : "";
+      if (!chalId || !str(body.name, 200)) return bad("Which challenge, and what is the file called?");
+      if (!data) return bad("That file is empty.");
+      // Strict base64 and nothing else: the download route relies on it.
+      if (data.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(data) || data.indexOf("=") !== -1 && data.indexOf("=") < data.length - 2) {
+        return bad("That file did not arrive intact. Try again.");
+      }
+      const size = Math.floor(data.length * 3 / 4) - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
+      if (size <= 0) return bad("That file is empty.");
+      if (size > MAX_FILE_BYTES) return bad("That file is larger than 1 MB. Link to it instead.", 413);
+      const [chal, count] = await db.batch([
+        db.prepare("SELECT 1 AS x FROM challenges WHERE id = ?").bind(chalId),
+        db.prepare("SELECT COUNT(*) AS n FROM files WHERE challenge_id = ?").bind(chalId),
+      ]);
+      if (!chal.results.length) return bad("That challenge no longer exists.", 404);
+      if ((count.results[0]?.n || 0) >= MAX_FILES_PER_CHALLENGE) return bad(`A challenge can have at most ${MAX_FILES_PER_CHALLENGE} files.`);
+      const id = newId();
+      await db.prepare("INSERT INTO files (id, challenge_id, name, size, created_at, data) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(id, chalId, name, size, Date.now(), data).run();
+      return json({ ok: true, file: { id, name, size } });
+    }
+
+    if (route === "admin/file/delete" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const id = str(body.id, 40);
+      if (!id) return bad("Which file?");
+      await db.prepare("DELETE FROM files WHERE id = ?").bind(id).run();
+      return json({ ok: true });
+    }
+
+    // Every challenge as one file, answers and hints included, to keep or to move to another
+    // event. Attachments are not in it: they are re-added by hand.
+    if (route === "admin/export" && method === "GET") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const [chalR, hintsR] = await db.batch([
+        db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges ORDER BY category ASC, sort ASC, points ASC, created_at ASC`),
+        db.prepare("SELECT challenge_id AS chalId, body, cost FROM hints ORDER BY sort ASC, created_at ASC"),
+      ]);
+      const titleOf = new Map(chalR.results.map((c) => [c.id, c.title]));
+      return json({
+        format: "sctactf-challenges", version: 1, exportedAt: Date.now(),
+        challenges: chalR.results.map((c) => ({
+          title: c.title, category: c.category, points: c.points, description: c.description,
+          flags: String(c.flag || "").split("\n").filter(Boolean), ignoreCase: Number(c.ignoreCase) === 1, lenient: Number(c.lenient) === 1,
+          click: Number(c.click) === 1, visible: Number(c.visible) === 1, difficulty: c.difficulty, author: c.author, sort: c.sort,
+          opensAt: c.opensAt, requires: c.requires ? titleOf.get(c.requires) || "" : "", maxAttempts: c.maxAttempts,
+          links: cleanLinks(c.links), decay: c.decay, minPoints: c.minPoints,
+          hints: hintsR.results.filter((h) => h.chalId === c.id).map((h) => ({ body: h.body, cost: h.cost })),
+        })),
+      });
+    }
+
+    // Load challenges from a file. Everything is checked before anything is written, so a
+    // bad entry stops the whole import instead of leaving half of it behind. A challenge
+    // whose title already exists is updated in place, which keeps the solves it has.
+    if (route === "admin/import" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const list = Array.isArray(body.challenges) ? body.challenges : null;
+      if (!list || !list.length) return bad("That file has no challenges in it.");
+      if (list.length > MAX_IMPORT) return bad(`That is more than ${MAX_IMPORT} challenges. Split the file.`);
+      const existing = await db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges`).all();
+      const byTitle = new Map(existing.results.map((c) => [c.title.toLowerCase(), c]));
+      const plan = [], seen = new Set();
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item || typeof item !== "object") return bad(`Entry ${i + 1} is not a challenge.`);
+        const title = str(item.title, MAX_NAME_LEN);
+        if (seen.has(title.toLowerCase())) return bad(`"${title}" is in the file twice.`);
+        seen.add(title.toLowerCase());
+        const cur = byTitle.get(title.toLowerCase()) || null;
+        const got = readChallenge({ ...item, requires: "" }, cur ? { ...cur, requires: "" } : null);
+        if (got.error) return bad(`Entry ${i + 1}${title ? ` ("${title}")` : ""}: ${got.error}`);
+        plan.push({ id: cur ? cur.id : newId(), isNew: !cur, row: got.row, hints: got.hints || (cur ? null : []), requiresTitle: str(item.requires, MAX_NAME_LEN).toLowerCase() });
+      }
+      const idByTitle = new Map(existing.results.map((c) => [c.title.toLowerCase(), c.id]));
+      for (const p of plan) idByTitle.set(p.row.title.toLowerCase(), p.id);
+      for (const p of plan) {
+        if (!p.requiresTitle) continue;
+        const gate = idByTitle.get(p.requiresTitle);
+        if (!gate) return bad(`"${p.row.title}" should sit behind "${p.requiresTitle}", which is not in the file or the event.`);
+        if (gate === p.id) return bad(`"${p.row.title}" cannot sit behind itself.`);
+        p.row.requires = gate;
+      }
+      const hintsNow = await db.prepare("SELECT id, challenge_id AS chalId FROM hints").all();
+      const stmts = [];
+      for (const p of plan) {
+        if (p.isNew) {
+          stmts.push(db.prepare(`INSERT INTO challenges (id, created_at, ${CHALLENGE_WRITE.replace(/ = \?/g, "")}) VALUES (?, ?, ${challengeValues(p.row).map(() => "?").join(", ")})`)
+            .bind(p.id, Date.now(), ...challengeValues(p.row)));
+        } else {
+          stmts.push(db.prepare(`UPDATE challenges SET ${CHALLENGE_WRITE} WHERE id = ?`).bind(...challengeValues(p.row), p.id));
+        }
+        if (p.hints) {
+          // Imported hints replace the stored ones outright: they carry no ids to match on.
+          const old = new Set(hintsNow.results.filter((h) => h.chalId === p.id).map((h) => h.id));
+          stmts.push(...hintStatements(db, p.id, p.hints.map((h) => ({ ...h, id: "" })), old));
+        }
+      }
+      await db.batch(stmts);   // one transaction: the whole file lands, or none of it
+      return json({ ok: true, added: plan.filter((p) => p.isNew).length, updated: plan.filter((p) => !p.isNew).length });
+    }
+
+    // A short message from the organiser that every team and dashboard shows.
+    if (route === "admin/note/add" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const text = String(body.body == null ? "" : body.body).replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_LEN);
+      if (!text) return bad("Type the message first.");
+      const done = await db.prepare("INSERT INTO notes (body, at) VALUES (?, ?)").bind(text, Date.now()).run();
+      return json({ ok: true, id: done.meta ? done.meta.last_row_id : 0 });
+    }
+    if (route === "admin/note/delete" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      await db.prepare("DELETE FROM notes WHERE id = ?").bind(Math.round(num(body.id, 0))).run();
       return json({ ok: true });
     }
 
@@ -640,9 +1350,19 @@ export async function onRequest(context) {
       ]);
       if (!teamR.results.length || !chalR.results.length) return bad("That team or challenge no longer exists.", 404);
       await db
-        .prepare("INSERT OR IGNORE INTO solves (team_id, challenge_id, points, at) VALUES (?, ?, ?, ?)")
+        .prepare("INSERT OR IGNORE INTO solves (team_id, challenge_id, points, bonus, at) VALUES (?, ?, ?, 0, ?)")
         .bind(teamId, chalId, chalR.results[0].points, Date.now())
         .run();
+      return json({ ok: true });
+    }
+
+    // Take back what a team paid for a hint (the hint stays open to them).
+    if (route === "admin/unlock/refund" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const teamId = str(body.teamId, 40), hintId = str(body.hintId, 40);
+      if (!teamId || !hintId) return bad("Which team and which hint?");
+      await db.prepare("UPDATE hint_unlocks SET cost = 0 WHERE team_id = ? AND hint_id = ?").bind(teamId, hintId).run();
       return json({ ok: true });
     }
 
@@ -652,11 +1372,21 @@ export async function onRequest(context) {
       await db.batch([
         db.prepare("DELETE FROM solves"),
         db.prepare("DELETE FROM attempts"),
+        db.prepare("DELETE FROM hint_unlocks"),
       ]);
       return json({ ok: true });
     }
 
     return json({ ok: false, reason: `No route ${method} /api/sctactf/${route}` }, 404);
+  };
+
+  try {
+    await ensureSchema(db);
+    const res = await respond();
+    // Anything an organiser changes can change what the room sees. Raising the revision
+    // here, for every admin write that went through, means no admin route can forget to.
+    if (method === "POST" && segs[0] === "admin" && res.status === 200) await bump().run();
+    return res;
   } catch (err) {
     // The message can carry SQL or table names, so it goes to the log, not to the browser.
     console.error("sctactf api error", route, err && err.message ? err.message : String(err));

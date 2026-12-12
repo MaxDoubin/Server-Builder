@@ -36,8 +36,10 @@ empties the page.
 All of this is in the Cloudflare dashboard. Nothing here needs a terminal.
 
 1. **Create the database.** Storage & databases, D1 SQL database, Create. Name it `sctactf`.
-2. **Create the tables.** Open the database, Console, paste the whole of
-   `sctactf/schema.sql`, Execute. It is safe to run again later.
+2. **Tables: nothing to do.** The Function creates every table the first time it runs, and
+   adds columns by itself when a later release needs them. (`sctactf/schema.sql` is the same
+   shape written out to read. Pasting it into the database Console still works, and also
+   adds the one-click placeholder challenge.)
 3. **Bind it.** Workers & Pages, the Pages project, Settings, Bindings, Add, D1 database.
    Variable name **`CTF_DB`**, database `sctactf`. Do it for Production and for Preview.
 4. **Set the admin code.** Same Settings page, Variables and Secrets, Add. Type **Secret**,
@@ -77,10 +79,18 @@ for a few minutes, but cannot freeze the teams that are playing or the organiser
 already signed in. A token is useless without its code and cannot be forged without the
 secret.
 
-**The state payload is edge-cached for 2 seconds, behind the code check.** The check is
-four small indexed lookups in one round trip; the four-table read that builds the board
-happens about once every 2 seconds however many devices are polling. A change the admin
-makes can therefore take up to 2 seconds to show on other screens.
+**The board is rebuilt once per change, not once per poll.** Every write that changes what
+anyone sees raises a counter in the database (the revision). Every request reads that
+counter in the same round trip that checks its code, and a cached copy of the board is
+reused only while the revision it was built at is still the current one. So a change shows
+on the very next poll, and a room where nothing is happening costs the database one small
+round trip per poll and no rebuild. A team's own part (its solves, the hints it has opened,
+the guesses it has used) is cached the same way, per team and revision. The cache sits
+behind the code check, and its address is derived from the secret in D1, so it cannot be
+guessed. This matters on the free plan, which stops answering database queries for the
+rest of the day once 5 million rows have been read: a projector left on overnight makes
+about 29,000 polls, and under this scheme that is about 100,000 rows instead of several
+million.
 
 **The page only re-renders when the data changed**, and puts half-typed text back when it
 does, so a poll never eats a flag someone is typing.
@@ -102,3 +112,78 @@ free-plan allowance of 100,000 a day.
   whatever else the account runs. Someone outside the class who floods the API from many
   networks could use them up for the day. A Cloudflare rate-limiting rule on
   `/api/sctactf/` is the fix if that ever matters.
+
+## What a challenge can be
+
+Every option is a field on the challenge. None of them is required: a title and a flag is
+still a complete challenge.
+
+| Option | Field | What it does |
+|---|---|---|
+| Several answers | `flag`, one per line | any line is accepted |
+| A pattern | a `flag` line starting `re:` | the whole answer must match the pattern. Follows the ignore-case setting. A pattern that could hang (a repeat inside a repeat) is refused when you save it |
+| Forgiving wrapper | `lenient` | `sctf{abc}` also accepts `abc`, and a bare `abc` also accepts `flag{abc}` |
+| One click | `click` | no flag: pressing the button scores it |
+| Hints | `hints` | up to six, each with a cost. Opening one costs the team that many points once. Free after the team has solved the challenge |
+| Links | `links` | up to eight. Only `https` addresses are kept |
+| Files | Admin tab | up to five per challenge, 1 MB each, stored in the database and only sent to a team that can open the challenge. They travel as base64 inside JSON, so a browser never receives a response it could run or display |
+| Opens later | `opensAt` | not on the board, and not solvable, until that time |
+| Locked behind another | `requires` | teams see the title but no text, links, hints or files until they have solved the other one |
+| Limited guesses | `maxAttempts` | a team gets that many wrong guesses in total, then is locked out of it |
+| Decaying value | `decay`, `minPoints` | worth `points` to the first solver, falling to `minPoints` once `decay` teams have it. Everyone who solved it holds the current value |
+| Labels | `difficulty`, `author`, `sort` | shown on the card; `sort` orders challenges within a category |
+
+Event-wide: a **start time** (`startsAt`, no challenge is sent to anyone before it), an end
+time, and a **first-blood bonus** (`firstBlood`, extra points kept by the first team to
+solve each challenge). The organiser can also post short **notes** that every team and
+dashboard shows.
+
+A hint's cost comes off what that one challenge is worth to the team that opened it, and
+never takes it below zero. So a 100-point challenge solved after a 15-point hint scores 85
+for that team and 100 for a team that did not need the hint, and no score can go negative.
+The `solves` in the state reply already carry each team's own value.
+
+## Loading challenges from a file
+
+Admin, Challenges, Import takes a JSON file, and Export writes one. The file is a list of
+challenges with the fields above:
+
+```json
+{
+  "challenges": [
+    { "title": "Caesar Salad", "category": "Crypto", "points": 50,
+      "description": "Shift the letters back.\n\nWKH IODJ LV ...",
+      "flags": ["sctf{roman_holiday}"], "lenient": true,
+      "hints": [{ "body": "Julius used a shift of three.", "cost": 10 }] },
+    { "title": "Second Course", "category": "Crypto", "points": 100,
+      "flags": ["re:sctf\\{[a-z_]+\\}"], "requires": "Caesar Salad" }
+  ]
+}
+```
+
+`requires` names the other challenge by its title. A challenge whose title already exists
+is updated in place, so the solves it has are kept. The whole file is checked before
+anything is written, and it is written in one transaction: one bad entry refuses the file
+and says which entry it was. A file holds up to 500 challenges. Attachments are not part of
+an export; attach them again by hand.
+
+## Trying it on your own computer
+
+```
+node scripts-ci/sctactf/harness.mjs 8799
+```
+
+runs the real Function over an in-memory database and serves the page at
+`http://127.0.0.1:8799/ctf`. It prints the admin code. Needs Node 22.13 or newer and
+nothing installed. `node scripts-ci/check-sctactf-api.mjs` runs about 600 API checks the same
+way; CI runs them on every pull request.
+
+## More limits
+
+- Files live in the D1 database as text. Five files of 1 MB on each of forty challenges is
+  about 270 MB of a 5 GB free allowance, so it is fine for a class and not a file server.
+  Link to anything bigger.
+- A pattern is checked against every guess for that challenge. Keep patterns simple.
+- Hint costs and first-blood bonuses are counted at the time they happen. Changing a cost
+  later does not re-charge teams that already opened the hint. Removing a hint, or the
+  Refund button, gives the points back.
