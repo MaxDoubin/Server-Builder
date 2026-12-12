@@ -84,6 +84,15 @@ r = await admin("admin/challenge/add", { title: "Bad 8", flag: "re:a**" });
 ok("a doubled repeat is refused", r.status === 400, r.d);
 r = await admin("admin/challenge/add", { title: "Bad 9", flag: "re:((((a{200}){200}){200}){200})" });
 ok("a pattern that would need a huge machine is refused", r.status === 400 && /too large/.test(r.d.reason), r.d);
+// Patterns that are slow to BUILD rather than to run: a repeat of a repeat of nothing.
+for (const slow of ["((((a{0}){200}){200}){200}){200}", "(((((){200}){200}){200}){200}){200}", "((((a?){200}){200}){200}){200}", "(((a{0,200}){0,200}){0,200}){0,200}", "((((a|){150}){150}){150}){150}"]) {
+  const t0 = Date.now();
+  r = await admin("admin/challenge/add", { title: "Bad build", flag: "re:" + slow });
+  const took = Date.now() - t0;
+  ok(`the pattern ${slow} is refused at once instead of being built`, r.status === 400 && /too large/.test(r.d.reason) && took < 1500, { status: r.status, took, reason: r.d && r.d.reason });
+}
+r = await admin("admin/import", { challenges: [{ title: "Bad build by import", flags: ["re:((((a{0}){200}){200}){200}){200}"] }] });
+ok("and the same through an import", r.status === 400 && /too large/.test(r.d.reason), r.d);
 r = await admin("admin/challenge/add", { title: "Bad 10", flag: "fine answer\nre:ok[0-9]+\nre:(broken" });
 ok("one bad pattern among good answers refuses the challenge", r.status === 400);
 ok("none of the refused ones were stored", (await sql("SELECT COUNT(*) AS n FROM challenges WHERE title LIKE 'Bad %'"))[0].n === 0);

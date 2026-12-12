@@ -242,6 +242,7 @@ function submissionsClosed(config, now) {
  * match, so they are never needed). */
 /* pattern-engine:start */
 const PATTERN_MAX_STATES = 2000;
+const PATTERN_MAX_WORK = 20000;   // steps the compiler may take, whether or not they produce a state
 const PATTERN_MAX_LEN = 200;
 const patternCache = new Map();   // per isolate: source -> compiled, or the Error it raised
 
@@ -381,8 +382,15 @@ function compilePattern(source) {
     states.push(st);
     return states.length - 1;
   };
+  const repeatStep = () => { if (++work > PATTERN_MAX_WORK) throw tooLarge(); };
   // Built back to front: `next` is where to go once this piece has matched.
+  // Repeats are written out, so a repeat of a repeat multiplies the work even when what is
+  // repeated matches nothing and adds no state: ((a{0}){200}){200} is forty thousand steps
+  // for an empty machine. The steps are counted for that reason, not only the states.
+  let work = 0;
+  const tooLarge = () => new Error("That pattern is too large. Simplify it, or list the answers one per line.");
   const build = (node, next) => {
+    if (++work > PATTERN_MAX_WORK) throw tooLarge();
     switch (node.t) {
       case "char": return add({ k: 0, c: node.c, n: next });
       case "any": return add({ k: 1, n: next });
@@ -405,9 +413,9 @@ function compilePattern(source) {
           states[fork].a = build(node.node, fork);
           n = fork;
         } else {
-          for (let j = node.min; j < node.max; j++) { const after = n; const a = build(node.node, after); n = add({ k: 4, a, b: after }); }
+          for (let j = node.min; j < node.max; j++) { repeatStep(); const after = n; const a = build(node.node, after); n = add({ k: 4, a, b: after }); }
         }
-        for (let j = 0; j < node.min; j++) n = build(node.node, n);
+        for (let j = 0; j < node.min; j++) { repeatStep(); n = build(node.node, n); }
         return n;
       }
     }
