@@ -242,6 +242,7 @@ function submissionsClosed(config, now) {
  * match, so they are never needed). */
 /* pattern-engine:start */
 const PATTERN_MAX_STATES = 2000;
+const PATTERN_MAX_WORK = 20000;   // steps the compiler may take, whether or not they produce a state
 const PATTERN_MAX_LEN = 200;
 const patternCache = new Map();   // per isolate: source -> compiled, or the Error it raised
 
@@ -381,8 +382,15 @@ function compilePattern(source) {
     states.push(st);
     return states.length - 1;
   };
+  const repeatStep = () => { if (++work > PATTERN_MAX_WORK) throw tooLarge(); };
   // Built back to front: `next` is where to go once this piece has matched.
+  // Repeats are written out, so a repeat of a repeat multiplies the work even when what is
+  // repeated matches nothing and adds no state: ((a{0}){200}){200} is forty thousand steps
+  // for an empty machine. The steps are counted for that reason, not only the states.
+  let work = 0;
+  const tooLarge = () => new Error("That pattern is too large. Simplify it, or list the answers one per line.");
   const build = (node, next) => {
+    if (++work > PATTERN_MAX_WORK) throw tooLarge();
     switch (node.t) {
       case "char": return add({ k: 0, c: node.c, n: next });
       case "any": return add({ k: 1, n: next });
@@ -405,9 +413,9 @@ function compilePattern(source) {
           states[fork].a = build(node.node, fork);
           n = fork;
         } else {
-          for (let j = node.min; j < node.max; j++) { const after = n; const a = build(node.node, after); n = add({ k: 4, a, b: after }); }
+          for (let j = node.min; j < node.max; j++) { repeatStep(); const after = n; const a = build(node.node, after); n = add({ k: 4, a, b: after }); }
         }
-        for (let j = 0; j < node.min; j++) n = build(node.node, n);
+        for (let j = 0; j < node.min; j++) { repeatStep(); n = build(node.node, n); }
         return n;
       }
     }
@@ -838,7 +846,11 @@ function readChallenge(b, cur) {
   if (has("description")) row.description = text(b.description).replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, MAX_DESC_LEN);
   // An edit that sends no answer keeps the one it has.
   const flagGiven = has("flag") ? text(b.flag) : has("flags") && Array.isArray(b.flags) ? b.flags.map(text).join("\n") : null;
-  if (flagGiven !== null && (flagGiven.trim() !== "" || !cur)) {
+  // A page that was loaded before answers could be a list edits them in a one-line box,
+  // which drops the line breaks, and sends the result back with every save. That run-together
+  // text is recognised and ignored, so an old tab cannot fuse "one" and "two" into "onetwo".
+  const fused = cur && flagGiven !== null && cur.flag.includes("\n") && !/[\r\n]/.test(flagGiven) && flagGiven.trim() === cur.flag.replace(/\n/g, "");
+  if (flagGiven !== null && !fused && (flagGiven.trim() !== "" || !cur)) {
     const lines = flagGiven.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
     // Refused, not trimmed: an answer cut short is an answer nobody can type.
     if (lines.some((l) => l.length > MAX_FLAG_LEN)) return { error: `An answer is at most ${MAX_FLAG_LEN} characters.` };
@@ -1646,9 +1658,9 @@ export async function onRequest(context) {
       if (!list || !list.length) return bad("That file has no challenges in it.");
       if (list.length > MAX_IMPORT) return bad(`That is more than ${MAX_IMPORT} challenges. Split the file.`);
       const existing = await db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges`).all();
-      // Which challenge an entry means: the one with its id, if the file carries ids (an
-      // export does) and that id is in the event. Otherwise the one with its title, as long
-      // as only one has it. Otherwise it is a new challenge.
+      // Which challenge an entry means: with an id (an export carries them), the challenge
+      // with that id, or a new one if the event has none. Without an id, the challenge with
+      // its title, as long as only one has it, or a new one if none does.
       const byId = new Map(existing.results.map((c) => [c.id, c]));
       const byTitle = new Map();
       for (const c of existing.results) { const k = c.title.toLowerCase(); if (!byTitle.has(k)) byTitle.set(k, []); byTitle.get(k).push(c); }
@@ -1661,13 +1673,17 @@ export async function onRequest(context) {
         if (!item || typeof item !== "object") return bad(`Entry ${i + 1} is not a challenge.`);
         const title = str(item.title, MAX_NAME_LEN);
         const givenId = idIn(item.id);
+        // An entry with an id is that challenge and no other: if the id is not in the event
+        // it is a new challenge, even when its title is already taken (a later part of a
+        // large export must never land on top of a same-titled challenge from an earlier
+        // part). Only an entry without an id goes by its title.
         let cur = givenId ? byId.get(givenId) || null : null;
-        if (!cur) {
+        if (!cur && !givenId) {
           // Without an id to go by, a title that appears twice in the file cannot be told apart.
-          if (!givenId && titlesInFile.get(title.toLowerCase()) > 1) return bad(`"${title}" is in the file twice.`);
+          if (titlesInFile.get(title.toLowerCase()) > 1) return bad(`"${title}" is in the file twice.`);
           const same = byTitle.get(title.toLowerCase()) || [];
           if (same.length > 1) return bad(`Entry ${i + 1}: more than one challenge in the event is called "${title}". Give them different titles first, or import a file exported from this event.`);
-          if (same.length === 1 && !(givenId && targets.has(same[0].id))) cur = same[0];
+          if (same.length === 1) cur = same[0];
         }
         const id = cur ? cur.id : givenId && !targets.has(givenId) ? givenId : newId();
         if (targets.has(id)) return bad(`"${title}" is in the file twice.`);

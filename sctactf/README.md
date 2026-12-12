@@ -224,7 +224,8 @@ and says which entry it was. A file holds up to 500 challenges and about 1.4 MB.
 
 An exported file also carries each challenge's `id` (and `requiresId`). When a file with
 ids comes back, the id decides which challenge an entry means, so two challenges may share
-a title and a title may be edited in the file. A file written by hand needs no ids; it goes
+a title and a title may be edited in the file. An entry whose id is not in the event is a
+new challenge, even if its title is already taken. A file written by hand needs no ids; it goes
 by titles, and is refused with the reason if a title it names belongs to more than one
 challenge.
 
