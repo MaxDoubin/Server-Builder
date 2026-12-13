@@ -270,32 +270,54 @@ function applyState(d){
   S.loaded = true;
 }
 
-/* One poll in the air at a time. Asking while one is out marks it to ask once more when it
-   lands, and hands back the same promise, so `await pull()` after a write waits for a board
-   that has the write on it, not for whatever was already on its way. */
-var pulling = null, pullAgain = false;
-function pull(){
+/* One poll in the air at a time, numbered as each one leaves.
+
+   pull() answers once a poll that left after the call has landed, so `await pull()` after a
+   write waits for a board with the write on it, not for whatever was already on its way. If
+   one is out when it is called, one more goes as soon as that one lands, and the caller
+   waits for that one only: later calls never stretch an earlier caller's wait.
+
+   pull(true) is the timer's tick. A tick while a poll is out does nothing, so a slow
+   connection never turns the timer into polls back to back. */
+var pulling = false, pullAgain = false, pollNo = 0, pullWaits = [];
+function pull(tick){
   if(!S.role) return Promise.resolve();
-  if(pulling){ pullAgain = true; return pulling; }
-  pulling = (async function(){
-    try{
-      do { pullAgain = false; await pullOnce(); } while(pullAgain && S.role);
-    } finally { pulling = null; }
-  })();
-  return pulling;
+  if(pulling && tick) return Promise.resolve();
+  return new Promise(function(resolve){
+    pullWaits.push({after: pollNo, resolve: resolve});
+    if(pulling) pullAgain = true; else pullLoop();
+  });
 }
+async function pullLoop(){
+  pulling = true;
+  try{
+    do{
+      pullAgain = false;
+      var n = ++pollNo;
+      if(await pullOnce()) pullLanded(n);
+      else pullAgain = true;   // dropped: a write crossed it, so ask again at once
+    } while(pullAgain && S.role);
+  } finally {
+    pulling = false;
+    pullLanded(Infinity);   // signed out, or something threw: nobody waits forever
+  }
+}
+function pullLanded(n){
+  pullWaits = pullWaits.filter(function(w){ if(w.after < n){ w.resolve(); return false; } return true; });
+}
+/* One poll. Answers false only when its board was dropped for crossing a write. */
 async function pullOnce(){
   var role = S.role, code = S.code, d = null, fail = null, w = writes;
   try{
     d = role === "admin" ? await apiGet("/admin/state", {"x-admin-key": code, "x-token": S.token || ""})
                          : await apiGet("/state", {"x-code": code, "x-token": S.token || ""});
   }catch(e){ fail = e; }
-  if(S.role !== role || S.code !== code) return;   // left, or changed code, while this was in the air
-  if(!fail && writes !== w){ pullAgain = true; return; }   // a write crossed it: this board may be older
+  if(S.role !== role || S.code !== code) return true;   // left, or changed code, while this was in the air
+  if(!fail && writes !== w) return false;                // a write crossed it: this board may be older
   if(fail){
     if(fail.status === 401 || fail.status === 403){
       signOut(role === "admin" ? "The admin code was not accepted. Enter it again." : CODE_GONE);
-      return;
+      return true;
     }
     S.lastError = fail.message || "could not reach the scoreboard";
   } else {
@@ -308,6 +330,7 @@ async function pullOnce(){
     if(typeof lively === "function") lively();   // the board moved: poll at full speed again (main.js)
     render();
   }
+  return true;
 }
 
 /* ---------------- time ---------------- */
