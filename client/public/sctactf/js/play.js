@@ -714,15 +714,14 @@ function answerParts(c, act, msg){
   }
 
   // Accepted, but the solve is not on the team's list (the organizer took it off by hand).
-  // Sending again would change nothing, so there is no box: just what happened.
-  if(a && a.status === "accepted"){
+  // The server takes a new answer in this state and puts it in line, so the box comes back,
+  // holding what was sent, the same as after a turned-down answer.
+  var retaken = !!(a && a.status === "accepted");
+  if(retaken){
     var acc = document.createElement("div"); acc.className = "ans-state";
-    acc.textContent = "Your teacher accepted this answer, but it is not on your team's score right now. Ask your teacher about it.";
+    acc.textContent = "Your teacher accepted this answer, but it is not on your team's score right now. You can send it again below to have it marked.";
     act.appendChild(acc);
-    act.appendChild(sentAnswer(a, "Your answer"));
-    act.appendChild(msg);
-    paintParts(c, msg, null, null, null);
-    return;
+    if(a.comment) act.appendChild(teacherSaid(a.comment, true));
   }
 
   // Turned down: the teacher's comment first, then the box again, holding what was sent.
@@ -744,9 +743,9 @@ function answerParts(c, act, msg){
   ta.placeholder = "Write your answer here.";
   ta.setAttribute("aria-label", "Your answer for " + c.title);
   // What was sent before, to change and send again.
-  if(a && (a.status === "rejected" || editingSent)) ta.value = a.body || "";
+  if(a && (a.status === "rejected" || retaken || editingSent)) ta.value = a.body || "";
   var foot = document.createElement("div"); foot.className = "ans-foot";
-  var label = a && a.status === "rejected" ? "Send again" : editingSent ? "Send changes" : "Send";
+  var label = a && (a.status === "rejected" || retaken) ? "Send again" : editingSent ? "Send changes" : "Send";
   var btn = document.createElement("button"); btn.className = "go"; btn.type = "submit"; btn.textContent = label;
   btn.dataset.idle = label; btn.dataset.busy = "Sending…";
   var count = document.createElement("span"); count.id = "count-" + c.id; count.setAttribute("aria-live", "polite");
@@ -761,7 +760,7 @@ function answerParts(c, act, msg){
   foot.appendChild(count);
   var how = document.createElement("p"); how.className = "ans-how";
   how.textContent = editingSent ? "Sending again replaces the answer that is waiting."
-    : a && a.status === "rejected" ? "Sending it again puts it back in line to be marked."
+    : a && (a.status === "rejected" || retaken) ? "Sending it again puts it back in line to be marked."
     : "There is no flag for this one. Your teacher reads your answer and marks it by hand.";
   form.appendChild(ta); form.appendChild(foot); form.appendChild(how);
 

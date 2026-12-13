@@ -416,9 +416,11 @@ function sortChallenges(list){
 /* A team opens a hint. Resolves to the server's reply: {ok:true, id, body, cost} or
    {ok:false, reason}. On success the new state is already applied and drawn. */
 async function openHint(hintId){
-  var res = null;
-  try{ res = await apiPost("/hint", {code: S.code, hintId: hintId}, {"x-token": S.token || ""}); }
+  var res = null, code = S.code;
+  try{ res = await apiPost("/hint", {code: code, hintId: hintId}, {"x-token": S.token || ""}); }
   catch(e){ return {ok:false, reason:"Could not reach the server. Try again."}; }
+  // Left, or signed in as another team, while it was in the air: that team's board is not this one.
+  if(S.code !== code) return {ok:false, gone:true, reason:""};
   var d = res.data || {};
   if(res.status === 403 && !d.reason) d.reason = CODE_GONE;
   if(d.ok && d.state){ applyState(d.state); lastSig = stateSig(); render(); }
