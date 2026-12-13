@@ -167,7 +167,7 @@ function pollDelay(){
 }
 ["pointerdown", "keydown"].forEach(function(ev){ document.addEventListener(ev, lively, {passive: true, capture: true}); });
 (function loop(){
-  setTimeout(function(){ if(!document.hidden) pull(); loop(); }, pollDelay());
+  setTimeout(function(){ if(!document.hidden) pull(true); loop(); }, pollDelay());
 })();
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ lively(); pull(); } });
 setInterval(function(){
