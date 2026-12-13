@@ -3,9 +3,11 @@
 /* SCTA CTF · the admin tab: rendering and every admin action.
 
    The tab is one page in this order: a bar of section links that stays under the header,
-   the event console (what is live now, the three switches, the event details), teams
-   beside the two logs (solves and wrong guesses), challenges, dashboards and admin codes,
-   and the reset on its own at the bottom. */
+   the event console (what is live now, the three switches, the event details), then
+   the written answers waiting to be marked, notes, teams, points given or taken by hand
+   and the hints teams have opened, beside the two live logs (solves and wrong guesses),
+   challenges with their import and export, dashboards and admin codes, and the reset on
+   its own at the bottom. */
 
 /* ---------------- small builders ---------------- */
 function admEl(tag, cls, text){
@@ -14,8 +16,8 @@ function admEl(tag, cls, text){
   if(text != null) e.textContent = text;
   return e;
 }
-function admLed(colour, label){
-  var l = admEl("span", "led" + (colour ? " " + colour : ""));
+function admLed(color, label){
+  var l = admEl("span", "led" + (color ? " " + color : ""));
   if(label){ l.setAttribute("role", "img"); l.setAttribute("aria-label", label); }
   else l.setAttribute("aria-hidden", "true");
   return l;
@@ -47,11 +49,69 @@ function admWhen(ms){
   if(d.toDateString() === new Date().toDateString()) return fmtTime(ms);
   return d.toLocaleDateString([], {month:"short", day:"numeric"}) + ", " + fmtTime(ms);
 }
-function admChallengeOrder(){
-  return S.challenges.slice().sort(function(a,b){
-    return (a.category||"").localeCompare(b.category||"") || (Number(a.points)||0)-(Number(b.points)||0);
-  });
+/* The order teams see: category, then the order set on each challenge, then points. */
+function admChallengeOrder(){ return sortChallenges(S.challenges); }
+function admTrim(s){ return String(s).trim(); }
+/* A whole number that is zero or more, from a number field that may be empty. */
+function admInt(v){ var n = Math.round(Number(v)); return isFinite(n) && n > 0 ? n : 0; }
+/* A moment as the text of a date and time field, in this device's time zone on that day. */
+function admLocalInput(ms){
+  ms = Number(ms) || 0;
+  if(!ms) return "";
+  return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+function admFromInput(v){
+  var t = v ? new Date(v).getTime() : 0;
+  return isFinite(t) && t > 0 ? t : 0;
+}
+/* What a challenge is worth to the next team that solves it. Teams are sent this number
+   ready made; the admin state carries the stored settings, so the same sum is done here. */
+function admWorthNow(ch, solves){
+  var initial = Number(ch.points) || 0, decay = Number(ch.decay) || 0;
+  if(decay <= 0) return initial;
+  var min = Math.min(initial, Number(ch.minPoints) || 0), span = Math.max(1, decay - 1);
+  var n = Math.min(span, Math.max(0, solves));
+  return Math.max(min, Math.ceil(((min - initial) / (span * span)) * (n * n) + initial));
+}
+/* Hand the browser some text as a file to save. */
+function admSave(name, text, type){
+  var url = URL.createObjectURL(new Blob([text], {type: type}));
+  var a = document.createElement("a");
+  a.href = url; a.download = name; a.rel = "noopener"; a.hidden = true;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+}
+/* The event's name as the start of a file name. */
+function admFileStem(){
+  var s = String(S.config.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return s || "ctf";
+}
+function admSay(el, kind, text){ el.className = "msg" + (kind ? " " + kind : ""); el.textContent = text || ""; }
+var NO_SERVER = "Could not reach the server. Try again.";
+/* The lines of an answers box: one accepted answer each, blank lines dropped. */
+function admLines(v){ return String(v || "").replace(/\r\n?/g, "\n").split("\n").map(admTrim).filter(Boolean); }
+/* Points as typed, with a sign: a minus takes points away. */
+function admSigned(v){ var n = Math.round(Number(v)); return isFinite(n) ? Math.max(-10000, Math.min(10000, n)) : 0; }
+function admSignedText(n){ return (n < 0 ? "−" : "+") + Math.abs(n); }
+
+/* What kind of challenge it is. One choice of three, so a challenge is never two at once. */
+function admKindOf(c){ return !c ? "flag" : Number(c.review) === 1 ? "review" : Number(c.click) === 1 ? "click" : "flag"; }
+var ADM_KINDS = [
+  {k:"flag", t:"Checked against the answer", n:"The team types it and is told at once whether it is right."},
+  {k:"click", t:"Scored by one click", n:"There is no answer. Pressing the button scores it."},
+  {k:"review", t:"Marked by hand", n:"The team writes an answer. You accept it or turn it down under Answers to mark."}
+];
+/* The line under an answers box. The example pattern is kept on one line. */
+function admAnswerHelp(el){
+  el.textContent = "One per line, any of them scores. A line starting re: is a pattern, like ";
+  el.appendChild(admEl("span", "adm-nowrap", "re:sctf{[0-9]+}"));
+  el.appendChild(document.createTextNode("."));
+}
+var ADM_ANSWER_OFF = {
+  click: "Not used: a one-click challenge has no answer.",
+  review: "Not used: the team writes an answer and you mark it by hand."
+};
+var ADM_NO_ANSWER = "Type the answer, or under More options make it scored by one click or marked by hand.";
 
 /* ---------------- errors ---------------- */
 function adminFailed(where, res){
@@ -63,14 +123,25 @@ function adminFailed(where, res){
 }
 
 /* ---------------- the event console ---------------- */
-var ADM_CFG = ["cfgName","cfgSub","cfgEnds","cfgOpen","cfgRenames","cfgFreeze"];
+var ADM_CFG = ["cfgName","cfgSub","cfgStarts","cfgEnds","cfgBlood","cfgOpen","cfgRenames","cfgFreeze"];
 var admCfgSaving = false;
 function admCfgSaved(){
-  var c = S.config;
+  var c = S.config, blood = admInt(c.firstBlood);
   return {
-    cfgName: c.name || "", cfgSub: c.subtitle || "", cfgEnds: toLocalInput(c.endsAt),
+    cfgName: c.name || "", cfgSub: c.subtitle || "",
+    cfgStarts: admLocalInput(c.startsAt), cfgEnds: admLocalInput(c.endsAt),
+    cfgBlood: blood ? String(blood) : "",
     cfgOpen: !!c.open, cfgRenames: c.renames !== 0, cfgFreeze: !!c.freeze
   };
+}
+/* What a control holds, in the same form admCfgSaved() gives. An empty bonus and a bonus
+   of 0 are the same thing. */
+function admCfgNow(id){
+  var f = $(id);
+  if(f.type === "checkbox") return f.checked;
+  if(id === "cfgBlood"){ var n = admInt(f.value); return n ? String(n) : ""; }
+  if(f.type === "datetime-local") return f.value;
+  return f.value.trim();
 }
 function admCfgFill(){
   var saved = admCfgSaved();
@@ -85,10 +156,8 @@ function admCfgFill(){
 function admCfgSync(){
   var saved = admCfgSaved(), changed = 0;
   ADM_CFG.forEach(function(id){
-    var f = $(id);
-    var now = f.type === "checkbox" ? f.checked : id === "cfgEnds" ? f.value : f.value.trim();
-    var diff = now !== saved[id];
-    f.parentNode.classList.toggle("is-changed", diff);
+    var diff = admCfgNow(id) !== saved[id];
+    $(id).parentNode.classList.toggle("is-changed", diff);
     if(diff) changed++;
   });
   cfgDirty = changed > 0;
@@ -98,10 +167,11 @@ function admCfgSync(){
   if(cfgDirty && $("cfgMsg").className === "msg ok") $("cfgMsg").textContent = "";
 }
 /* The left of the console says what is true on the server right now, in words. It is
-   redrawn every second so the countdown runs and the state turns over at the end time. */
+   redrawn every second so the countdowns run and the state turns over at the start and
+   at the end. Every time here is the server's, like the countdown in the header. */
 function admEventState(){
   var led = $("cfgStateLed"), text = $("cfgStateText"), note = $("cfgStateNote");
-  var st, lines = [], c = S.config;
+  var st, lines = [], c = S.config, now = serverNow();
   if(S.lastError){
     st = {k:"closed", label:"Offline"};
     lines.push("Cannot reach the scoreboard right now. Retrying.");
@@ -109,26 +179,33 @@ function admEventState(){
     st = {k:"loading", label:"Loading"};
   } else {
     st = eventState();
+    var waiting = !!(c.startsAt && now < c.startsAt);
+    if(waiting){ lines.push("Starts in " + fmtLeft(c.startsAt - now)); lines.push("Starts " + admWhen(c.startsAt)); }
+    else if(c.startsAt) lines.push("Started " + admWhen(c.startsAt));
     if(c.endsAt){
-      if(Date.now() > c.endsAt) lines.push("Ended " + admWhen(c.endsAt));
-      else { lines.push(fmtLeft(c.endsAt - Date.now()) + " left"); lines.push("Ends " + admWhen(c.endsAt)); }
+      if(now > c.endsAt) lines.push("Ended " + admWhen(c.endsAt));
+      else {
+        if(!waiting) lines.push(fmtLeft(c.endsAt - now) + " left");
+        lines.push("Ends " + admWhen(c.endsAt));
+      }
     } else lines.push("No end time set");
+    if(admInt(c.firstBlood)) lines.push("First solve of each challenge earns +" + admInt(c.firstBlood));
     if(c.freeze && c.frozenAt) lines.push("Frozen since " + admWhen(c.frozenAt));
     if(c.renames === 0) lines.push("Team names are locked");
   }
-  var cls = "led " + ({live:"signal", frozen:"amber", closed:"danger", loading:"cyan"}[st.k] || "");
+  var cls = "led " + ({live:"signal", soon:"cyan", frozen:"amber", closed:"danger", loading:"cyan"}[st.k] || "");
   if(led.className !== cls) led.className = cls;
   if(text.textContent !== st.label) text.textContent = st.label;
   var joined = lines.join("\n");
   if(note.dataset.v !== joined){
     note.dataset.v = joined;
     note.textContent = "";
-    lines.forEach(function(l){ note.appendChild(admEl("span", / left$/.test(l) ? "adm-left" : "", l)); });
+    lines.forEach(function(l){ note.appendChild(admEl("span", / left$|^Starts in /.test(l) ? "adm-left" : "", l)); });
   }
 }
 
 /* ---------------- rows ---------------- */
-/* A team, a dashboard and an admin code are the same shape to the organiser: a name and
+/* A team, a dashboard and an admin code are the same shape to the organizer: a name and
    a code. sub is the line under the name: text, or a node. */
 function codeRows(host, kind, item, sub){
   var row = admEl("div", "lrow coderow");
@@ -187,67 +264,545 @@ function codeRows(host, kind, item, sub){
   }}));
 }
 
+/* ---------------- a challenge's options ----------------
+   Everything a challenge can carry beyond a title, some text and its answers sits behind
+   one "More options" button, in the form that adds a challenge and in the editor under a
+   row alike. This builds that button and the panel it opens.
+
+     pre   the start of every id inside, so two panels never share one
+     ch    the challenge being edited, or null for a new one
+     o     points()     the points typed above, for the sentence about a falling value
+           answer       the answers box above: switched off for the two kinds that have none
+           answerNote   the line under that box, which then says why it is off
+           ids          {click, ignoreCase}: ids these two controls had before they moved in here
+
+   The panel is built once and stays in the page for as long as its form is open. A redraw
+   never rebuilds it, so half-written hints, a picked date and the place of the cursor are
+   simply still there. What a redraw does bring is news from the server: refresh(ch) puts
+   that into the two parts that show it, the list of challenges to sit behind and the
+   files. */
+var ADM_FILE_MAX = 1000000;   // bytes in one attachment
+var ADM_FILES = 5, ADM_HINTS = 6, ADM_LINKS = 8;
+var ADM_URL = /^https:\/\/[^\s<>"']+$/i;
+var ADM_TRIES_NOTE = "Wrong guesses a team gets in total. After that it is locked out of this one.";
+var admMoreOpen = false;      // how "More options" was last left: the next form starts the same way
+var admUid = 0;
+
+function admOptions(pre, ch, o){
+  var isNew = !ch;
+  var cur = ch || {};
+  var ids = o.ids || {};
+  var self = {};
+  var panel = admEl("div", "adm-opts");
+  panel.id = pre + "opts";
+
+  function field(label, el, suffix, note, cls){
+    var f = admEl("div", "field" + (cls ? " " + cls : ""));
+    var l = admEl("label", "", label);
+    el.id = pre + suffix; l.htmlFor = el.id;
+    f.appendChild(l); f.appendChild(el);
+    if(note){
+      var n = admEl("p", "adm-note", note);
+      n.id = el.id + "-n"; el.setAttribute("aria-describedby", n.id);
+      f.appendChild(n);
+    }
+    return f;
+  }
+  function box(type, value, placeholder){
+    var i = document.createElement("input");
+    i.type = type; i.value = value == null ? "" : value;
+    if(placeholder) i.placeholder = placeholder;
+    i.autocomplete = "off";
+    if(type === "text") i.spellcheck = false;
+    if(type === "number"){ i.min = "0"; i.step = "1"; i.inputMode = "numeric"; }
+    return i;
+  }
+  function check(label, id, on){
+    var line = admEl("div", "checkline");
+    var i = document.createElement("input"); i.type = "checkbox"; i.checked = !!on; i.id = id;
+    var l = admEl("label", "", label); l.htmlFor = i.id;
+    line.appendChild(i); line.appendChild(l);
+    return {line: line, input: i};
+  }
+  function section(title, note){
+    var s = admEl("div", "adm-opt");
+    var h = admEl("div", "adm-opt-h");
+    h.appendChild(admEl("h3", "", title));
+    var p = admEl("p", "adm-note", note || "");
+    h.appendChild(p);
+    var b = admEl("div", "adm-opt-b");
+    s.appendChild(h); s.appendChild(b); panel.appendChild(s);
+    return {body: b, note: p};
+  }
+
+  /* ---- how it is scored ----
+     One choice of three. The answers box above, the two ways of checking an answer and
+     the guess limit only mean something for the first, so they switch off for the others. */
+  var kind = admKindOf(ch);
+  var sKind = section("How it is scored", "Most challenges are checked against the answer.");
+  var group = admEl("div", "adm-kind");
+  group.setAttribute("role", "radiogroup"); group.setAttribute("aria-label", "How it is scored");
+  var radios = {};
+  ADM_KINDS.forEach(function(K){
+    var r = document.createElement("input");
+    r.type = "radio"; r.name = pre + "kind"; r.value = K.k;
+    r.id = K.k === "click" && ids.click ? ids.click : pre + "kind-" + K.k;
+    var lab = admEl("label", "adm-kind-opt"); lab.htmlFor = r.id;
+    var words = admEl("span", "adm-kind-w");
+    words.appendChild(admEl("span", "adm-kind-t", K.t));
+    words.appendChild(admEl("span", "adm-kind-n", K.n));
+    lab.appendChild(r); lab.appendChild(words);
+    group.appendChild(lab);
+    radios[K.k] = r;
+    r.addEventListener("change", function(){ if(r.checked) setKind(K.k); });
+  });
+  sKind.body.appendChild(group);
+  var onlyFlag = admEl("div", "adm-flagonly");
+  var ic = check("Ignore capitalization when checking", ids.ignoreCase || pre + "case", isNew ? true : Number(cur.ignoreCase) !== 0);
+  var len = check("Accept the answer with or without its wrapper: sctf{abc} and abc both score", pre + "len", Number(cur.lenient) === 1);
+  var pat = admEl("p", "adm-note", "A pattern must match the whole answer. It can use . [a-z] [^a-z] \\d \\w \\s ( ) | and the repeats * + ? {2,4}. Lookarounds, backreferences, \\b, and ^ or $ in the middle are refused when you save.");
+  onlyFlag.appendChild(ic.line); onlyFlag.appendChild(len.line); onlyFlag.appendChild(pat);
+  sKind.body.appendChild(onlyFlag);
+
+  /* ---- hints ---- */
+  var sHints = section("Hints", "Opening one takes its cost off what this challenge is worth to that team. Up to six.");
+  var hintRows = admEl("div", "adm-opt-rows");
+  var addHint = mkBtn("ghost", "Add a hint");
+  function syncHints(){
+    var rows = hintRows.children;
+    for(var i = 0; i < rows.length; i++){
+      rows[i].querySelector("label").textContent = "Hint " + (i + 1);
+      rows[i].querySelector("button").setAttribute("aria-label", "Remove hint " + (i + 1));
+    }
+    addHint.disabled = rows.length >= ADM_HINTS;
+  }
+  function hintRow(h){
+    var u = "u" + (++admUid);
+    var row = admEl("div", "adm-opt-row adm-hintrow");
+    row.dataset.hid = (h && h.id) || "";   // kept, so teams keep what they opened and paid
+    var body = document.createElement("textarea");
+    body.rows = 2; body.maxLength = 1000; body.value = h ? h.body || "" : "";
+    body.placeholder = "A nudge in the right direction.";
+    var cost = box("number", h && Number(h.cost) ? String(Number(h.cost)) : "", "Free");
+    cost.step = "5"; cost.max = "10000";
+    var rm = mkBtn("ghost", "Remove");
+    rm.addEventListener("click", function(){ row.remove(); syncHints(); addHint.focus(); });
+    row.appendChild(field("Hint", body, "h" + u + "-text"));
+    row.appendChild(field("Cost (points)", cost, "h" + u + "-cost", "", "f-cost"));
+    row.appendChild(rm);
+    hintRows.appendChild(row);
+    syncHints();
+    return body;
+  }
+  (cur.hints || []).forEach(function(h){ hintRow(h); });
+  addHint.addEventListener("click", function(){ hintRow(null).focus(); });
+  sHints.body.appendChild(hintRows); sHints.body.appendChild(admEl("div", "adm-opt-add")).appendChild(addHint);
+  syncHints();
+
+  /* ---- links ---- */
+  var sLinks = section("Links", "Shown on the challenge. Only addresses that start with https:// are kept. Up to eight.");
+  var linkRows = admEl("div", "adm-opt-rows");
+  var addLink = mkBtn("ghost", "Add a link");
+  function syncLinks(){
+    var rows = linkRows.children;
+    for(var i = 0; i < rows.length; i++){
+      rows[i].querySelector("label").textContent = "Link " + (i + 1) + " label";
+      rows[i].querySelector("button").setAttribute("aria-label", "Remove link " + (i + 1));
+    }
+    addLink.disabled = rows.length >= ADM_LINKS;
+  }
+  function linkRow(l){
+    var u = "u" + (++admUid);
+    var row = admEl("div", "adm-opt-row adm-linkrow");
+    var label = box("text", l ? l.label || "" : "", "Wireshark"); label.maxLength = 80;
+    var url = box("text", l ? l.url || "" : "", "https://"); url.maxLength = 500; url.inputMode = "url";
+    var rm = mkBtn("ghost", "Remove");
+    rm.addEventListener("click", function(){ row.remove(); syncLinks(); addLink.focus(); });
+    row.appendChild(field("Link label", label, "l" + u + "-label"));
+    row.appendChild(field("Address", url, "l" + u + "-url", "", "f-url"));
+    row.appendChild(rm);
+    linkRows.appendChild(row);
+    syncLinks();
+    return label;
+  }
+  (cur.links || []).forEach(function(l){ linkRow(l); });
+  addLink.addEventListener("click", function(){ linkRow(null).focus(); });
+  sLinks.body.appendChild(linkRows); sLinks.body.appendChild(admEl("div", "adm-opt-add")).appendChild(addLink);
+  syncLinks();
+
+  /* ---- files ----
+     A file belongs to a challenge that exists. The form for a new one says so and where
+     to go; in the editor of a saved one a picked file is sent at once. */
+  var sFiles = section("Files", "Up to five, 1 MB each. Attached or deleted the moment you press, without Save.");
+  var fileRows = admEl("div", "adm-opt-rows adm-filerows");
+  var attach = mkBtn("ghost", "Attach a file");
+  var fileSig = null;
+  function fileCount(){ return isNew ? 0 : (cur.files || []).length; }
+  var drawFiles = function(){};
+  if(isNew){
+    sFiles.note.textContent = "Up to five, 1 MB each.";
+    sFiles.body.appendChild(admEl("p", "adm-opt-say", "A file is attached to a challenge that already exists. Add this one first, then press Edit on its row to attach files."));
+  } else {
+    var pick = document.createElement("input");
+    pick.type = "file"; pick.multiple = true; pick.hidden = true; pick.id = pre + "file";
+    pick.setAttribute("aria-label", "Pick files to attach");
+    var fmsg = admEl("div", "msg"); fmsg.setAttribute("role", "status");
+    drawFiles = function(){
+      fileRows.textContent = "";
+      (cur.files || []).forEach(function(f){
+        var row = admEl("div", "adm-filerow");
+        var get = mkBtn("adm-textbtn adm-fname", f.name);
+        get.title = "Download " + f.name;
+        get.addEventListener("click", async function(){
+          try{ await downloadFile(f.id); }
+          catch(e){ admSay(fmsg, "err", (e && e.message) || "That file could not be downloaded."); }
+        });
+        row.appendChild(get);
+        row.appendChild(admEl("span", "adm-fsize data", fmtBytes(f.size)));
+        var del = mkBtn("ghost danger", "Delete");
+        del.setAttribute("aria-label", "Delete " + f.name);
+        armed(del, "Delete", "Delete for good?", async function(){
+          var res = null;
+          try{ res = await adminPost("/admin/file/delete", {id: f.id}); }catch(e){ res = null; }
+          if(res && res.data.ok){
+            cur.files = (cur.files || []).filter(function(x){ return x.id !== f.id; });
+            fileSig = null; drawFiles(); admSay(fmsg, "", "");
+          } else admSay(fmsg, "err", !res ? NO_SERVER : (res.data.reason || "Could not delete that file."));
+          pull();
+        });
+        row.appendChild(del);
+        fileRows.appendChild(row);
+      });
+      attach.disabled = fileCount() >= ADM_FILES;
+    };
+    var takeFiles = async function(files){
+      admSay(fmsg, "", "");
+      var sent = 0;
+      for(var i = 0; i < files.length; i++){
+        var f = files[i], q = '"' + f.name + '"';
+        if(fileCount() >= ADM_FILES){ admSay(fmsg, "err", "A challenge can have at most " + ADM_FILES + " files, so " + q + " was not attached."); break; }
+        // Refused here, before anything is read or sent: the server would refuse it too,
+        // after a long wait on a slow school network.
+        if(f.size > ADM_FILE_MAX){
+          var mb = f.size / 1e6;
+          admSay(fmsg, "err", q + " is " + (mb < 10 ? mb.toFixed(2) : Math.round(mb)) + " MB. A file can be 1 MB at most, so it was not attached. Link to it instead.");
+          break;
+        }
+        if(!f.size){ admSay(fmsg, "err", q + " is empty, so it was not attached."); break; }
+        attach.disabled = true; attach.textContent = "Attaching…";
+        var res = null, why = "";
+        try{
+          var data = await fileToBase64(f);
+          res = await adminPost("/admin/file/add", {challengeId: cur.id, name: f.name, data: data});
+        }catch(e){ why = (e && e.message) || ""; }
+        attach.textContent = "Attach a file";
+        if(res && res.data.ok && res.data.file){
+          cur.files = (cur.files || []).concat([res.data.file]);
+          fileSig = null; drawFiles(); sent++;
+        } else {
+          drawFiles();
+          admSay(fmsg, "err", q + " was not attached: " + (res ? (res.data.reason || ("HTTP " + res.status)) : (why || NO_SERVER)));
+          break;
+        }
+      }
+      if(sent){
+        if(!fmsg.textContent) admSay(fmsg, "ok", sent === 1 ? "Attached." : sent + " files attached.");
+        pull();
+      }
+    };
+    attach.addEventListener("click", function(){ pick.click(); });
+    pick.addEventListener("change", function(){
+      var files = Array.prototype.slice.call(pick.files || []);
+      pick.value = "";   // so the same file can be picked again after a refusal
+      takeFiles(files);
+    });
+    var fadd = admEl("div", "adm-opt-add");
+    fadd.appendChild(attach); fadd.appendChild(pick); fadd.appendChild(fmsg);
+    sFiles.body.appendChild(fileRows); sFiles.body.appendChild(fadd);
+    drawFiles();
+  }
+
+  /* ---- when, and how often ---- */
+  var sLim = section("Limits", "When a team can open it, and how many times it can guess.");
+  var opens = box("datetime-local", admLocalInput(cur.opensAt));
+  var behind = document.createElement("select");
+  var tries = box("number", admInt(cur.maxAttempts) ? String(admInt(cur.maxAttempts)) : "", "No limit"); tries.max = "1000";
+  var gLim = admEl("div", "adm-opt-grid");
+  gLim.appendChild(field("Opens at (optional)", opens, "opens", "Not on the board, and not solvable, before then."));
+  gLim.appendChild(field("Sits behind", behind, "behind", "Teams see only its title until they have solved the one it sits behind."));
+  var fTries = field("Guess limit", tries, "tries", ADM_TRIES_NOTE);
+  var triesNote = fTries.querySelector(".adm-note");
+  gLim.appendChild(fTries);
+  sLim.body.appendChild(gLim);
+  var behindSig = null;
+  function fillBehind(want){
+    // Only when the choices have changed: remaking the list under an open menu would shut it.
+    var list = admChallengeOrder().filter(function(c){ return c.id !== cur.id; });
+    var sig = list.map(function(c){ return c.id + "\u0001" + c.title; }).join("\u0002");
+    if(sig === behindSig) return;
+    behindSig = sig;
+    behind.textContent = "";
+    var none = document.createElement("option"); none.value = ""; none.textContent = "Nothing";
+    behind.appendChild(none);
+    list.forEach(function(c){
+      var op = document.createElement("option"); op.value = c.id; op.textContent = c.title;
+      behind.appendChild(op);
+    });
+    behind.value = want || "";
+    if(behind.selectedIndex < 0) behind.selectedIndex = 0;
+  }
+  fillBehind(cur.requires);
+
+  /* ---- a value that falls ---- */
+  var sDyn = section("Falling value", "Worth less the more teams solve it.");
+  var dynOn = Number(cur.decay) > 0;
+  var dyn = check("The value falls as more teams solve it", pre + "dyn", dynOn);
+  var min = box("number", dynOn ? String(admInt(cur.minPoints)) : "", "50"); min.max = "10000"; min.step = "5";
+  var dec = box("number", dynOn ? String(admInt(cur.decay)) : "", "10"); dec.max = "1000";
+  var gDyn = admEl("div", "adm-opt-grid is-short");
+  var say = admEl("p", "adm-opt-say");
+  say.id = pre + "dyn-n"; dyn.input.setAttribute("aria-describedby", say.id);
+  gDyn.appendChild(field("Lowest value (points)", min, "min"));
+  gDyn.appendChild(field("Reached after (solves)", dec, "decay"));
+  sDyn.body.appendChild(dyn.line); sDyn.body.appendChild(gDyn); sDyn.body.appendChild(say);
+  function syncDyn(){
+    var on = dyn.input.checked, p = o && o.points ? o.points() : 0, lo = admInt(min.value), n = admInt(dec.value);
+    min.disabled = dec.disabled = !on;
+    say.textContent = !on
+      ? "When this is on, the challenge is worth its full points to the first team and less with every solve, down to a lowest value. Every team that solved it holds the current value."
+      : (n >= 2 && lo < p)
+        ? "Worth " + p + " to the first team. It falls with every solve, to " + lo + " once " + n + " teams have solved it, and every team that solved it holds the current value."
+        : "Fill in both numbers: a lowest value below the challenge's points, and how many solves it takes to get there (2 or more).";
+  }
+  self.syncDyn = syncDyn;
+  [dyn.input, min, dec].forEach(function(el){ el.addEventListener("input", syncDyn); el.addEventListener("change", syncDyn); });
+  syncDyn();
+
+  /* ---- labels ---- */
+  var sLab = section("Labels", "Shown on the challenge card. A lower order number comes first in its category.");
+  var diff = box("text", cur.difficulty || "", "Easy"); diff.maxLength = 20;
+  var auth = box("text", cur.author || "", "Who wrote it"); auth.maxLength = 60;
+  var sort = box("number", Number(cur.sort) ? String(Number(cur.sort)) : "", "0"); sort.min = "-9999"; sort.max = "9999";
+  var gLab = admEl("div", "adm-opt-grid");
+  gLab.appendChild(field("Difficulty", diff, "diff"));
+  gLab.appendChild(field("Author", auth, "auth"));
+  gLab.appendChild(field("Order in its category", sort, "sort"));
+  sLab.body.appendChild(gLab);
+
+  /* ---- the kind, applied ---- */
+  function setKind(k){
+    kind = k;
+    radios[k].checked = true;
+    var on = k === "flag";
+    ic.input.disabled = len.input.disabled = !on;
+    onlyFlag.classList.toggle("is-off", !on);
+    tries.disabled = !on;
+    triesNote.textContent = on ? ADM_TRIES_NOTE : "Only for a challenge checked against the answer.";
+    if(o.answer) o.answer.disabled = !on;
+    if(o.answerNote){ if(on) admAnswerHelp(o.answerNote); else o.answerNote.textContent = ADM_ANSWER_OFF[k]; }
+  }
+  self.kind = function(){ return kind; };
+  setKind(kind);
+
+  /* ---- reading it back ---- */
+  /* The option fields as the API takes them. */
+  self.read = function(){
+    var hints = [], links = [], i, r, text, label, url, h;
+    for(i = 0; i < hintRows.children.length; i++){
+      r = hintRows.children[i];
+      text = r.querySelector("textarea").value.trim();
+      if(!text) continue;
+      h = {body: text, cost: admInt(r.querySelector('input[type="number"]').value)};
+      if(r.dataset.hid) h.id = r.dataset.hid;
+      hints.push(h);
+    }
+    for(i = 0; i < linkRows.children.length; i++){
+      r = linkRows.children[i];
+      label = r.querySelectorAll("input")[0].value.trim(); url = r.querySelectorAll("input")[1].value.trim();
+      if(label || url) links.push({label: label, url: url});
+    }
+    var so = Math.round(Number(sort.value));
+    return {
+      click: kind === "click", review: kind === "review",
+      ignoreCase: ic.input.checked, lenient: len.input.checked,
+      hints: hints, links: links,
+      opensAt: admFromInput(opens.value), requires: behind.value, maxAttempts: admInt(tries.value),
+      decay: dyn.input.checked ? admInt(dec.value) : 0,
+      minPoints: dyn.input.checked ? admInt(min.value) : (isNew ? 0 : admInt(cur.minPoints)),
+      difficulty: diff.value.trim(), author: auth.value.trim(), sort: isFinite(so) ? so : 0
+    };
+  };
+  /* What is wrong with it, as a sentence, or "". The server checks everything again; these
+     are the slips it would let through without a word. */
+  self.problem = function(v, points){
+    var i, r;
+    for(i = 0; i < hintRows.children.length; i++){
+      r = hintRows.children[i];
+      if(!r.querySelector("textarea").value.trim() && admInt(r.querySelector('input[type="number"]').value))
+        return "Hint " + (i + 1) + " has a cost but no text. Write the hint or remove it.";
+    }
+    for(i = 0; i < v.links.length; i++){
+      if(!ADM_URL.test(v.links[i].url)) return "Link " + (i + 1) + " needs an address that starts with https:// and has no spaces.";
+    }
+    if(dyn.input.checked){
+      if(v.decay < 2) return "Falling value: say after how many solves it reaches its lowest value (2 or more).";
+      if(v.minPoints >= points) return "Falling value: the lowest value has to be below the challenge's points.";
+    }
+    return "";
+  };
+  /* Which options are in use, for the line beside the closed button. */
+  function inUse(){
+    var v = self.read(), bits = [];
+    if(kind === "click") bits.push("one click");
+    if(kind === "review") bits.push("marked by hand");
+    if(kind === "flag" && !v.ignoreCase) bits.push("capitals count");
+    if(kind === "flag" && v.lenient) bits.push("wrapper optional");
+    if(v.hints.length) bits.push(admCount(v.hints.length, "hint", "hints"));
+    if(v.links.length) bits.push(admCount(v.links.length, "link", "links"));
+    if(fileCount()) bits.push(admCount(fileCount(), "file", "files"));
+    if(v.opensAt) bits.push("an opening time");
+    if(v.requires) bits.push("a lock");
+    if(kind === "flag" && v.maxAttempts) bits.push("a guess limit");
+    if(dyn.input.checked) bits.push("a falling value");
+    if(v.difficulty || v.author || v.sort) bits.push("labels");
+    return bits;
+  }
+  self.refresh = function(ch2){
+    if(ch2) cur = ch2;
+    fillBehind(behind.value);
+    if(!isNew){
+      var sig = (cur.files || []).map(function(f){ return f.id; }).join(",");
+      if(sig !== fileSig){ fileSig = sig; drawFiles(); }
+    }
+  };
+  if(!isNew) fileSig = (cur.files || []).map(function(f){ return f.id; }).join(",");
+
+  /* ---- the button ---- */
+  var bar = admEl("div", "adm-more");
+  var tog = mkBtn("ghost adm-more-btn", "More options");
+  tog.setAttribute("aria-controls", panel.id);
+  var sum = admEl("span", "adm-note adm-more-sum");
+  bar.appendChild(tog); bar.appendChild(sum);
+  function setOpen(on){
+    panel.hidden = !on;
+    tog.setAttribute("aria-expanded", String(on));
+    var used = on ? [] : inUse();
+    sum.textContent = on ? "" : used.length ? "In use: " + used.join(", ")
+      : "How it is scored, hints, links, files, an opening time, a lock, a guess limit, a falling value, labels";
+  }
+  tog.addEventListener("click", function(){ admMoreOpen = panel.hidden; setOpen(admMoreOpen); });
+  self.open = function(){ setOpen(true); };
+  setOpen(admMoreOpen || inUse().length > 0);
+
+  self.bar = bar; self.panel = panel;
+  return self;
+}
+
+/* ---------------- the editor under a challenge row ----------------
+   Built once when Edit is pressed and kept in admEds until it is closed, so a redraw
+   leaves it exactly as it is. Save sends only what was changed: with four people running
+   an event, an editor that has been open for a while must not write its old copy of a
+   field over what somebody else has saved since. */
+var admEds = {};
 function challengeEditor(ch){
-  var key = "ce:" + ch.id;
+  var key = "ce:" + ch.id, pre = "ed-" + key + ":";
   var box = admEl("div", "lrow editor adm-chal-ed");
-  var grid = admEl("div", "formgrid");
+  var grid = admEl("div", "adm-chal-fields");
   function field(suffix, label, el, cls){
     var f = admEl("div", "field" + (cls ? " " + cls : ""));
     var l = admEl("label", "", label);
-    el.id = "ed-" + key + ":" + suffix; el.dataset.draft = "1"; l.htmlFor = el.id;
+    el.id = pre + suffix; el.dataset.draft = "1"; l.htmlFor = el.id;
     f.appendChild(l); f.appendChild(el); grid.appendChild(f);
-    return el;
+    return f;
   }
-  function text(v){ var i = document.createElement("input"); i.type = "text"; i.value = v; i.autocomplete = "off"; i.spellcheck = false; return i; }
-  function check(suffix, label, on){
-    var line = admEl("div", "checkline");
-    var i = document.createElement("input"); i.type = "checkbox"; i.checked = on;
-    i.id = "ed-" + key + ":" + suffix; i.dataset.draft = "1";
-    var l = admEl("label", "", label); l.htmlFor = i.id;
-    line.appendChild(i); line.appendChild(l); box.appendChild(line);
-    return i;
-  }
-  var title = field("t", "Title", text(ch.title || ""), "f-title");
-  var cat = field("c", "Category", text(ch.category || ""), "f-cat"); cat.setAttribute("list", "catlist");
+  function text(v, max){ var i = document.createElement("input"); i.type = "text"; i.value = v; i.autocomplete = "off"; i.spellcheck = false; if(max) i.maxLength = max; return i; }
+  var title = text(ch.title || "", 60); field("t", "Title", title, "f-title");
+  var cat = text(ch.category || "", 40); cat.setAttribute("list", "catlist"); field("c", "Category", cat, "f-cat");
   var pts = document.createElement("input"); pts.type = "number"; pts.min = "0"; pts.step = "1"; pts.value = String(Number(ch.points)||0);
   field("p", "Points", pts, "f-pts");
-  var desc = document.createElement("textarea"); desc.rows = 3; desc.value = ch.description || "";
-  field("d", "Description", desc, "wide");
-  // Answers are a list, one per line. A one-line box would drop the line breaks and save
-  // "one" and "two" back as "onetwo", so this is a box that keeps them.
-  var flag = document.createElement("textarea");
-  flag.rows = Math.max(1, Math.min(6, String(ch.flag || "").split("\n").length));
-  flag.value = ch.flag || ""; flag.autocomplete = "off"; flag.spellcheck = false;
-  field("f", "Flag (one accepted answer per line)", flag, "wide");
+  var desc = document.createElement("textarea"); desc.rows = 3; desc.maxLength = 8000; desc.value = ch.description || "";
+  field("d", "Description", desc, "f-desc");
+  // Every accepted answer, one per line, in one box: a one-line field would run them together.
+  var flag = document.createElement("textarea"); flag.rows = 3; flag.spellcheck = false; flag.autocomplete = "off";
+  flag.value = admLines(ch.flag).join("\n"); flag.placeholder = "sctf{sunny_side_up}";
+  var fFlag = field("f", "Answer", flag, "f-flag");
+  var flagNote = admEl("p", "adm-note");
+  admAnswerHelp(flagNote);
+  flagNote.id = flag.id + "-n"; flag.setAttribute("aria-describedby", flagNote.id);
+  fFlag.appendChild(flagNote);
   box.appendChild(grid);
-  var click = check("k", "No flag: one click scores it", !!ch.click);
-  var ic = check("i", "Ignore capitalisation when checking", Number(ch.ignoreCase) !== 0);
-  // A one-click challenge has no flag to check. A redraw puts a half-made choice back
-  // just after this runs, so the field is synced again on the next frame.
-  function syncFlag(){ flag.disabled = click.checked; }
-  click.addEventListener("change", syncFlag);
-  syncFlag(); requestAnimationFrame(syncFlag);
+  var opts = admOptions(pre, ch, {
+    points: function(){ return Number(pts.value) || 0; },
+    answer: flag, answerNote: flagNote,
+    ids: {click: pre + "k", ignoreCase: pre + "i"}
+  });
+  pts.addEventListener("input", opts.syncDyn);
+  box.appendChild(opts.bar); box.appendChild(opts.panel);
+
+  function collect(){
+    var v = opts.read();
+    v.title = title.value; v.category = cat.value; v.points = Number(pts.value) || 0;
+    v.description = desc.value;
+    v.flag = admLines(flag.value).join("\n");
+    return v;
+  }
+  var first = collect();   // what the form held when it opened: the measure of "changed"
+  function changes(now){
+    var k = opts.kind(), out = {};
+    Object.keys(now).forEach(function(f){
+      if(f === "flag" && k !== "flag") return;   // a box that is switched off is not sent
+      if(JSON.stringify(now[f]) !== JSON.stringify(first[f])) out[f] = now[f];
+    });
+    return out;
+  }
 
   var ok = mkBtn("go", "Save changes"), no = mkBtn("ghost", "Cancel");
-  var msg = admEl("div", "msg err");
+  var msg = admEl("div", "msg err"); msg.setAttribute("role", "alert");
+  function done(){ delete admEds[key]; closeEditor(key); }
   ok.addEventListener("click", async function(){
-    ok.disabled = true; ok.textContent = "Saving…";
+    var now = collect();
+    var why = !now.title.trim() ? "Give it a title."
+      : (opts.kind() === "flag" && !now.flag) ? ADM_NO_ANSWER
+      : opts.problem(now, now.points);
+    if(why){ msg.textContent = why; if(/^(Hint|Link|Falling)/.test(why)) opts.open(); return; }
+    var body = changes(now), keys = Object.keys(body);
+    if(!keys.length){ done(); return; }
+    body.id = ch.id;
+    ok.disabled = true; ok.textContent = "Saving…"; msg.textContent = "";
     var res = null;
-    try{
-      res = await adminPost("/admin/challenge/update", {
-        id: ch.id, title: title.value, category: cat.value, points: Number(pts.value)||0,
-        description: desc.value, flag: flag.value, ignoreCase: ic.checked, click: click.checked
-      });
-    }catch(e){ res = null; }
-    if(res && res.data.ok){ closeEditor(key); return; }
-    msg.textContent = !res ? "Could not reach the server. Try again." : (res.data.reason || "Could not save.");
+    try{ res = await adminPost("/admin/challenge/update", body); }catch(e){ res = null; }
+    if(res && res.data.ok){ done(); return; }
+    // Refused: the server's sentence, here beside Save, and every field as it was typed.
+    msg.textContent = !res ? NO_SERVER : (res.data.reason || ("Could not save (HTTP " + res.status + ")."));
     ok.disabled = false; ok.textContent = "Save changes";
   });
-  no.addEventListener("click", function(){ closeEditor(key); });
+  // Cancel throws away what was typed, so once something has been changed it asks again.
+  no.addEventListener("click", function(){
+    var changed = Object.keys(changes(collect())).length > 0;
+    if(!changed || no.dataset.armed === "1"){ done(); return; }
+    no.dataset.armed = "1"; no.textContent = "Discard changes?";
+    setTimeout(function(){ no.dataset.armed = "0"; no.textContent = "Cancel"; }, 3500);
+  });
   var bar = admEl("div", "adm-ed-actions");
   bar.appendChild(ok); bar.appendChild(no); bar.appendChild(msg);
   box.appendChild(bar);
-  return box;
+  return {node: box, refresh: opts.refresh, open: opts.open};
+}
+
+/* ---------------- the form that adds a challenge ----------------
+   Its first fields are in the page. The options are the same panel the editor uses, made
+   the first time the admin tab is drawn and again each time a challenge has been added.
+   They are not in the page of anyone who has not typed an admin code. */
+var admNew = null;
+function admNewOptions(){
+  var host = $("nMore");
+  host.textContent = "";
+  admNew = admOptions("nx-", null, {
+    points: function(){ return Number($("nPts").value) || 0; },
+    answer: $("nFlag"), answerNote: $("nFlagNote"),
+    ids: {click: "nClick", ignoreCase: "nCase"}
+  });
+  host.appendChild(admNew.bar); host.appendChild(admNew.panel);
 }
 
 /* none is what the box says while there is nothing to choose from. */
@@ -278,9 +833,287 @@ function admNavCount(id, n, shown){
   e.classList.add("is-new");
 }
 
-/* Which solves and wrong guesses were already on screen, so a new one can be marked as
-   it lands. Null until the first loaded draw: nothing is new on arrival. */
-var admSeenSolves = null, admSeenTries = null;
+/* Which solves, wrong guesses and opened hints were already on screen, so a new one can
+   be marked as it lands. Null until the first loaded draw: nothing is new on arrival. */
+var admSeenSolves = null, admSeenTries = null, admSeenHints = null;
+/* The next moment a challenge opens by itself. Nothing is written then, so nothing would
+   redraw its row: the one-second timer below does. */
+var admNextOpen = 0;
+
+/* When a challenge comes on the board: its own opening time, or later if it sits behind one
+   that opens later, because it appears only when the one in front does. A hidden challenge
+   in front locks nothing, so the walk stops there. The server works it out the same way. */
+function admOpensAt(ch){
+  var at = Number(ch.opensAt) || 0, walked = {};
+  walked[ch.id] = true;
+  for(var g = ch.requires ? chalById(ch.requires) : null; g && g.visible !== 0 && !walked[g.id]; g = g.requires ? chalById(g.requires) : null){
+    walked[g.id] = true;
+    at = Math.max(at, Number(g.opensAt) || 0);
+  }
+  return at;
+}
+/* The line under a challenge's title that says which options it uses, in words. */
+function admUses(ch, now){
+  var bits = [], gate = ch.requires ? chalById(ch.requires) : null, kind = admKindOf(ch);
+  var hints = ch.hints || [], files = ch.files || [], links = ch.links || [], p = Number(ch.points) || 0;
+  var own = Number(ch.opensAt) || 0, opens = admOpensAt(ch);
+  // A hidden challenge locks nothing, and a row that only said "behind" would be read as locked.
+  if(gate) bits.push("behind " + gate.title + (gate.visible === 0 ? " (hidden, so not locked)" : ""));
+  if(opens > now) bits.push("opens " + admWhen(opens) + (opens > own ? " with the one in front" : ""));
+  else if(own) bits.push("opened " + admWhen(own));
+  if(kind === "flag" && Number(ch.ignoreCase) === 0) bits.push("capitals count");
+  if(kind === "flag" && Number(ch.lenient) === 1) bits.push("wrapper optional");
+  if(hints.length) bits.push(admCount(hints.length, "hint", "hints"));
+  if(files.length) bits.push(admCount(files.length, "file", "files"));
+  if(links.length) bits.push(admCount(links.length, "link", "links"));
+  if(kind === "flag" && admInt(ch.maxAttempts)) bits.push(admCount(admInt(ch.maxAttempts), "guess", "guesses") + " per team");
+  if(Number(ch.decay) > 0) bits.push("falls from " + p + " to " + Math.min(p, admInt(ch.minPoints)) + " by " + admCount(Number(ch.decay), "solve", "solves"));
+  return bits;
+}
+
+/* ---------------- answers to mark ----------------
+   A challenge marked by hand has no answer to check against. Each team writes one, and it
+   waits here until someone accepts it or turns it down. The waiting ones come first, oldest
+   first, each with its whole text, a comment box and the two buttons. Under them the marked
+   ones, latest first, each of which can be changed.
+
+   The list is drawn again on each change, like the rest of the tab. What has to outlive a
+   redraw is kept by key: the comment being typed (a draft field, which render() puts back),
+   which long answers are open in full, which marked ones are being changed, and the
+   sentence the last press brought back. */
+var admAnsMsg = {};     // team:challenge -> {kind, text, until}: what came of the last press
+var admAnsFull = {};    // team:challenge:at -> true: shown in full
+var admAnsOpen = {};    // team:challenge:at -> true: a marked answer whose decision is being changed
+var admAnsBusy = {};    // team:challenge -> true while a decision is on its way
+var admAnsNewer = {};   // team:challenge -> at: a newer answer that replaced the one on screen
+var admAnsSeen = null;  // team:challenge -> at, as last drawn. Null until the first loaded draw.
+function admAnsKey(a){ return a.teamId + ":" + a.chalId; }
+
+async function admDecide(a, accept, comment){
+  var key = admAnsKey(a);
+  admAnsBusy[key] = true; delete admAnsMsg[key]; render();
+  var res = null;
+  try{ res = await adminPost("/admin/answer/decide", {teamId: a.teamId, challengeId: a.chalId, accept: accept, comment: comment, at: a.at}); }
+  catch(e){ res = null; }
+  delete admAnsBusy[key];
+  if(S.role !== "admin") return;
+  if(res && res.data.ok){
+    delete admAnsOpen[key + ":" + a.at]; delete admAnsNewer[key];
+    admAnsMsg[key] = {kind: "ok", text: accept ? "Accepted. The team has the solve." : "Turned down. The team can write again.", until: Date.now() + 5000};
+    setTimeout(render, 5100);
+  } else {
+    // A 409 means the team wrote again while this one was being read. Nothing was marked;
+    // the next state brings the new answer into this same place, with this sentence over it.
+    admAnsMsg[key] = {kind: "err", text: !res ? NO_SERVER : (res.data.reason || ("Could not mark it (HTTP " + res.status + ")."))};
+  }
+  await pull();
+  render();
+}
+
+function admAnswerItem(a, waiting){
+  var t = teamById(a.teamId), ch = chalById(a.chalId);
+  var key = admAnsKey(a), ver = key + ":" + a.at, m = admAnsMsg[key];
+  var arrived = waiting && admAnsSeen && !(key in admAnsSeen);
+  var replaced = waiting && admAnsSeen && (key in admAnsSeen) && admAnsSeen[key] !== a.at;
+  if(replaced) admAnsNewer[key] = a.at;
+  var row = admEl("div", "adm-ans" + (waiting ? "" : " is-marked") + (arrived ? " is-new" : ""));
+
+  var head = admEl("div", "adm-ans-h");
+  if(t){ var sw = admEl("span", "swatch"); sw.style.background = teamColor(t.id); head.appendChild(sw); }
+  var who = admEl("div", "adm-ans-who");
+  who.appendChild(admEl("span", "nm", t ? t.name : "deleted team"));
+  who.appendChild(admEl("span", "adm-ans-on", ch ? ch.title : "deleted challenge"));
+  head.appendChild(who);
+  var when = admEl("span", "t", waiting ? "sent " + admWhen(a.at)
+    : (a.status === "accepted" ? "accepted " : "turned down ") + admWhen(a.decidedAt || a.at));
+  when.title = "Sent " + new Date(a.at).toLocaleString();
+  head.appendChild(when);
+  row.appendChild(head);
+
+  if(!waiting){
+    var out = admEl("div", "adm-ans-out");
+    var yes = a.status === "accepted";
+    out.appendChild(admLed(yes ? "signal" : "", ""));
+    out.appendChild(admEl("span", "adm-ans-st", yes ? "Accepted" : "Turned down"));
+    if(a.comment) out.appendChild(admEl("span", "adm-ans-com", "Comment: " + a.comment));
+    row.appendChild(out);
+  }
+
+  // The whole answer, line breaks kept. A long one is cut to a few lines with a button
+  // that opens all of it; admAnsMeasure() shows that button only when something is cut.
+  if(admAnsNewer[key] === a.at) row.appendChild(admEl("div", "label adm-ans-newl", "New answer"));
+  var body = admEl("div", "adm-ans-body" + (replaced ? " is-new" : ""), a.body);
+  var full = !!admAnsFull[ver];
+  body.dataset.clamp = full ? "0" : "1";
+  var more = mkBtn("adm-textbtn adm-ans-more", "");
+  function moreText(){
+    var on = !!admAnsFull[ver];
+    more.textContent = on ? "Show less" : "Show all " + a.body.length + " characters";
+    more.setAttribute("aria-expanded", String(on));
+  }
+  moreText();
+  more.hidden = !full;
+  more.addEventListener("click", function(){
+    if(admAnsFull[ver]) delete admAnsFull[ver]; else admAnsFull[ver] = true;
+    body.dataset.clamp = admAnsFull[ver] ? "0" : "1";
+    body.classList.toggle("is-clamped", !admAnsFull[ver]);
+    moreText();
+  });
+  row.appendChild(body); row.appendChild(more);
+
+  var msg = admEl("div", "msg"); msg.setAttribute("role", "status");
+  if(m){
+    if(m.until && Date.now() > m.until) delete admAnsMsg[key];
+    else admSay(msg, m.kind, m.text);
+  }
+  var busy = !!admAnsBusy[key];
+
+  if(waiting || admAnsOpen[ver]){
+    var act = admEl("div", "adm-ans-act");
+    var f = admEl("div", "field");
+    var inp = document.createElement("input");
+    inp.type = "text"; inp.maxLength = 280; inp.autocomplete = "off";
+    inp.id = (waiting ? "ans-c:" : "ans-m:") + key; inp.dataset.draft = "1";
+    if(!waiting) inp.value = a.comment || "";
+    inp.placeholder = "Optional. The team reads it.";
+    var lab = admEl("label", "", "Comment for the team"); lab.htmlFor = inp.id;
+    f.appendChild(lab); f.appendChild(inp);
+    act.appendChild(f);
+    var btns = admEl("div", "adm-ans-btns");
+    var accepted = !waiting && a.status === "accepted";
+    var go = function(accept){ return function(){ admDecide(a, accept, inp.value.trim()); }; };
+    var first, second;
+    if(waiting){
+      first = mkBtn("go", "Accept"); first.addEventListener("click", go(true));
+      second = mkBtn("ghost", "Turn down"); second.addEventListener("click", go(false));
+    } else if(accepted){
+      first = mkBtn("go", "Save comment"); first.addEventListener("click", go(true));
+      // Turning down an accepted answer takes the team's solve away, so it says so and asks twice.
+      second = mkBtn("ghost danger", "Turn down and take back the solve");
+      armed(second, "Turn down and take back the solve", "Take the solve back?", async function(){ await admDecide(a, false, inp.value.trim()); });
+    } else {
+      first = mkBtn("go", "Accept"); first.addEventListener("click", go(true));
+      second = mkBtn("ghost", "Save comment"); second.addEventListener("click", go(false));
+    }
+    first.disabled = second.disabled = busy;
+    if(busy) first.textContent = "Saving…";
+    btns.appendChild(first); btns.appendChild(second);
+    if(!waiting){
+      var cancel = mkBtn("adm-textbtn", "Cancel");
+      cancel.addEventListener("click", function(){ delete admAnsOpen[ver]; render(); });
+      inp.addEventListener("keydown", function(e){ if(e.key === "Escape"){ e.preventDefault(); delete admAnsOpen[ver]; render(); } });
+      btns.appendChild(cancel);
+    }
+    act.appendChild(btns);
+    act.appendChild(msg);
+    row.appendChild(act);
+  } else {
+    var foot = admEl("div", "adm-ans-foot");
+    var change = mkBtn("ghost", "Change");
+    change.setAttribute("aria-label", "Change the mark for " + (t ? t.name : "this team") + " on " + (ch ? ch.title : "this challenge"));
+    change.addEventListener("click", function(){ admAnsOpen[ver] = true; S.focusNext = "ans-m:" + key; render(); });
+    foot.appendChild(change); foot.appendChild(msg);
+    row.appendChild(foot);
+  }
+  return row;
+}
+/* Cut an answer short only where it really is longer than its few lines at this width, and
+   only then offer the button that opens the rest. */
+function admAnsMeasure(){
+  ["answerList", "answerDone"].forEach(function(id){
+    $(id).querySelectorAll(".adm-ans").forEach(function(r){
+      var b = r.querySelector(".adm-ans-body"), more = r.querySelector(".adm-ans-more");
+      if(!b || !more || b.dataset.clamp !== "1") return;
+      b.classList.add("is-clamped");
+      var cut = b.scrollHeight > b.clientHeight + 1;
+      if(!cut) b.classList.remove("is-clamped");
+      more.hidden = !cut;
+    });
+  });
+}
+window.addEventListener("resize", function(){ if(S.role === "admin" && S.tab === "admin") admAnsMeasure(); });
+
+function admRenderAnswers(loaded){
+  // The card and its link are there once a challenge is marked by hand, or answers exist.
+  var any = S.challenges.some(function(c){ return admKindOf(c) === "review"; }) || S.answers.length > 0;
+  $("adm-answers").hidden = !any;
+  $("navAnswersLink").hidden = !any;
+  var waiting = [], marked = [], live = {}, seen = {};
+  S.answers.forEach(function(a){
+    (a.status === "pending" ? waiting : marked).push(a);
+    live[admAnsKey(a)] = true; seen[admAnsKey(a)] = a.at;
+  });
+  // What belonged to answers that are gone (a reset, a deleted team) goes with them.
+  [admAnsMsg, admAnsNewer, admAnsBusy].forEach(function(map){ Object.keys(map).forEach(function(k){ if(!live[k]) delete map[k]; }); });
+  [admAnsFull, admAnsOpen].forEach(function(map){
+    Object.keys(map).forEach(function(v){ if(!S.answers.some(function(a){ return admAnsKey(a) + ":" + a.at === v; })) delete map[v]; });
+  });
+
+  var wl = $("answerList"); wl.textContent = "";
+  waiting.forEach(function(a){ wl.appendChild(admAnswerItem(a, true)); });
+  if(loaded && !waiting.length) admNone(wl, marked.length
+    ? "Nothing waiting. A new answer lands here the moment a team sends it."
+    : "Nothing to mark yet. When a team writes an answer to a challenge marked by hand, it lands here, oldest first.");
+  var dl = $("answerDone"); dl.textContent = "";
+  marked.forEach(function(a){ dl.appendChild(admAnswerItem(a, false)); });
+  $("answerMarked").hidden = !marked.length;
+  admAnsSeen = loaded ? seen : null;
+  admAnsMeasure();
+
+  $("answerNote").textContent = !S.answers.length ? "" : waiting.length + " waiting  ·  " + marked.length + " marked";
+  var link = $("navAnswersLink");
+  link.classList.toggle("is-waiting", waiting.length > 0);
+  link.title = waiting.length ? admCount(waiting.length, "answer", "answers") + " waiting to be marked" : "Nothing waiting to be marked";
+  admNavCount("navAnswers", waiting.length);
+}
+
+/* ---------------- points given or taken by hand ----------------
+   A bonus for the best write-up, a penalty for sharing flags. Every one carries a reason
+   that teams and the projector show beside the points, so the form will not send one
+   without it. The button says what will happen: give, or take away. */
+var admSeenAdj = null;
+function admAdjSync(){
+  var b = $("adjAdd"), n = admSigned($("adjPts").value);
+  if(b.dataset.busy === "1") return;
+  b.textContent = n > 0 ? "Give " + nPoints(n) : n < 0 ? "Take " + nPoints(-n) + " away" : "Give points";
+  b.disabled = !S.teams.length;
+  // The light is out until there is a number and a reason to send.
+  b.classList.toggle("is-idle", !n || !$("adjReason").value.trim());
+}
+function admRenderAdjust(loaded){
+  fillSelect($("adjTeam"), S.teams, function(t){ return t.name; }, "No teams yet");
+  admAdjSync();
+  var list = $("adjList"); list.textContent = "";
+  var nowAdj = {};
+  S.adjustments.slice().sort(function(a, b){ return (b.at||0) - (a.at||0) || (Number(b.id)||0) - (Number(a.id)||0); }).forEach(function(x){
+    var t = teamById(x.teamId), p = Number(x.points) || 0;
+    nowAdj[x.id] = true;
+    var row = admEl("div", "lrow solverow adjrow" + (admSeenAdj && !admSeenAdj[x.id] ? " is-new" : ""));
+    var id = admEl("div", "adm-id");
+    if(t){ var sw = admEl("span", "swatch"); sw.style.background = teamColor(t.id); id.appendChild(sw); }
+    var g = admEl("div", "grow");
+    g.appendChild(admEl("div", "nm", t ? t.name : "deleted team"));
+    g.appendChild(admEl("div", "sm", x.reason || ""));
+    id.appendChild(g);
+    var meta = admEl("div", "adm-meta");
+    meta.appendChild(admEl("span", "t", fmtTime(x.at || 0)));
+    meta.appendChild(admEl("span", "adm-pts data" + (p < 0 ? " is-minus" : ""), admSignedText(p)));
+    var rm = mkBtn("ghost danger", "Remove");
+    rm.setAttribute("aria-label", "Remove " + admSignedText(p) + " for " + (t ? t.name : "deleted team"));
+    armed(rm, "Remove", "Remove for good?", async function(){
+      var res = null;
+      try{ res = await adminPost("/admin/adjust/delete", {id: x.id}); }catch(e){ res = null; }
+      if(!res || !res.data.ok) adminFailed("Removing the points", res);
+      await pull();
+    });
+    row.appendChild(meta); row.appendChild(id); row.appendChild(rm);
+    list.appendChild(row);
+  });
+  if(loaded && !S.adjustments.length) admNone(list, "Nothing yet. Points given or taken by hand are listed here with their reason, newest first.");
+  admSeenAdj = loaded ? nowAdj : null;
+  var net = S.adjustments.reduce(function(s, x){ return s + (Number(x.points) || 0); }, 0);
+  $("adjNote").textContent = !S.adjustments.length ? "" : admCount(S.adjustments.length, "change", "changes") + "  ·  " + admSignedText(net) + " in all";
+}
 
 function renderAdmin(){
   var loaded = S.loaded;
@@ -290,21 +1123,45 @@ function renderAdmin(){
 
   var order = admChallengeOrder();
   var canAdmins = S.level === "owner" || S.level === "super";
+  var now = serverNow();
+
+  /* ---- notes ---- */
+  var nl = $("noteList"); nl.textContent = "";
+  S.notes.forEach(function(n, i){
+    // Teams and dashboards are sent the newest five. The rest are kept here for you.
+    if(i === 5) nl.appendChild(admEl("div", "label adm-cut", "No longer sent to teams"));
+    var row = admEl("div", "lrow adm-noterow" + (i >= 5 ? " is-old" : ""));
+    row.appendChild(admEl("span", "t", admWhen(n.at || 0)));
+    row.appendChild(admEl("div", "adm-notebody", n.body));
+    var del = mkBtn("ghost danger", "Delete");
+    armed(del, "Delete", "Delete for good?", async function(){
+      var res = await adminPost("/admin/note/delete", {id: n.id});
+      if(!res.data.ok) adminFailed("Deleting the note", res);
+      await pull();
+    });
+    row.appendChild(del);
+    nl.appendChild(row);
+  });
+  if(loaded && !S.notes.length) admNone(nl, "Nothing posted. A note shows on every team's page and on the dashboard.");
+  $("noteCount").textContent = !S.notes.length ? "" : S.notes.length >= 20 ? "Latest 20" : admCount(S.notes.length, "note", "notes");
 
   /* ---- teams ---- */
   // Who solved what, and who got there first, for the lights on each team's row.
   var solved = {}, first = {};
   S.solves.forEach(function(s){
     (solved[s.teamId] = solved[s.teamId] || {})[s.chalId] = true;
-    if(!first[s.chalId] || (s.at||0) < first[s.chalId].at) first[s.chalId] = {at: s.at||0, teamId: s.teamId};
+    // The solve that holds the first-blood bonus is first, whatever the times say.
+    var f = first[s.chalId];
+    if(!f || (!f.bonus && (s.bonus || (s.at||0) < f.at))) first[s.chalId] = {at: s.at||0, teamId: s.teamId, bonus: !!s.bonus};
   });
   $("teamCount").textContent = admCount(S.teams.length, "team", "teams");
   var tl = $("teamList"); tl.textContent = "";
+  // A team's points are its solves and whatever was given or taken by hand.
+  var stand = {};
+  standings().forEach(function(r){ stand[r.team.id] = r; });
   S.teams.forEach(function(t){
-    var own = S.solves.filter(function(s){ return s.teamId===t.id; });
-    // Solves plus whatever was given or taken by hand, the same total the standings show.
-    var adjusted = S.adjustments.reduce(function(a,x){ return a + (x.teamId === t.id ? Number(x.points)||0 : 0); }, 0);
-    var words = nPoints(own.reduce(function(a,s){ return a+(Number(s.points)||0); },0) + adjusted) + "  ·  " + nSolvesText(own.length);
+    var r = stand[t.id] || {points:0, solves:0, adjust:0};
+    var words = nPoints(r.points) + "  ·  " + nSolvesText(r.solves) + (r.adjust ? "  ·  " + admSignedText(r.adjust) + " by hand" : "");
     var sub = document.createDocumentFragment();
     if(order.length){
       var mine = solved[t.id] || {}, got = 0;
@@ -325,6 +1182,7 @@ function renderAdmin(){
   });
   if(loaded && !S.teams.length) admNone(tl, "No teams yet. Add the first one above and it gets a join code.");
   $("teamLegend").hidden = !(S.teams.length && order.length);
+  $("expScores").disabled = !S.teams.length;
 
   /* ---- dashboards ---- */
   $("dashCount").textContent = admCount(S.dashboards.length, "dashboard", "dashboards");
@@ -357,27 +1215,57 @@ function renderAdmin(){
       var o = document.createElement("option"); o.value = c2.category; dl.appendChild(o);
     }
   });
-  $("nFlag").disabled = $("nClick").checked;
+  if(!admNew) admNewOptions();
+  admNew.refresh(null);
+  var toMark = {};   // challenge id -> written answers waiting to be marked
+  S.answers.forEach(function(a){ if(a.status === "pending") toMark[a.chalId] = (toMark[a.chalId] || 0) + 1; });
 
-  $("chalCount").textContent = admCount(S.challenges.length, "challenge", "challenges");
-  var cl = $("chalList"); cl.textContent = "";
+  var cl = $("chalList");
+  var want = [], live = {};
+  // The light on a row is lit only while teams really are sent that challenge: not while
+  // it is hidden, not before its own opening time, and not before the event has started.
+  var unstarted = Number(S.config.startsAt) > now;
+  $("chalCount").textContent = admCount(S.challenges.length, "challenge", "challenges")
+    + (unstarted && S.challenges.length ? "  ·  teams see none until the event starts" : "");
+  admNextOpen = unstarted ? Number(S.config.startsAt) : 0;
   order.forEach(function(ch){
-    var hidden = ch.visible === 0;
+    var opensAt = admOpensAt(ch), kind = admKindOf(ch);
+    var hidden = ch.visible === 0, later = opensAt > now, key = "ce:" + ch.id;
+    if(later && (!admNextOpen || opensAt < admNextOpen)) admNextOpen = opensAt;
     var row = admEl("div", "lrow chalrow" + (hidden ? " is-off" : ""));
     var id = admEl("div", "adm-id");
-    id.appendChild(admLed(hidden ? "" : "signal", hidden ? "Hidden from teams" : "Teams can see it"));
+    id.appendChild(hidden ? admLed("", "Hidden from teams") : later ? admLed("cyan", "Not open yet")
+      : unstarted ? admLed("cyan", "On the board when the event starts") : admLed("signal", "Teams can see it"));
     var g = admEl("div", "grow");
     g.appendChild(admEl("div", "nm", ch.title));
     var nSolves = S.solves.filter(function(s){ return s.chalId===ch.id; }).length;
+    var falls = Number(ch.decay) > 0;
     var sm = admEl("div", "sm");
     sm.appendChild(admEl("span", "adm-cat", ch.category||"Misc"));
-    sm.appendChild(document.createTextNode("  ·  " + nPoints(ch.points) + "  ·  " + nSolvesText(nSolves)
-      + (ch.click ? "  ·  one click, no flag" : "") + (hidden ? "  ·  hidden" : "")));
+    // What it is worth now is the number teams are shown: for a falling value, what the
+    // next solve brings (and what every team that has it then holds).
+    var mark = toMark[ch.id] || 0;
+    sm.appendChild(document.createTextNode("  ·  " + nPoints(falls ? admWorthNow(ch, nSolves) : ch.points) + (falls ? " now" : "")
+      + "  ·  " + nSolvesText(nSolves)
+      + (kind === "click" ? "  ·  one click, no flag" : kind === "review" ? "  ·  marked by hand" + (mark ? ", " + mark + " waiting" : "") : "")
+      + (hidden ? "  ·  hidden" : "")));
     g.appendChild(sm);
+    var uses = admUses(ch, now);
+    if(uses.length) g.appendChild(admEl("div", "sm adm-uses", uses.join("  ·  ")));
     id.appendChild(g);
     row.appendChild(id);
 
-    if(ch.flag && !ch.click) row.appendChild(admEl("code", "codechip adm-flag", ch.flag));
+    // The first answer is set as the flag. The rest are in the editor.
+    var answers = String(ch.flag || "").split("\n").filter(Boolean);
+    if(answers.length && kind === "flag"){
+      var fb = admEl("div", "adm-flag");
+      fb.appendChild(admEl("code", "codechip", answers[0]));
+      if(answers.length > 1){
+        fb.appendChild(admEl("span", "adm-note", "+" + (answers.length - 1) + " more"));
+        fb.title = "Accepted answers:\n" + answers.join("\n");
+      }
+      row.appendChild(fb);
+    }
 
     var vis = mkBtn("ghost", hidden ? "Publish" : "Hide");
     vis.addEventListener("click", async function(){
@@ -386,7 +1274,7 @@ function renderAdmin(){
       pull();
     });
     var edit = mkBtn("ghost", "Edit");
-    edit.addEventListener("click", function(){ S.open["ce:" + ch.id] = true; S.focusNext = "ed-ce:" + ch.id + ":t"; render(); });
+    edit.addEventListener("click", function(){ S.open[key] = true; S.focusNext = "ed-" + key + ":t"; render(); });
     var del = mkBtn("ghost danger", "Delete");
     armed(del, "Delete", "Delete for good?", async function(){
       var res = await adminPost("/admin/challenge/delete", {id: ch.id});
@@ -396,10 +1284,22 @@ function renderAdmin(){
     var acts = admEl("div", "inline-actions");
     acts.appendChild(admGroup("Change " + ch.title, [vis, edit, del]));
     row.appendChild(acts);
-    cl.appendChild(row);
-    if(S.open["ce:" + ch.id]) cl.appendChild(challengeEditor(ch));
+    want.push(row);
+    if(S.open[key]){
+      if(admEds[key]) admEds[key].refresh(ch); else admEds[key] = challengeEditor(ch);
+      live[key] = true;
+      want.push(admEds[key].node);
+    }
   });
-  if(loaded && !order.length) admNone(cl, "No challenges yet. Fill in the form above to add the first one.");
+  Object.keys(admEds).forEach(function(k){ if(!live[k]) delete admEds[k]; });
+  if(loaded && !order.length) want.push(admEl("div", "adm-none", "No challenges yet. Fill in the form above to add the first one."));
+  // Everything is made new except an open editor, which stays where it is: taking it out
+  // of the page and putting it back would close a date picker and drop the cursor.
+  Array.prototype.slice.call(cl.childNodes).forEach(function(n){ if(want.indexOf(n) < 0) cl.removeChild(n); });
+  var at = cl.firstChild;
+  want.forEach(function(n){
+    if(n === at) at = at.nextSibling; else cl.insertBefore(n, at);
+  });
 
   /* ---- solves ---- */
   fillSelect($("giveTeam"), S.teams, function(t){ return t.name; }, "No teams yet");
@@ -456,10 +1356,59 @@ function renderAdmin(){
   // The server sends the latest hundred and no more.
   $("wrongNote").textContent = (S.attempts.length >= 100 ? "Latest 100  ·  " : "") + "Only you can read these";
 
+  /* ---- hints opened ----
+     The card and its link are there once any challenge has a hint. An event without
+     hints never sees them. */
+  var anyHints = S.challenges.some(function(c4){ return c4.hints && c4.hints.length; }) || S.unlocks.length > 0;
+  $("adm-hints").hidden = !anyHints;
+  $("navHintsLink").hidden = !anyHints;
+  var ul = $("unlockList"); ul.textContent = "";
+  var nowHints = {}, spent = 0;
+  S.unlocks.forEach(function(u){
+    var t = teamById(u.teamId), ch = chalById(u.chalId), cost = Number(u.cost) || 0;
+    var key = u.teamId + ":" + u.hintId;
+    nowHints[key] = true; spent += cost;
+    var nth = 0, priced = false;
+    ((ch && ch.hints) || []).forEach(function(h, i){ if(h.id === u.hintId){ nth = i + 1; priced = Number(h.cost) > 0; } });
+    var row = admEl("div", "lrow solverow" + (admSeenHints && !admSeenHints[key] ? " is-new" : ""));
+    var id = admEl("div", "adm-id");
+    if(t){ var sw = admEl("span", "swatch"); sw.style.background = teamColor(t.id); id.appendChild(sw); }
+    var g = admEl("div", "grow");
+    g.appendChild(admEl("div", "nm", t ? t.name : "deleted team"));
+    g.appendChild(admEl("div", "sm", (ch ? ch.title : "deleted challenge") + (nth ? "  ·  hint " + nth : "")));
+    id.appendChild(g);
+    var meta = admEl("div", "adm-meta");
+    meta.appendChild(admEl("span", "t", fmtTime(u.at||0)));
+    // A hint that has a price and cost this team nothing was refunded, or opened after the solve.
+    var paid = admEl("span", "adm-pts" + (cost ? "" : " is-free"), cost ? "−" + cost : priced ? "no charge" : "free");
+    if(!cost && priced) paid.title = "Refunded, or opened after the team had solved it";
+    meta.appendChild(paid);
+    row.appendChild(meta); row.appendChild(id);
+    if(cost > 0){
+      var back = mkBtn("ghost", "Refund");
+      armed(back, "Refund", "Give " + cost + " back?", async function(){
+        var res = await adminPost("/admin/unlock/refund", {teamId: u.teamId, hintId: u.hintId});
+        if(!res.data.ok) adminFailed("Refunding the hint", res);
+        await pull();
+      });
+      row.appendChild(back);
+    }
+    ul.appendChild(row);
+  });
+  if(loaded && !S.unlocks.length) admNone(ul, "No hints opened yet. Each one lands here with what it cost the team.");
+  admSeenHints = loaded ? nowHints : null;
+  $("unlockNote").textContent = !S.unlocks.length ? "" : S.unlocks.length + " opened" + (spent ? "  ·  " + nPoints(spent) + " spent" : "");
+
+  admRenderAnswers(loaded);
+  admRenderAdjust(loaded, stand);
+
   /* ---- the section bar ---- */
+  admNavCount("navNotes", S.notes.length, S.notes.length >= 20 ? "20+" : null);
   admNavCount("navTeams", S.teams.length);
+  admNavCount("navAdjust", S.adjustments.length);
   admNavCount("navSolves", S.solves.length);
   admNavCount("navWrong", S.attempts.length, S.attempts.length >= 100 ? "100+" : null);
+  admNavCount("navHints", S.unlocks.length);
   admNavCount("navChals", S.challenges.length);
   admNavCount("navDash", S.dashboards.length);
   admNavCount("navAdmins", S.admins.length);
@@ -468,8 +1417,8 @@ function renderAdmin(){
 
 /* ---------------- the section bar ----------------
    A link scrolls its section to just under the bar and marks the card for a moment, so
-   the eye lands on it. The two logs ride in a column that stays on screen beside the
-   teams on a wide window: for those the page moves only when they are out of view. */
+   the eye lands on it. The two live logs ride in a column that stays on screen beside
+   the teams on a wide window: for those the page moves only when they are out of view. */
 function admJump(id){
   var card = $(id), bar = $("admBar");
   if(!card || card.hidden) return;
@@ -519,7 +1468,9 @@ if(window.MutationObserver){
 }
 
 setInterval(function(){
-  if(S.role === "admin" && S.tab === "admin" && !document.hidden) admEventState();
+  if(S.role !== "admin" || S.tab !== "admin" || document.hidden) return;
+  admEventState();
+  if(admNextOpen && serverNow() >= admNextOpen){ admNextOpen = 0; render(); }
 }, 1000);
 
 /* ---------------- admin actions ---------------- */
@@ -533,16 +1484,25 @@ $("cfgDiscard").addEventListener("click", function(){
   render();
 });
 $("cfgSave").addEventListener("click", async function(){
-  var endsRaw = $("cfgEnds").value;
-  var m = $("cfgMsg"), b = $("cfgSave");
+  var m = $("cfgMsg"), b = $("cfgSave"), saved = admCfgSaved();
+  // A time that was not touched goes back exactly as stored, to the millisecond.
+  var startsRaw = $("cfgStarts").value, endsRaw = $("cfgEnds").value;
+  var startsAt = startsRaw === saved.cfgStarts ? Number(S.config.startsAt) || 0 : admFromInput(startsRaw);
+  var endsAt = endsRaw === saved.cfgEnds ? Number(S.config.endsAt) || 0 : admFromInput(endsRaw);
+  if(startsAt && endsAt && endsAt <= startsAt){
+    admSay(m, "err", "The end time is not after the start time. Change one of them.");
+    return;
+  }
   admCfgSaving = true; b.disabled = true; b.textContent = "Saving…";
-  m.className = "msg"; m.textContent = "";
+  admSay(m, "", "");
   var res = null;
   try{
     res = await adminPost("/admin/config", {
       name: $("cfgName").value.trim(),
       subtitle: $("cfgSub").value.trim(),
-      endsAt: endsRaw ? new Date(endsRaw).getTime() : 0,
+      startsAt: startsAt,
+      endsAt: endsAt,
+      firstBlood: admInt($("cfgBlood").value),
       open: $("cfgOpen").checked,
       renames: $("cfgRenames").checked,
       freeze: $("cfgFreeze").checked
@@ -553,17 +1513,42 @@ $("cfgSave").addEventListener("click", async function(){
     // The reply carries the settings as stored, so the form and the server agree at once.
     if(res.data.config) S.config = res.data.config;
     cfgDirty = false;
-    m.className = "msg ok"; m.textContent = "Saved.";
+    admSay(m, "ok", "Saved.");
     setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 2000);
     render();
     pull();
+    // A poll that left before the save can land after it with the old settings, and would
+    // put them back in the form for a few seconds. Asking once more shortly settles it.
+    setTimeout(pull, 800);
   } else {
-    m.className = "msg err";
-    m.textContent = !res ? "Could not reach the server. Try again."
-      : "Could not save: " + (res.data.reason || ("HTTP " + res.status));
+    admSay(m, "err", !res ? NO_SERVER : "Could not save: " + (res.data.reason || ("HTTP " + res.status)));
     admCfgSync();
   }
 });
+
+/* ---- notes ---- */
+function admNoteCount(){ $("noteLeft").textContent = $("noteBody").value.length + " / 280"; }
+async function admPostNote(){
+  var box = $("noteBody"), b = $("noteAdd"), m = $("noteMsg"), text = box.value.trim();
+  if(!text || b.disabled) return;
+  b.disabled = true; b.textContent = "Posting…";
+  admSay(m, "", "");
+  var res = null;
+  try{ res = await adminPost("/admin/note/add", {body: text}); }catch(e){ res = null; }
+  b.disabled = false; b.textContent = "Post note";
+  if(res && res.data.ok){
+    box.value = ""; admNoteCount();
+    admSay(m, "ok", "Posted.");
+    setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 2000);
+    pull();
+  } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not post the note."));
+}
+$("noteBody").addEventListener("input", admNoteCount);
+$("noteBody").addEventListener("keydown", function(e){
+  // A note is one line to the server, so Enter posts it, as it adds a team in the box below.
+  if(e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); admPostNote(); }
+});
+$("noteAdd").addEventListener("click", admPostNote);
 
 function wireAdd(inputId, btnId, kind, what){
   $(btnId).addEventListener("click", async function(){
@@ -586,32 +1571,42 @@ $("addAdmin").addEventListener("click", async function(){
 });
 $("newAdmin").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); $("addAdmin").click(); } });
 
-$("nClick").addEventListener("change", function(){ $("nFlag").disabled = $("nClick").checked; });
+/* ---- adding a challenge ---- */
+$("nPts").addEventListener("input", function(){ if(admNew) admNew.syncDyn(); });
 $("addChal").addEventListener("click", async function(){
-  var title = $("nTitle").value.trim(), flag = $("nFlag").value, m = $("chalMsg");
-  if(!title){ m.className="msg err"; m.textContent="Give it a title."; return; }
-  var click = $("nClick").checked;
-  if(!click && !flag.trim()){ m.className="msg err"; m.textContent="Give it a flag, or tick the one-click box."; return; }
-  var btn = $("addChal");
+  if(!admNew) return;
+  var title = $("nTitle").value.trim(), m = $("chalMsg"), btn = $("addChal");
+  var kind = admNew.kind(), points = Number($("nPts").value) || 0;
+  var v = admNew.read();
+  // The answers box is switched off for the two kinds that have no answer, and not sent.
+  var flag = kind === "flag" ? admLines($("nFlag").value).join("\n") : "";
+  var why = !title ? "Give it a title."
+    : (kind === "flag" && !flag) ? ADM_NO_ANSWER
+    : admNew.problem(v, points);
+  if(why){ admSay(m, "err", why); if(/^(Hint|Link|Falling)/.test(why)) admNew.open(); return; }
+  v.title = title;
+  v.category = $("nCat").value.trim() || "Misc";
+  v.points = points;
+  v.description = $("nDesc").value.trim();
+  v.flag = flag;
   btn.disabled = true; btn.textContent = "Saving…";
-  m.className = "msg"; m.textContent = "";
-  var res = await adminPost("/admin/challenge/add", {
-    title: title,
-    category: $("nCat").value.trim() || "Misc",
-    points: Number($("nPts").value) || 0,
-    description: $("nDesc").value.trim(),
-    flag: click ? "" : flag,
-    click: click,
-    ignoreCase: $("nCase").checked
-  });
+  admSay(m, "", "");
+  var res = null;
+  try{ res = await adminPost("/admin/challenge/add", v); }catch(e){ res = null; }
   btn.disabled = false; btn.textContent = "Add challenge";
-  if(res.data.ok){
-    $("nTitle").value = ""; $("nFlag").value = ""; $("nDesc").value = ""; $("nClick").checked = false;
-    $("nFlag").disabled = false;
-    m.className = "msg ok"; m.textContent = "Added.";
-    setTimeout(function(){ m.textContent = ""; }, 2000);
-    pull();
-  } else adminFailed("Adding the challenge", res);
+  if(S.role !== "admin") return;   // left while it was on its way
+  if(!res || !res.data.ok){
+    // Nothing typed is touched: the sentence says what to change, and the button is there again.
+    admSay(m, "err", !res ? NO_SERVER : (res.data.reason || ("Could not add the challenge (HTTP " + res.status + ").")));
+    return;
+  }
+  // Category and points stay for the next one: challenges usually come in a run of one kind.
+  $("nTitle").value = ""; $("nFlag").value = ""; $("nDesc").value = "";
+  admNewOptions();
+  admSay(m, "ok", "Added.");
+  setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 2500);
+  await pull();
+  render();
 });
 
 $("giveBtn").addEventListener("click", async function(){
@@ -622,20 +1617,229 @@ $("giveBtn").addEventListener("click", async function(){
   pull();
 });
 
+/* ---- export and import ---- */
+/* The standings as a spreadsheet file. Built here from what is on the page: the admin is
+   sent every solve, so this is the true board even while it is frozen for everyone else. */
+function admStamp(ms){
+  var d = new Date(ms);
+  function p(n){ return String(n).padStart(2, "0"); }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function admCsvCell(v){
+  v = String(v == null ? "" : v);
+  // A team picks its own name. One that starts like a formula must not run in a spreadsheet.
+  if(/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+  return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+/* points is the total, adjustments the part of it given (or, below zero, taken) by hand. */
+function admScoresCsv(){
+  var lines = ["rank,team,points,solves,adjustments,last solve"];
+  standings().forEach(function(r){
+    lines.push([r.rank, admCsvCell(r.team.name), r.points, r.solves, r.adjust || 0, r.last ? admStamp(r.last) : ""].join(","));
+  });
+  // The mark at the start tells a spreadsheet that the names are UTF-8.
+  return "\ufeff" + lines.join("\r\n") + "\r\n";
+}
+$("expScores").addEventListener("click", function(){
+  admSave(admFileStem() + "-scores.csv", admScoresCsv(), "text/csv;charset=utf-8");
+});
+
+var admParts = [];    // a large export comes as several files: their text, until each is saved
+var admImport = null; // a picked file that is waiting for the second press: {name, body, count}
+function admExportHeaders(){ return {"x-admin-key": S.code || "", "x-token": S.token || ""}; }
+/* Two spaces of indent and no more: a part has to stay small enough to import again. */
+function admExportText(d){ return JSON.stringify(d, null, 2) + "\n"; }
+function admPartsDraw(){
+  var host = $("expParts");
+  host.textContent = "";
+  host.hidden = !admParts.length;
+  if(!admParts.length) return;
+  host.appendChild(admEl("span", "", "This event is too large for one file, so it comes in " + admParts.length
+    + " parts. Save each one, and import them in order, part 1 first."));
+  admParts.forEach(function(p, i){
+    var b = mkBtn("ghost", "Save part " + (i + 1) + " of " + admParts.length);
+    b.addEventListener("click", function(){
+      admSave(admFileStem() + "-challenges-part-" + (i + 1) + "-of-" + admParts.length + ".json", p, "application/json");
+    });
+    host.appendChild(b);
+  });
+}
+$("expChals").addEventListener("click", async function(){
+  var b = $("expChals"), m = $("ioMsg");
+  b.disabled = true; b.textContent = "Exporting…";
+  admSay(m, "", "");
+  admParts = []; admPartsDraw();
+  var texts = [], n = 0, fail = null;
+  try{
+    var first = await apiGet("/admin/export", admExportHeaders());
+    var parts = Math.max(1, Math.round(Number(first.parts)) || 1);
+    texts.push(admExportText(first)); n += (first.challenges || []).length;
+    for(var k = 2; k <= parts; k++){
+      var d = await apiGet("/admin/export?part=" + k, admExportHeaders());
+      texts.push(admExportText(d)); n += (d.challenges || []).length;
+    }
+  }catch(e){ fail = e; }
+  b.disabled = false; b.textContent = "Export challenges";
+  if(fail){
+    if(fail.status === 401){ signOut("The admin code was not accepted. Enter it again."); return; }
+    admSay(m, "err", "Could not export: " + (fail.message || NO_SERVER));
+    return;
+  }
+  if(S.role !== "admin") return;   // left while it was on its way
+  var files = S.challenges.reduce(function(a, c){ return a + (c.files ? c.files.length : 0); }, 0);
+  var tail = files ? " The " + (files === 1 ? "attached file is" : files + " attached files are") + " not in it." : "";
+  if(texts.length === 1){
+    admSave(admFileStem() + "-challenges.json", texts[0], "application/json");
+    admSay(m, "ok", admCount(n, "challenge", "challenges") + " exported." + tail);
+  } else {
+    admParts = texts; admPartsDraw();
+    admSay(m, "ok", admCount(n, "challenge", "challenges") + " in " + texts.length + " files." + tail);
+  }
+});
+
+function admImportAsk(){
+  var ask = $("impAsk");
+  ask.hidden = !admImport;
+  if(!admImport) return;
+  // Counted the way the server will match them: an entry from an export carries the id of
+  // its challenge and means that one. An entry without an id goes by its title, whatever
+  // its capitals.
+  // No prototype: ids and titles come from the file, and "constructor" is a fine title.
+  var ids = Object.create(null), titles = Object.create(null), fresh = 0, same = 0;
+  S.challenges.forEach(function(c){ ids[c.id] = true; titles[String(c.title || "").trim().toLowerCase()] = true; });
+  admImport.body.challenges.forEach(function(c){
+    var id = c && c.id != null ? String(c.id).trim() : "";
+    var known = /^[A-Za-z0-9_-]{1,40}$/.test(id) ? !!ids[id]
+      : !!titles[String((c && c.title) || "").trim().slice(0, 60).toLowerCase()];
+    if(known) same++; else fresh++;
+  });
+  var n = admImport.count;
+  $("impText").textContent = '"' + admImport.name + '" holds ' + admCount(n, "challenge", "challenges") + ": "
+    + (!same ? (n === 1 ? "it is new." : "all new.")
+      : !fresh ? (n === 1 ? "it is already here, so it is updated in place." : "all are already here, so they are updated in place.")
+      : fresh + " new, and " + same + " already here. " + (same === 1 ? "That one is" : "Those " + same + " are") + " updated in place.");
+  $("impGo").textContent = "Import " + admCount(n, "challenge", "challenges");
+}
+$("impChals").addEventListener("click", function(){ $("impFile").click(); });
+$("impFile").addEventListener("change", async function(){
+  var f = ($("impFile").files || [])[0], m = $("ioMsg");
+  $("impFile").value = "";
+  if(!f) return;
+  admImport = null; admImportAsk();
+  admSay(m, "", "");
+  var q = '"' + f.name + '"';
+  if(f.size > 6000000){ admSay(m, "err", q + " is too large to be a challenge file."); return; }
+  var text = "", d = null;
+  try{ text = await f.text(); }catch(e){ admSay(m, "err", q + " could not be read."); return; }
+  try{ d = JSON.parse(text); }catch(e){ admSay(m, "err", q + " is not a JSON file. Export one to see the shape it needs."); return; }
+  // A file is sent as it is. A bare list of challenges is taken as one too.
+  var body = Array.isArray(d) ? {challenges: d} : d;
+  if(!body || typeof body !== "object" || !Array.isArray(body.challenges) || !body.challenges.length){
+    admSay(m, "err", q + " has no challenges in it."); return;
+  }
+  if(new Blob([JSON.stringify(body)]).size > 1450000){
+    admSay(m, "err", q + " is too large to import in one go. Split it into smaller files."); return;
+  }
+  admImport = {name: f.name, body: body, count: body.challenges.length};
+  admImportAsk();
+  $("impGo").focus();
+});
+$("impNo").addEventListener("click", function(){ admImport = null; admImportAsk(); $("impChals").focus(); });
+$("impGo").addEventListener("click", async function(){
+  if(!admImport) return;
+  var b = $("impGo"), m = $("ioMsg"), job = admImport;
+  b.disabled = true; b.textContent = "Importing…";
+  admSay(m, "", "");
+  var res = null;
+  try{ res = await adminPost("/admin/import", job.body); }catch(e){ res = null; }
+  b.disabled = false;
+  if(S.role !== "admin") return;
+  // Either way the question is answered. After a refusal nothing was written, and the
+  // sentence names the entry that is wrong, so the file can be fixed and picked again.
+  admImport = null; admImportAsk();
+  if(res && res.data.ok){
+    admSay(m, "ok", "Added " + (Number(res.data.added) || 0) + ", updated " + (Number(res.data.updated) || 0) + ".");
+    pull();
+  } else {
+    admSay(m, "err", !res ? NO_SERVER : "Nothing was imported. " + (res.data.reason || ("HTTP " + res.status)));
+  }
+});
+
+/* ---- points by hand ---- */
+async function admAdjAdd(){
+  var b = $("adjAdd"), m = $("adjMsg");
+  if(b.disabled) return;
+  var teamId = $("adjTeam").value, n = admSigned($("adjPts").value), reason = $("adjReason").value.trim();
+  var t = teamById(teamId);
+  var why = !teamId ? "Add a team first."
+    : !n ? "Type how many points. A minus sign takes them away, like -10."
+    : !reason ? "Say what it is for. Teams and the projector read the reason."
+    : "";
+  if(why){ admSay(m, "err", why); (!teamId ? $("adjTeam") : !n ? $("adjPts") : $("adjReason")).focus(); return; }
+  b.disabled = true; b.dataset.busy = "1"; b.textContent = "Saving…";
+  admSay(m, "", "");
+  var res = null;
+  try{ res = await adminPost("/admin/adjust/add", {teamId: teamId, points: n, reason: reason}); }catch(e){ res = null; }
+  delete b.dataset.busy;
+  if(S.role !== "admin") return;
+  if(res && res.data.ok){
+    $("adjPts").value = ""; $("adjReason").value = "";
+    var name = t ? t.name : "the team";
+    admSay(m, "ok", n > 0 ? "Gave " + name + " " + nPoints(n) + "." : "Took " + nPoints(-n) + " from " + name + ".");
+    setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 3000);
+    admAdjSync();
+    pull();
+  } else {
+    // Refused: the server's sentence, and the number and reason stay as typed.
+    admAdjSync();
+    admSay(m, "err", !res ? NO_SERVER : (res.data.reason || ("Could not save (HTTP " + res.status + ").")));
+  }
+}
+$("adjAdd").addEventListener("click", admAdjAdd);
+["adjPts", "adjReason"].forEach(function(id){
+  $(id).addEventListener("input", admAdjSync);
+  $(id).addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); admAdjAdd(); } });
+});
+
+var ADM_RESET = "Clear every score";
 $("resetBtn").addEventListener("click", async function(){
   var b = $("resetBtn"), m = $("resetMsg");
   if(b.dataset.armed !== "1"){
     b.dataset.armed = "1";
-    b.textContent = "Really clear " + S.solves.length + " solves?";
-    setTimeout(function(){ b.dataset.armed="0"; b.textContent="Clear every solve and wrong guess"; }, 4000);
+    b.textContent = "Really clear every score?";
+    setTimeout(function(){ b.dataset.armed = "0"; b.textContent = ADM_RESET; }, 4000);
     return;
   }
   b.disabled = true; b.textContent = "Clearing…";
-  var res = await adminPost("/admin/reset", {});
-  b.disabled = false; b.dataset.armed = "0"; b.textContent = "Clear every solve and wrong guess";
-  if(res.data.ok){
-    m.className = "msg ok"; m.textContent = "Scores cleared.";
+  var res = null;
+  try{ res = await adminPost("/admin/reset", {}); }catch(e){ res = null; }
+  b.disabled = false; b.dataset.armed = "0"; b.textContent = ADM_RESET;
+  if(res && res.data.ok){
+    admSay(m, "ok", "Scores cleared.");
     setTimeout(function(){ m.textContent = ""; }, 2500);
     pull();
-  } else { m.className = "msg err"; m.textContent = res.data.reason || "Could not clear."; }
+  } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not clear."));
 });
+
+/* ---------------- leaving ----------------
+   Leaving has to empty the page: no flag, hint, note or written answer may stay behind in
+   a part of it that is merely hidden. signOut() in core.js empties the parts it knows
+   about. The parts this file has added since are emptied here, just before it runs. */
+function admWipe(){
+  admEds = {}; admParts = []; admImport = null;
+  admSeenSolves = admSeenTries = admSeenHints = admSeenAdj = admAnsSeen = null; admNextOpen = 0; admMoreOpen = false;
+  admAnsMsg = {}; admAnsFull = {}; admAnsOpen = {}; admAnsBusy = {}; admAnsNewer = {};
+  ["noteList","unlockList","expParts","impText","ioMsg","chalMsg","noteMsg","cfgMsg","noteCount","unlockNote",
+   "answerList","answerDone","answerNote","adjList","adjNote","adjMsg","adjTeam"].forEach(function(id){ $(id).textContent = ""; });
+  ["noteBody","cfgStarts","cfgBlood","adjPts","adjReason"].forEach(function(id){ $(id).value = ""; });
+  $("nFlag").disabled = false; admAnswerHelp($("nFlagNote"));
+  $("impAsk").hidden = true; $("expParts").hidden = true;
+  $("adm-answers").hidden = true; $("navAnswersLink").hidden = true; $("answerMarked").hidden = true;
+  $("nMore").textContent = ""; admNew = null;
+  admNoteCount(); admAdjSync();
+}
+var admCoreSignOut = signOut;
+signOut = function(why){
+  try{ admWipe(); }catch(e){}
+  admCoreSignOut(why);
+};
