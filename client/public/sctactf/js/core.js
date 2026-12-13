@@ -401,6 +401,10 @@ function hintSpent(chalId){ return Number(S.mySpent[chalId]) || 0; }
 /* What solving it now would add to this team's score: its value less the hints the team opened. */
 function worthToMe(c){ return Math.max(0, (Number(c.points)||0) - hintSpent(c.id)); }
 function guessesLeft(c){
+  // A guess limit counts wrong flags. A one-click or hand-marked challenge has no flag to
+  // guess, and the server takes those before it looks at the limit, so none applies, even
+  // to a challenge that was a flag challenge when the team used its guesses up.
+  if(Number(c.click) === 1 || Number(c.review) === 1) return Infinity;
   var cap = Number(c.maxAttempts) || 0;
   return cap > 0 ? Math.max(0, cap - (Number(S.myAttempts[c.id]) || 0)) : Infinity;
 }
