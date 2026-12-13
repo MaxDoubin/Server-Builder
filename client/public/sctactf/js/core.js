@@ -65,7 +65,8 @@ function stateSig(){
     JSON.stringify(S.myHints), JSON.stringify(S.mySpent), JSON.stringify(S.myAttempts),
     S.unlocks.length + ":" + (S.unlocks[0] ? S.unlocks[0].at : 0) + ":" + S.unlocks.reduce(function(a,u){ return a + (Number(u.cost)||0); }, 0),
     JSON.stringify(S.adjustments), JSON.stringify(S.myAnswers),
-    S.answers.map(function(a){ return a.teamId+":"+a.chalId+":"+a.status+":"+a.at; }).join(","),
+    // The comment and when it was marked too: another organizer may change only the comment.
+    JSON.stringify(S.answers.map(function(a){ return [a.teamId, a.chalId, a.status, a.at, a.decidedAt || 0, a.comment || ""]; })),
     JSON.stringify(S.config),
     S.attempts.length + ":" + (S.attempts[0] ? S.attempts[0].at : 0),
     S.lastError || "",
