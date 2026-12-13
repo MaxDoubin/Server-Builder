@@ -265,7 +265,7 @@ function renderDash(){
   // Everything that changes how much room the rows get is settled before they are measured.
   $("dashEmpty").hidden = !S.loaded || rows.length > 0;
   board.classList.toggle("is-empty", rows.length === 0);
-  var cats = {};
+  var cats = Object.create(null);   // keyed by typed category names, so no prototype
   chals.forEach(function(c){ cats[c.category || ""] = true; });
   var stacked = dashStacked();
 
@@ -324,7 +324,7 @@ function renderDash(){
     r.list.forEach(function(s){ has[s.chalId] = true; });
     solvedNow[id] = has;
     var words = dashDrawLights(el.children[2].children[1], lights, chals, has, firsts, id, mem.solved && mem.solved[id]);
-    el.children[3].textContent = r.points;
+    el.children[3].textContent = fmtScore(r.points);
     el.setAttribute("aria-label", "Rank " + r.rank + ", " + r.team.name + ", " + nPoints(r.points) + (chals.length ? ", " + words : ""));
     host.appendChild(el);   // appending a row that is already there moves it: this is the reorder
     // A name too long for its line is set a little smaller until it fits. When that is

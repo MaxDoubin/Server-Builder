@@ -5,6 +5,93 @@
    light per challenge (lit when the team has solved it, amber and square when it was
    first), then the numbers. The top three are marked by their rank numerals alone. */
 
+/* ---------------- notes from the organiser ----------------
+   One strip at the top of the Scoreboard and the Challenges tab: the newest note with
+   the time it was sent, the earlier ones folded under it. At rest it is a plain hairline
+   panel. A note this device has not marked as read is "new": its light is on, the strip
+   takes the activity colour, and it stays in view under the tabs while the page scrolls.
+   It is part of the page, not a layer over it, and it never covers a control at rest. */
+.notes{
+  display:grid;grid-template-columns:104px minmax(0,1fr) auto;column-gap:var(--s5);row-gap:2px;align-items:start;
+  padding:var(--s3) 20px;background:var(--bg-raised);border:1px solid var(--line);border-radius:var(--r);
+}
+.notes.unread{background:color-mix(in srgb,hsl(var(--cyan)) 6%,var(--bg-raised));border-color:hsl(var(--cyan) / .45);box-shadow:inset 2px 0 0 hsl(var(--cyan))}
+/* The newest note. Its parts sit straight on the strip's grid: the light, the word and the
+   time in a first column as wide as a challenge's rail (so the text starts where the titles
+   do), the text, and, while it is new, the button that marks it read. */
+.note-row.lead{display:contents}
+.note-meta{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;line-height:20px}
+.lead .note-meta{grid-column:1;grid-row:1 / span 2}
+.note-meta .led{width:8px;height:8px}
+.note-k{line-height:20px;white-space:nowrap}
+.note-row.unread .note-k{color:hsl(var(--cyan))}
+.note-at{grid-column:2;font-size:var(--fs-sm);color:var(--ink-3)}
+.note-body{max-width:88ch;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.lead .note-body{grid-column:2;grid-row:1}
+button.note-ok{grid-column:3;grid-row:1 / span 2;height:32px;padding:0 12px;letter-spacing:.14em}
+/* The earlier ones, folded under the newest: a light, a time and the text, quieter. */
+.note-older{grid-column:2;grid-row:2;min-width:0}
+.note-older summary{display:flex;align-items:center;gap:var(--s2);width:fit-content;margin-left:-6px;padding:0 6px;border-radius:var(--r-sm);cursor:pointer;list-style:none;font-size:var(--fs-sm);line-height:20px;color:var(--ink-3)}
+.note-older summary::-webkit-details-marker{display:none}
+.note-older summary::after{
+  content:"";flex:none;width:6px;height:6px;margin:0 2px 3px 2px;
+  border-right:1.5px solid var(--ink-3);border-bottom:1.5px solid var(--ink-3);
+  transform:rotate(45deg);transition:transform .15s var(--ease);
+}
+.note-older[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+.note-older summary:hover{color:var(--ink)}
+.note-older summary:hover::after{border-color:var(--ink)}
+.note-older .note-row{display:grid;grid-template-columns:minmax(64px,max-content) minmax(0,1fr);column-gap:var(--s4);align-items:baseline;padding-top:var(--s2);margin-top:var(--s2);border-top:1px solid var(--line-soft)}
+.note-older .note-meta{display:flex;align-items:center;gap:var(--s2)}
+.note-older .note-k{display:none}
+.note-older .note-meta .led{width:6px;height:6px}
+.note-older .note-body{color:var(--ink-2)}
+/* New: the strip holds its place under the tab row (45px of the bar stays put below 1200px,
+   all of it from there up; see the top bar in base.css). The band above it is closed off
+   so nothing shows through the gap as the page moves underneath. */
+#boardNotes[data-unread],#playNotes[data-unread]{position:sticky;top:calc(45px + var(--s2));z-index:5}
+#boardNotes[data-unread]::before,#playNotes[data-unread]::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--s2);background:var(--bg)}
+#boardNotes[data-unread] .notes,#playNotes[data-unread] .notes{max-height:calc(100vh - 45px - var(--s6));overflow-y:auto}
+/* While the strip holds its place, anything that takes the keyboard (by Tab, or a phone moving
+   a flag box above its keyboard) is scrolled clear of the strip, not left underneath it. */
+#boardNotes[data-unread] ~ * :is(input,textarea,button,summary,a),
+#playNotes[data-unread] ~ * :is(input,textarea,button,summary,a){scroll-margin-top:min(50vh,320px)}
+@media (min-width:1200px){
+  #boardNotes[data-unread],#playNotes[data-unread]{top:calc(var(--top-h) + var(--s2))}
+  #boardNotes[data-unread] .notes,#playNotes[data-unread] .notes{max-height:calc(100vh - var(--top-h) - var(--s6))}
+}
+/* A note arrives while you watch: the strip lights once and its lamp comes on. */
+.notes.landed{animation:note-landed 2s var(--ease)}
+@keyframes note-landed{from{background-color:color-mix(in srgb,hsl(var(--cyan)) 28%,var(--bg-raised))}}
+.notes.landed .note-row.unread .note-meta .led{animation:lamp-on .9s var(--ease)}
+@media (max-width:719px){
+  .notes{grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3);row-gap:var(--s1);padding:var(--s3) var(--s4)}
+  .lead .note-meta{display:flex;flex-wrap:wrap;gap:0 var(--s2);grid-row:1}
+  .lead.unread .note-meta{min-height:32px}   /* level with the button beside it */
+  .lead .note-at::before{content:"\00b7";margin-right:var(--s2)}
+  button.note-ok{grid-column:2;grid-row:1}
+  .lead .note-body{grid-column:1 / -1;grid-row:2}
+  .note-older{grid-column:1 / -1;grid-row:3}
+}
+@media (any-pointer:coarse){
+  button.note-ok{height:40px}
+  .note-older summary{min-height:40px}
+  .lead.unread .note-meta{min-height:40px}
+}
+
+/* ---------------- points given or taken by hand ----------------
+   A quiet ledger: the word, the signed number, the reason. Used under a team's row here
+   and in the team's own bar on the Challenges tab. A penalty's word and number take the
+   danger colour; a bonus stays in plain text. The reason is never coloured. */
+.adj-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s1) var(--s5);min-width:0;font-size:var(--fs-sm);line-height:20px;color:var(--ink-2)}
+.adj{display:block;min-width:0;overflow-wrap:anywhere}
+.adj-k{margin-right:var(--s2);font:500 var(--fs-micro)/20px var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3)}
+.adj-n{margin-right:var(--s2);font-weight:500;color:var(--ink);white-space:nowrap}
+.adj.neg .adj-k,.adj.neg .adj-n{color:hsl(var(--danger))}
+.adj-why{min-width:0;overflow-wrap:anywhere}
+.adj-at{color:var(--ink-3);white-space:nowrap}
+.adj-at::before{content:"\00b7";margin:0 var(--s2)}
+
 .tablewrap{overflow-x:auto}
 table.board{width:100%;border-collapse:separate;border-spacing:0}
 table.board th{
@@ -26,6 +113,12 @@ table.board tbody tr:last-child td{border-bottom:0}
   .tname{width:max-content;max-width:min(32vw,400px)}
   tr.me td.c-rank{box-shadow:inset 2px 0 0 hsl(var(--signal))}
 }
+/* A row the organizer changed by hand carries a second, quiet line: no rule between the
+   two, and the line starts where the team's name does (past the rank and the colour key). */
+table.board tr.has-adj td{border-bottom-color:transparent}
+table.board tr.adj-row td{height:auto;padding-top:0;padding-bottom:var(--s3)}
+td.c-adj .adj-list{margin-top:-6px;padding-left:14px}
+
 /* No challenges published yet: no lights column, and the name column takes the slack. */
 .no-lamps .c-leds{display:none}
 .no-lamps table.board .c-team{width:auto}
@@ -103,6 +196,11 @@ tr.bump{position:relative;z-index:1;animation:row-bump 1.6s var(--ease)}
   td.c-num .u,td.c-last .u{display:inline}
   td.c-last .u-none{display:none}
   tr.me{box-shadow:inset 2px 0 0 hsl(var(--signal))}
+  table.board tbody tr.has-adj{border-bottom-color:transparent;padding-bottom:var(--s2)}
+  table.board tbody tr.adj-row{display:block;padding:0 var(--s4) var(--s3) calc(var(--s4) + 24px + var(--s2))}
+  table.board tr.adj-row td{padding:0}
+  tr.adj-row td.c-rank{display:none}
+  td.c-adj .adj-list{margin-top:-4px}
   .lamps{gap:0 var(--s2)}
   .lamp{width:12px}
   .board-key{padding:var(--s3) var(--s4)}
@@ -122,6 +220,8 @@ tr.bump{position:relative;z-index:1;animation:row-bump 1.6s var(--ease)}
 .chart .line.mine{stroke-width:3.5}
 .chart .endlabel{font:500 1.06em var(--font-display)}
 .chart .endlabel.mine{font-weight:700}
+/* A step the organizer made by hand: a ring in the team's colour where it lands. */
+.chart .adjmark{fill:var(--bg-raised);stroke-width:1.5}
 .chart .freeze{stroke:hsl(var(--amber) / .8);stroke-width:1;stroke-dasharray:3 4}
 .chart .freeze-label{fill:hsl(var(--amber))}
 /* The dashboard is read from across a room. */
@@ -147,5 +247,14 @@ body.projector .lamps{gap:0 var(--s4)}
 body.projector .lamp,body.projector .lamps.dense .lamp{width:20px;height:26px}
 body.projector .lamp .led,body.projector .key-item .led{width:12px;height:12px}
 body.projector .board-key{font-size:15px}
+body.projector table.board tr.adj-row td{height:auto}
+body.projector td.c-adj .adj-list{font-size:16px;line-height:24px;margin-top:-12px;padding-left:20px}
+body.projector td.c-adj .adj-k{font-size:13px;line-height:24px}
+body.projector #boardNotes[data-unread]{position:static}
+body.projector .notes{padding:var(--s4) 20px}
+body.projector .notes{grid-template-columns:150px minmax(0,1fr)}
+body.projector .note-body{font-size:20px;line-height:1.45}
+body.projector .note-k{font-size:13px}
+body.projector .note-at,body.projector .note-older summary{font-size:15px}
 body.projector .chart{font-size:15px}
 body.projector #chart{height:340px}

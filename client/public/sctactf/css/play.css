@@ -1,9 +1,10 @@
 /* SCTA CTF · play.css: the challenges tab (the team bar, the category lists, flag entry).
 
    One list per category, one row per challenge, like units in a rack. A row reads
-   left to right: its light and what it is worth, the title and the text, then the
-   place the flag goes. Solved rows close up and sink back to the ground, so the
-   work that is left is what stands out. */
+   left to right: its light and what it is worth to this team, the title and the text
+   with whatever the challenge carries (links, files, hints), then the place the flag
+   goes. Solved rows close up and sink back to the ground, so the work that is left is
+   what stands out. The strip of notes above it all is in board.css: both tabs show it. */
 
 /* ---------------- the team bar ---------------- */
 .teambar .lrow{gap:var(--s3) var(--s5);padding:var(--s3) 20px}
@@ -15,6 +16,12 @@
 /* The team's own lights, the same ones as on its scoreboard row: one per challenge. */
 .tb-leds{justify-content:flex-end;gap:6px 10px;max-width:420px}
 .tb-leds .leds{gap:6px}
+/* While the board is frozen the bar counts the team's real score; the board's is said here. */
+.tb-frozen{font-size:var(--fs-sm);line-height:1.4;color:hsl(var(--amber));text-align:right}
+/* Points the organizer gave or took by hand, one per line, under the bar (see .adj-list in board.css). */
+.teambar .tb-adj{align-items:baseline;gap:var(--s1) var(--s5);padding:var(--s3) 20px}
+.tb-adj .label{flex:none;color:var(--ink-3)}
+.tb-adj .adj-list{flex:1 1 320px;flex-direction:column;gap:2px}
 
 /* ---------------- a category ---------------- */
 #challengeList{gap:var(--s6)}
@@ -34,21 +41,73 @@
 .ch:last-child{border-radius:0 0 7px 7px}
 .ch:only-child{border-radius:7px}
 
-/* The rail and the title sit on one line with the flag field, so they start 10px down. */
-.ch-rail{display:flex;align-items:center;height:24px;margin-top:10px;white-space:nowrap}
+/* The rail and the title sit on one line with the flag field, so they start 10px down.
+   The number is what the challenge is worth to this team. Under it, only when they apply:
+   its full value (the team has spent some of it on hints) and the mark of a value that falls. */
+.ch-rail{display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin-top:10px;white-space:nowrap}
+.ch-val{display:flex;align-items:center;align-self:stretch;height:24px}
 .ch-rail .led{width:8px;height:8px}
 .ch-pts{flex:1;text-align:right;font:500 var(--fs-title)/24px var(--font-mono);color:var(--ink)}
 .ch-unit{margin-left:6px;font:500 var(--fs-micro)/24px var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2);transform:translateY(2px)}
+.ch-sub{font-size:var(--fs-sm);line-height:16px;color:var(--ink-3)}
+.ch-fall{display:inline-flex;align-items:baseline;gap:var(--s1)}
 
 .ch-main{min-width:0;display:flex;flex-direction:column;gap:var(--s3);padding-top:10px}
 .ch-title{font:500 var(--fs-title)/24px var(--font-display);letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere;text-wrap:wrap}
+/* The organiser's labels, under the title: how hard, and who wrote it. Read, not pressed, so no borders. */
+.ch-head{display:flex;flex-direction:column;gap:var(--s1);min-width:0}
+.ch-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s3);font-size:var(--fs-sm);line-height:20px;color:var(--ink-3);overflow-wrap:anywhere}
+.ch-diff{font:500 var(--fs-micro)/20px var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
 /* The text as the organiser typed it: mono, line breaks kept, selectable, never cut off.
    A long unbroken string only breaks when it cannot fit on a line of its own. */
 .ch-desc{display:flex;flex-direction:column;gap:var(--s3);max-width:72ch;color:var(--ink-2);-webkit-user-select:text;user-select:text}
 .ch-desc p{white-space:pre-wrap;overflow-wrap:anywhere}
 .ch-data{align-self:flex-start;max-width:100%;padding:var(--s2) var(--s3);background:var(--bg-well);border-radius:var(--r-sm);color:var(--ink)}
+/* Code. A block keeps its spacing exactly and scrolls inside its own well when a line is
+   too long, so the page never does. A phrase set as code sits in a small well in its line. */
+.ch-code{align-self:flex-start;max-width:100%;margin:0;padding:var(--s2) var(--s3);overflow-x:auto;background:var(--bg-well);border-radius:var(--r-sm);color:var(--ink);font:inherit;white-space:pre;tab-size:4}
+.ch-code code{font:inherit}
+.ch-code{scrollbar-width:thin}
+/* While there is more of a line to the right, the block's right edge fades out, so a line
+   that is cut off reads as cut off and not as the end. It clears when scrolled to the end.
+   (Driven by the block's own scroll position, no script. A block that fits has no fade.) */
+@supports (animation-timeline:scroll()){
+  .ch-code{animation:code-more linear both;animation-timeline:scroll(self inline)}
+}
+@keyframes code-more{
+  0%,96%{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  100%{-webkit-mask-image:linear-gradient(90deg,#000 100%,transparent);mask-image:linear-gradient(90deg,#000 100%,transparent)}
+}
+.ch-inline{padding:1px 5px;background:var(--bg-well);border-radius:3px;color:var(--ink);font:inherit;overflow-wrap:anywhere}
 .ch-solvers{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4);font-size:var(--fs-sm);color:var(--ink-3)}
 .ch-first{display:inline-flex;align-items:center;gap:var(--s2)}
+.ch-fallnote{display:flex;align-items:baseline;gap:var(--s2);max-width:72ch;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+
+/* ---------------- what a challenge carries: links, files, hints ----------------
+   Each is a tracked label and, beside it, its content. The only borders here are on the
+   things that can be pressed. */
+.ch-sec{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:var(--s4);align-items:baseline;max-width:72ch}
+.ch-sec-body{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.ch-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s1);min-width:0}
+.ch-links li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s3);min-width:0}
+.ch-links a{overflow-wrap:anywhere}
+.link-host{font-size:var(--fs-sm);color:var(--ink-3);overflow-wrap:anywhere}
+/* Files line up as a small table: name, size, and the button that fetches it. */
+.ch-files .ch-list{display:grid;grid-template-columns:minmax(0,max-content) max-content max-content;gap:var(--s2) var(--s4);align-items:center}
+.file{display:contents}
+.file-name{color:var(--ink);overflow-wrap:anywhere}
+.file-size{font-size:var(--fs-sm);color:var(--ink-3);text-align:right;white-space:nowrap}
+button.file-get,button.hint-btn{height:32px;padding:0 12px;letter-spacing:.14em}
+button.file-get[aria-busy="true"]{opacity:1;border-color:hsl(var(--cyan) / .5);color:var(--ink)}
+.ch-sec .msg:empty{display:none}
+/* An opened hint is text with a rule at its left, like a note in the margin. It stays. */
+.hint{display:flex;flex-direction:column;gap:2px;padding-left:var(--s3);border-left:1px solid hsl(var(--cyan) / .55);border-radius:1px}
+.hint-body{color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.hint-row{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.hint-note{font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+.hint-spent{color:var(--ink-2)}
+/* Pressed once: the line under the buttons now says, in numbers, what the second press does. */
+.hint-why.armed{color:var(--ink)}
 
 /* Where the flag goes. The same box as the code screen: a well with its button inside,
    and one line under it for the answer. */
@@ -58,6 +117,22 @@
 .submit-foot{display:contents}
 .submit-foot button.go{position:absolute;right:4px;top:4px;min-width:112px}
 /* A message that runs to two lines keeps its text clear of its light. */
+/* Guesses, where a challenge limits them: a light for each one the team still has. */
+.ch-left{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s3);font-size:var(--fs-sm);line-height:20px;color:var(--ink-3)}
+.ch-left .leds{gap:6px}
+.ch-left.last{color:hsl(var(--amber))}
+.ch-left.none{color:hsl(var(--danger))}
+/* Out of guesses: the box is off, and the row steps back. */
+.ch.out .ch-title{color:var(--ink-2)}
+.ch.out .ch-pts{color:var(--ink-3)}
+/* Behind another challenge: no box at all. A plate in its place says what opens it. */
+.ch.locked .ch-title,.ch.locked .ch-pts{color:var(--ink-3)}
+.ch-lock{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s3);min-height:44px;padding:var(--s2) 12px;background:var(--bg-well);border-radius:var(--r);color:var(--ink-2)}
+.ch-lock-t{min-width:0;overflow-wrap:anywhere}
+.ch-lock strong{font-weight:500;color:var(--ink)}
+/* The moment the team's own solve opens it: the row lights once, in the activity colour. */
+.ch.opened{animation:ch-opened 1.8s var(--ease)}
+@keyframes ch-opened{from{background-color:hsl(var(--cyan) / .16)}}
 .ch-act .msg{margin-left:0;display:flex;align-items:baseline}
 .ch-act .msg:empty{display:none}
 .ch-act .msg::before{flex:none;transform:translateY(-1px)}
@@ -82,11 +157,39 @@
 .submit-row input.refused{animation:flag-refused .42s var(--ease)}
 @keyframes flag-refused{0%,100%{transform:none}20%{transform:translateX(-5px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}88%{transform:translateX(1px)}}
 
+/* ---------------- an answer the teacher marks by hand ----------------
+   The same place as the flag box, but a box you write in. A line says where the answer
+   stands (waiting: the activity colour; turned down: the danger colour, in words too), the
+   teacher's comment sits behind a rule at its left, and what was sent is in a well. */
+.submit-row.answer textarea{min-height:128px;border-radius:var(--r);overflow-wrap:anywhere}
+.ans-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
+.ans-foot button.go{min-width:112px}
+.ans-count{margin-left:auto;font-size:var(--fs-sm);color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ans-count.full{color:hsl(var(--amber))}
+.ans-how{font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+/* The Send light is out until there is something to send. */
+.answer textarea:placeholder-shown ~ .ans-foot button.go:not(:disabled){background:none;border-color:var(--line);color:var(--ink-2)}
+.answer textarea:placeholder-shown ~ .ans-foot button.go:not(:disabled):hover{border-color:hsl(var(--signal) / .5);color:var(--ink)}
+.answer textarea:placeholder-shown ~ .ans-foot button.go::before{background:hsl(var(--carbon));box-shadow:inset 0 0 0 1px hsl(var(--iron))}
+.ans-state{display:flex;align-items:baseline;gap:var(--s2);line-height:1.5;color:var(--ink-2)}
+.ans-state .led{transform:translateY(-1px)}
+.ans-state.no{color:hsl(var(--danger))}
+.ans-sent{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s2) var(--s3);background:var(--bg-well);border-radius:var(--r-sm)}
+.ans-sent .label{color:var(--ink-3)}
+.ans-body{max-height:calc(1.6em * 10);overflow-y:auto;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;scrollbar-width:thin}
+.ans-said{display:flex;flex-direction:column;gap:2px;max-width:72ch;padding-left:var(--s3);border-left:1px solid hsl(var(--cyan) / .55)}
+.ans-said.no{border-left-color:hsl(var(--danger) / .85)}
+.ans-said .label{color:var(--ink-3)}
+.ans-comment{color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.ch-act button.ans-edit{align-self:flex-start;height:32px;padding:0 12px;letter-spacing:.14em}
+.ch.solved .ans-said .ans-comment{color:var(--ink-2)}
+
 /* ---------------- solved by your team ---------------- */
 .ch.solved{background:var(--bg)}
 .ch.solved .ch-pts,.ch.solved .ch-desc{color:var(--ink-3)}
 .ch.solved .ch-title,.ch.solved .ch-data{color:var(--ink-2)}
-.solvedbar{padding-top:12px;color:var(--ink-2)}
+.solvedbar{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px var(--s4);padding-top:12px;color:var(--ink-2)}
+.solvedbar .ch-first{font-size:var(--fs-sm);color:var(--ink-3);white-space:nowrap}
 .ch-more summary{display:flex;align-items:center;gap:var(--s3);width:fit-content;max-width:100%;margin-left:-6px;padding:0 6px;cursor:pointer;list-style:none;border-radius:var(--r-sm)}
 .ch-more summary::-webkit-details-marker{display:none}
 .ch-more summary::after{
@@ -97,13 +200,26 @@
 .ch-more[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}
 .ch-more summary:hover .ch-title{color:var(--ink)}
 .ch-more summary:hover::after{border-color:var(--ink)}
-.ch-more[open] summary{margin-bottom:var(--s3)}
-.ch-more .ch-desc{margin-bottom:var(--s3)}
+.ch-more[open] summary{margin-bottom:var(--s2)}
+.ch-more-body{display:flex;flex-direction:column;gap:var(--s3)}
 /* The moment a flag is right: the row lights once and its lamp comes on. */
 .ch.landed{animation:ch-landed 1.4s var(--ease)}
 @keyframes ch-landed{from{background-color:hsl(var(--signal) / .16)}}
 .ch.landed .ch-rail .led{animation:led-land .8s var(--ease)}
 @keyframes led-land{0%{transform:scale(.3);opacity:0}45%{transform:scale(2.4);opacity:1}100%{transform:scale(1)}}
+
+/* ---------------- waiting ----------------
+   Before the start there is no list. In its place: when it starts, and the time to go,
+   set the way the code screen sets its headline. */
+.waitcard{display:flex;flex-direction:column;gap:var(--s5);padding:var(--s7) var(--s6)}
+.wait-title{display:flex;flex-direction:column;gap:var(--s2);font-size:clamp(1.75rem,5.4vw,3rem);line-height:1.02;letter-spacing:-.03em;text-wrap:wrap}
+/* The countdown is part of the headline, so it is set in the headline's face. Its figures are
+   all one width (the page asks for tabular numerals), so nothing shifts as it ticks. */
+.wait-clock .data{font-family:inherit;letter-spacing:inherit}
+.wait-note{max-width:52ch;color:var(--ink-2)}
+/* Published but not open yet: one quiet line under the list, a light for each of them. */
+.upnext{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s3);padding-inline:21px;font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3)}
+.upnext .leds{gap:6px}
 
 /* ---------------- narrow screens ----------------
    Under 960px the three parts of a row stack: light and points as a small line over
@@ -113,10 +229,14 @@
   .tb-who{flex:1 1 0;min-width:120px}
   .tb-score{order:3;flex:1 1 100%;flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4)}
   .tb-leds{justify-content:flex-start;max-width:none}
+  .tb-frozen{flex:1 1 100%;text-align:left}
+  .teambar .tb-adj{padding:var(--s3) var(--s4)}
   .ch{grid-template-columns:minmax(0,1fr);row-gap:var(--s2);padding:var(--s4)}
-  .ch-rail{height:auto;margin-top:0}
+  .ch-rail{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 var(--s3);margin-top:0}
+  .ch-val{align-self:auto;height:auto}
   .ch-pts{flex:none;margin-left:var(--s3);font:500 var(--fs-body)/20px var(--font-mono);color:var(--ink-2)}
   .ch-unit{line-height:20px;transform:none}
+  .ch-sub{line-height:20px}
   .ch-main{padding-top:0}
   .ch-act{max-width:none;margin-top:var(--s2)}
   /* A solved row is two lines: light, points and "solved" on one, the title on the next. */
@@ -124,8 +244,12 @@
   .ch.solved .ch-rail{grid-area:rail}
   .ch.solved .ch-main{grid-area:main}
   .ch.solved .ch-act{grid-area:act;margin-top:0;align-items:flex-end;text-align:right}
-  .solvedbar{padding-top:0;font-size:var(--fs-sm);line-height:20px;color:var(--ink-3)}
+  .solvedbar{padding-top:0;justify-content:flex-end;font-size:var(--fs-sm);line-height:20px;color:var(--ink-3)}
   .ch.solved .ch-act .msg{flex:none}
+  /* Beside "Solved by your team" there is room for the arrow, not the word. The sentence is in the row. */
+  .ch.solved .ch-fall-w{display:none}
+  .waitcard{padding:var(--s6) var(--s4)}
+  .upnext{padding-inline:17px}
 }
 /* A phone: the field gets the whole width, so a long flag can be read back, and the
    button goes under it with the answer beside it. */
@@ -134,8 +258,18 @@
   .submit-foot{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:var(--s3)}
   .submit-foot button.go{position:static}
   .submit-foot .msg{flex:1;min-width:0}
+  /* The label goes over its content, and a file's button under its name. */
+  .ch-sec{grid-template-columns:minmax(0,1fr);row-gap:var(--s1)}
+  .ch-files .ch-list{display:flex;align-items:stretch;gap:var(--s3)}
+  .file{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name get" "size get";column-gap:var(--s3);align-items:center}
+  .file-name{grid-area:name}
+  .file-size{grid-area:size;text-align:left}
+  .file-get{grid-area:get}
 }
 @media (any-pointer:coarse){
   .submit-row input[type="text"]{height:48px}
   .ch-more summary{min-height:40px}
+  button.file-get,button.hint-btn,.ch-act button.ans-edit{height:40px}
+  .ch-links a{display:inline-block;padding-block:10px}
+  .ch-lock{min-height:48px}
 }

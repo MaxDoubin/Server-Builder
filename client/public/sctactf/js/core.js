@@ -94,7 +94,9 @@ function mySolves(){
 }
 
 function $(id){ return document.getElementById(id); }
-function nPoints(n){ n = Number(n)||0; return n + (n === 1 ? " point" : " points"); }
+/* A score as people read it: a true minus sign when a penalty takes a team below zero. */
+function fmtScore(n){ n = Number(n)||0; return n < 0 ? "\u2212" + Math.abs(n) : String(n); }
+function nPoints(n){ n = Number(n)||0; return fmtScore(n) + (n === 1 ? " point" : " points"); }
 function nSolvesText(n){ return n + (n === 1 ? " solve" : " solves"); }
 
 /* ---------------- which code this device holds ---------------- */
@@ -441,6 +443,10 @@ function hintSpent(chalId){ return Number(S.mySpent[chalId]) || 0; }
 /* What solving it now would add to this team's score: its value less the hints the team opened. */
 function worthToMe(c){ return Math.max(0, (Number(c.points)||0) - hintSpent(c.id)); }
 function guessesLeft(c){
+  // A guess limit counts wrong flags. A one-click or hand-marked challenge has no flag to
+  // guess, and the server takes those before it looks at the limit, so none applies, even
+  // to a challenge that was a flag challenge when the team used its guesses up.
+  if(Number(c.click) === 1 || Number(c.review) === 1) return Infinity;
   var cap = Number(c.maxAttempts) || 0;
   return cap > 0 ? Math.max(0, cap - (Number(S.myAttempts[c.id]) || 0)) : Infinity;
 }
@@ -456,9 +462,11 @@ function sortChallenges(list){
 /* A team opens a hint. Resolves to the server's reply: {ok:true, id, body, cost} or
    {ok:false, reason}. On success the new state is already applied and drawn. */
 async function openHint(hintId){
-  var res = null;
-  try{ res = await apiPost("/hint", {code: S.code, hintId: hintId}, {"x-token": S.token || ""}); }
+  var res = null, code = S.code;
+  try{ res = await apiPost("/hint", {code: code, hintId: hintId}, {"x-token": S.token || ""}); }
   catch(e){ return {ok:false, reason:"Could not reach the server. Try again."}; }
+  // Left, or signed in as another team, while it was in the air: that team's board is not this one.
+  if(S.code !== code) return {ok:false, gone:true, reason:""};
   var d = res.data || {};
   if(res.status === 403 && !d.reason) d.reason = CODE_GONE;
   if(d.ok && d.state){ applyState(d.state); lastSig = stateSig(); render(); }
