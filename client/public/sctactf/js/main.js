@@ -159,10 +159,10 @@ pull();
 var lastLively = Date.now();   // the last time the board changed or somebody used this screen
 function lively(){ lastLively = Date.now(); }
 function pollDelay(){
-  var base = S.role === "dashboard" ? 3000 : S.role === "team" ? 6000 : 4000;
+  var base = S.role === "dashboard" ? 6000 : S.role === "team" ? 12000 : 8000;
   var quiet = Date.now() - lastLively;
-  if(quiet > 30 * 60000) return Math.max(base, 30000);
-  if(quiet > 5 * 60000) return Math.max(base, 12000);
+  if(quiet > 30 * 60000) return Math.max(base, 45000);
+  if(quiet > 5 * 60000) return Math.max(base, 20000);
   return base;
 }
 ["pointerdown", "keydown"].forEach(function(ev){ document.addEventListener(ev, lively, {passive: true, capture: true}); });
