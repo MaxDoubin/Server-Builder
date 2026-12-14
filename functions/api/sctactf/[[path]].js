@@ -2087,17 +2087,24 @@ export async function onRequest(context) {
       for (const u of unlocksR.results) timeline.push({ at: u.at, type: "hint opened", team: tname(u.teamId), challenge: title(u.chalId), points: u.cost ? -Number(u.cost) : 0, detail: "" });
       // Every answer sent and every marking, from the log. An answer from before the log
       // existed is only in `answers`: it is taken from there, with its latest marking.
-      const logged = new Set();
+      // (A marking is matched by team, challenge and time on its own: an answer sent before
+      // the log existed can still be marked after, and must not show that marking twice.)
+      const logged = new Set(), markedAt = new Set();
       for (const x of alogR.results) {
+        const key = x.teamId + "|" + x.chalId + "|" + x.at;
         if (x.kind === "sent") {
-          logged.add(x.teamId + "|" + x.chalId + "|" + x.at);
+          logged.add(key);
           timeline.push({ at: x.at, type: "answer sent", team: tname(x.teamId), challenge: title(x.chalId), points: "", detail: x.body });
-        } else timeline.push({ at: x.at, type: "answer " + x.status, team: tname(x.teamId), challenge: title(x.chalId), points: "", detail: x.comment || "" });
+        } else {
+          markedAt.add(key);
+          timeline.push({ at: x.at, type: "answer " + x.status, team: tname(x.teamId), challenge: title(x.chalId), points: "", detail: x.comment || "" });
+        }
       }
       for (const w of answersR.results) {
         if (logged.has(w.teamId + "|" + w.chalId + "|" + w.at)) continue;
         timeline.push({ at: w.at, type: "answer sent", team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.body });
-        if (w.status !== "pending" && w.decidedAt) timeline.push({ at: w.decidedAt, type: "answer " + w.status, team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.comment || "" });
+        if (w.status !== "pending" && w.decidedAt && !markedAt.has(w.teamId + "|" + w.chalId + "|" + w.decidedAt))
+          timeline.push({ at: w.decidedAt, type: "answer " + w.status, team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.comment || "" });
       }
       for (const x of adjR.results) timeline.push({ at: x.at, type: "points by hand", team: tname(x.teamId), challenge: "", points: Number(x.points) || 0, detail: x.reason || "" });
       for (const n of notesR.results) timeline.push({ at: n.at, type: "announcement", team: "", challenge: "", points: "", detail: n.body });
