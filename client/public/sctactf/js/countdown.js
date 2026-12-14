@@ -27,7 +27,7 @@ function sdTick(){
   if(left > 0){
     if(!sd.on){
       sd.on = true; sd.total = left; sd.goUntil = 0;
-      $("sdName").textContent = S.config.name || "South CTA CTF";
+      $("sdName").textContent = S.config.name || "The Final Cut";
       ov.hidden = false; void ov.offsetWidth; ov.classList.add("show");
     }
     var secs = Math.ceil(left / 1000);

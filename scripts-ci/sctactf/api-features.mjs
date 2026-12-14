@@ -40,7 +40,7 @@ ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,ad
 t = await sql("SELECT v FROM config WHERE k = 'schema'");
 ok("the schema version is recorded", t.length === 1 && Number(t[0].v) >= 5, t);
 t = await sql("SELECT v FROM config WHERE k = 'event'");
-ok("a default event row is seeded", t.length === 1 && JSON.parse(t[0].v).name === "South CTA CTF");
+ok("a default event row is seeded", t.length === 1 && JSON.parse(t[0].v).name === "The Final Cut");
 
 // ================= people =================
 const T = [];

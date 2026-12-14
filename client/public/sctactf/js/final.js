@@ -143,7 +143,7 @@ function renderFinal(){
 
   var head = finEl("div", "fin-head");
   head.appendChild(finEl("p", "marker-unit fin-kicker", "· Final standings"));
-  var title = finEl("h2", "fin-title", S.config.name || "South CTA CTF");
+  var title = finEl("h2", "fin-title", S.config.name || "The Final Cut");
   title.setAttribute("tabindex", "-1");
   head.appendChild(title);
   var bits = [];

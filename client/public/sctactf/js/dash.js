@@ -250,7 +250,7 @@ function renderDash(){
 
   // An event name that does not fit on one line at full size is set smaller, on up to two.
   var title = $("dashName");
-  title.textContent = S.config.name || "South CTA CTF";
+  title.textContent = S.config.name || "The Final Cut";
   title.className = "dash-title";
   if(title.scrollWidth > title.clientWidth) title.className = "dash-title long";
   $("dashWho").textContent = S.dashName || "";
@@ -599,7 +599,7 @@ function dashLineHot(id){
    and the chart; this clears the rest of what this file wrote. */
 function dashReset(){
   ["dashSub", "dashWho", "dashNotice", "dashNote", "dashLegendBar", "dashChartNote", "dashLines", "dashClock", "dashClockNote"].forEach(function(id){ $(id).textContent = ""; });
-  $("dashName").textContent = "South CTA CTF";
+  $("dashName").textContent = "The Final Cut";
   $("dashPill").className = "pill loading";
   $("dashPillText").textContent = "Loading";
   $("dashNotice").hidden = true;
