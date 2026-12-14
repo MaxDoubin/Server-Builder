@@ -36,13 +36,16 @@ function renderPlay(){
   var now = serverNow();
   if(!S.loaded){ playLocked = null; playSaid = {}; }   // a new sign-in starts with nothing remembered
   // On hold until the organizers press START: no time to count down to yet.
-  if(S.loaded && S.config.waiting){
+  // Over always wins: once the time is up it is over, never "waiting" (the list below shows
+  // the challenges put away).
+  var over = S.loaded && eventOver();
+  if(S.loaded && S.config.waiting && !over){
     host.appendChild(holdCard());
     playLocked = null;
     return;
   }
   // Before the start the server sends no challenges at all: say when, and count down to it.
-  if(S.loaded && S.config.startsAt && now < S.config.startsAt){
+  if(S.loaded && !over && S.config.startsAt && now < S.config.startsAt){
     host.appendChild(waitCard("Not started yet", "Starts", S.config.startsAt,
       "The challenges show up here by themselves when it starts. Keep this page open."));
     playLocked = null;

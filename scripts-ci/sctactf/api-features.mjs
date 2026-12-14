@@ -1223,6 +1223,81 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
 }
 
+// ================= the clock never runs over itself =================
+{
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  const tK = (await admin("admin/team/add", { name: "Clock Keeper" })).d.team;
+  const cK = await addChal({ title: "Clocked", category: "Clock", points: 3, flag: "sctf{ck}", description: "CLOCK-QUESTION" });
+  const kay = (await admin("admin/admin/add", { name: "Kay" })).d.admin;
+  const asKay = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": kay.code } });
+  const cfgNow = async () => (await adminGet("admin/state")).d.config;
+  const bumpRev = () => sql("UPDATE config SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'rev'");
+
+  // The state the room was left in: time ran out, then it was put on hold and a START
+  // countdown set, so the start sits after the end. Over has to win everywhere.
+  const t0 = Date.now();
+  await sql(`UPDATE config SET v = json_set(v, '$.waiting', 1, '$.startsAt', ${t0 + 60000}, '$.endsAt', ${t0 - 60000}) WHERE k = 'event'`);
+  await bumpRev();
+  let st = await state(tK.code);
+  const kept = (st.challenges || []).find((c) => c.id === cK);
+  ok("time up, on hold and a start after the end: a team is shown the event as over (challenges put away), not as not started",
+    kept && kept.title === "Clocked" && !/CLOCK-QUESTION/.test(JSON.stringify(st)), (st.challenges || []).length);
+  r = await submit(tK.code, cK, "sctf{ck}");
+  ok("and a flag is refused as ended, not as not started", r.status !== 200 && /ended/.test(r.d.reason || ""), r.d);
+
+  await admin("admin/config", { ...CONFIG, startsAt: t0 - 120000, endsAt: t0 - 1000 });
+  ok("once the time is up, HOLD is refused until minutes are added", (await admin("admin/start/hold", { confirm: "HOLD" })).status === 409);
+  ok("once the time is up, START is refused until minutes are added", (await admin("admin/start/now", { delay: 0 })).status === 409);
+  ok("once the time is up, Start now on the clock is refused too", (await admin("admin/time", { op: "start" })).status === 409);
+  r = await admin("admin/config", { ...CONFIG, startsAt: t0 + 600000, endsAt: t0 + 300000 });
+  ok("an end time before the start time cannot be saved", r.status === 400, r.d);
+
+  // A countdown that would finish after the end time is refused, asked or started alone.
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  await admin("admin/start/hold", { confirm: "HOLD" });
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: Date.now() + 20000 });
+  ok("(on hold, with an end time 20 seconds away)", (await cfgNow()).waiting === 1 && (await cfgNow()).endsAt > Date.now());
+  ok("START with a 60-second countdown past the end time is refused", (await admin("admin/start/now", { delay: 60 })).status === 409);
+  ok("so is asking for it", (await asKay("admin/start/request", { delay: 60 })).status === 409);
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+
+  // Minutes taken away cannot put the end before a start that is still ahead.
+  await admin("admin/start/now", { delay: 600 });
+  await admin("admin/time", { op: "shift", minutes: 15 });
+  let c = await cfgNow();
+  ok("minutes added before the start count from the start", c.endsAt >= c.startsAt + 15 * 60000 - 1000, c);
+  ok("taking away more than there is between start and end is refused", (await admin("admin/time", { op: "shift", minutes: -20 })).status === 400);
+
+  // Two admins at the same moment: turning an ask down and confirming it. Whichever lands
+  // first wins; the other is refused. A turned-down ask never starts the event.
+  let bad = 0, both = 0;
+  for (let i = 0; i < 12; i++) {
+    await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+    await admin("admin/start/hold", { confirm: "HOLD" });
+    await asKay("admin/start/request", { delay: 30 });
+    const [conf, canc] = await Promise.all([admin("admin/start/confirm"), asKay("admin/start/cancel")]);
+    const after = await cfgNow();
+    const startedNow = !after.waiting && after.startsAt > 0;
+    if (conf.d.ok && canc.d.ok) both++;
+    if (canc.d.ok && startedNow) bad++;
+  }
+  ok("confirm and turn-down at the same moment: a turned-down ask never leaves the event started", bad === 0, { bad, both });
+
+  // A save and a START at the same moment: one of them is told to look again, never both kept
+  // half each.
+  let lost = 0;
+  for (let i = 0; i < 8; i++) {
+    await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+    await admin("admin/start/hold", { confirm: "HOLD" });
+    const [save, go] = await Promise.all([admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0, name: "Saved " + i }), admin("admin/start/now", { delay: 0 })]);
+    const after = await cfgNow();
+    if (go.d.ok && save.d.ok && after.waiting) lost++;   // START said yes, but the save put it back on hold
+  }
+  ok("a settings save and a START at the same moment never undo each other silently", lost === 0, { lost });
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  if ((await cfgNow()).waiting) await admin("admin/start/now", { delay: 0 });
+}
+
 // ================= START: on hold, two admins or a super admin, a countdown =================
 {
   await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });

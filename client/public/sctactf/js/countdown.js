@@ -15,7 +15,7 @@ var sd = {on:false, total:0, goUntil:0, timer:null, lastText:""};
 
 function sdWanted(){
   if(!S.loaded || !(S.role === "team" || S.role === "dashboard")) return 0;
-  if(S.config.waiting || S.config.ended || !S.config.startsAt) return 0;
+  if(S.config.waiting || S.config.ended || !S.config.startsAt || eventOver()) return 0;
   var left = S.config.startsAt - serverNow();
   return left > 0 && left <= SD_SHOW_MS ? left : 0;
 }

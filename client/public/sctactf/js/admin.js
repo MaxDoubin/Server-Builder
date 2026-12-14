@@ -1971,6 +1971,7 @@ function stDelayText(sec){
 function admStartPhase(){
   var c = S.config, now = serverNow();
   if(c.ended) return "ended";
+  if(c.endsAt && now >= c.endsAt) return "timeup";   // over wins: no hold or start until minutes are added
   if(c.waiting) return "held";
   if(c.startsAt && c.startsAt > now) return "counting";
   return "live";
@@ -2003,14 +2004,15 @@ function admStartTick(){
 function admStartCard(){
   var c = S.config, phase = admStartPhase(), r = S.startReq, card = $("adm-start");
   card.dataset.phase = phase;
-  var led = {ended:"danger", held:"amber", counting:"cyan", live:"signal"}[phase];
+  var led = {ended:"danger", timeup:"danger", held:"amber", counting:"cyan", live:"signal"}[phase];
   $("stLed").className = "led " + led;
   $("navStartLed").className = "led " + led;
   var pill = $("stPill");
-  pill.className = "pill " + ({ended:"closed", held:"frozen", counting:"soon", live:"live"}[phase]);
-  pill.textContent = {ended:"Ended", held:"On hold", counting:"Counting down", live:"Live"}[phase];
+  pill.className = "pill " + ({ended:"closed", timeup:"closed", held:"frozen", counting:"soon", live:"live"}[phase]);
+  pill.textContent = {ended:"Ended", timeup:"Time is up", held:"On hold", counting:"Counting down", live:"Live"}[phase];
   var lead = "";
   if(phase === "ended") lead = "The event has ended. See End the event below.";
+  else if(phase === "timeup") lead = "Time ran out at " + admWhen(c.endsAt) + ". Every team sees the event as over. Add minutes on the clock above to keep going; then you can hold or start it again.";
   else if(phase === "held") lead = "Every team is on a waiting screen. Pick a countdown and press Start.";
   else if(phase === "counting") lead = "Every team and dashboard sees the countdown full screen. The challenges appear at zero.";
   else lead = "The event is live" + (c.startsAt ? " since " + admWhen(c.startsAt) : "") + ".";
