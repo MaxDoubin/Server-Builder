@@ -302,6 +302,8 @@ function applyState(d){
   var now = serverNow(), due = 0;
   if(S.config.startsAt && S.config.startsAt > now) due = S.config.startsAt;
   else if(S.upcoming.nextAt && S.upcoming.nextAt > now) due = S.upcoming.nextAt;
+  // The clock running out puts the challenges away: ask for the board that second too.
+  if(!S.config.ended && S.config.endsAt && S.config.endsAt > now && (!due || S.config.endsAt < due)) due = S.config.endsAt;
   S.dueAt = due;
   if(d.attempts) S.attempts = d.attempts;
   if(d.me && d.me.kind === "team" && S.myTeam && (d.me.name !== S.myTeam.name || d.me.id !== S.myTeam.id)){
@@ -460,6 +462,11 @@ function firstBloodFor(chalId){
   var all = S.solves.filter(function(s){ return s.chalId===chalId; })
                     .sort(function(a,b){ return (b.bonus ? 1 : 0) - (a.bonus ? 1 : 0) || (a.at||0)-(b.at||0); });
   return all[0] || null;
+}
+/* Over: ended by the admins, or the clock ran out. The server stops sending the challenges'
+   text, hints, files and written answers then; the page stops showing them the same second. */
+function eventOver(){
+  return !!(S.config && (S.config.ended || (S.config.endsAt && serverNow() > S.config.endsAt)));
 }
 function eventState(){
   var now = serverNow();

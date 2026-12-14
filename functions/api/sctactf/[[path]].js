@@ -254,6 +254,14 @@ async function readConfig(db) {
   return parseEvent(row ? row.v : "");
 }
 
+/** The event is over: two admins (or the master key) ended it, or the clock ran out. From then
+ * on teams are sent each challenge's category, title, points and solves, and nothing that was
+ * the challenge itself: no text, hints, files, links, or written answers. Minutes added back
+ * bring it all back, because this is worked out on every build, never stored. */
+function eventOver(config, now) {
+  return Boolean(config.ended) || Boolean(config.endsAt && now > config.endsAt);
+}
+
 function submissionsClosed(config, now) {
   if (config.ended) return "The event has ended.";
   if (!config.open) return "Submissions are closed.";
@@ -743,6 +751,7 @@ async function buildState(db) {
   const live = {};
   for (const c of chalR.results) if (Number(c.decay) > 0) live[c.id] = dynamicValue(c, trueCounts.get(c.id) || 0);
 
+  const over = eventOver(config, now);
   const challenges = [], gated = {};
   for (const c of started ? open : []) {
     const requires = rules.get(c.id).requires;
@@ -759,13 +768,17 @@ async function buildState(db) {
       difficulty: c.difficulty || "", author: c.author || "", sort: Number(c.sort) || 0,
       maxAttempts: Number(c.maxAttempts) || 0, dynamic: Number(c.decay) > 0 ? 1 : 0, requires,
     };
-    if (requires) { gated[c.id] = body; challenges.push({ ...head, description: "", links: [], hints: [], files: [] }); }
+    // Over: the challenge is put away. Its name, category, points and solves stay on the board.
+    if (over) challenges.push({ ...head, description: "", links: [], hints: [], files: [] });
+    else if (requires) { gated[c.id] = body; challenges.push({ ...head, description: "", links: [], hints: [], files: [] }); }
     else challenges.push({ ...head, ...body });
   }
 
   return {
     rev: revR.results.length ? Number(revR.results[0].v) || 0 : 0,
-    until: started ? nextAt : config.startsAt,
+    // The next moment this board changes by itself: the start, a challenge opening, or the
+    // clock running out (when the challenges are put away). A cached board is rebuilt then.
+    until: Math.min(...[started ? nextAt : config.startsAt, !over && config.endsAt > now ? config.endsAt : 0].filter((x) => x > 0)) || 0,
     pub: {
       config,
       teams: teamsR.results,
@@ -1280,14 +1293,17 @@ export async function onRequest(context) {
     const priv = await privateFor(state, secret, who.id, fresh);
     // A challenge behind another one opens for a team once it has solved the one in front.
     const have = new Set(priv.mine.map((s) => s.chalId));
-    const challenges = pub.challenges.map((c) =>
+    const over = eventOver(pub.config, Date.now());
+    const challenges = over ? pub.challenges : pub.challenges.map((c) =>
       c.requires && state.gated[c.id] && (have.has(c.requires) || have.has(c.id)) ? { ...c, ...state.gated[c.id], open: 1 } : c);
     // The team's wrong-guess count, for its accuracy, comes from the code check, not from the
     // cached per-team part, so it is always current without a wrong guess rebuilding anything.
     const view = { me: { kind: "team", id: who.id, name: who.name }, ...pub, challenges, mine: priv.mine, myWrong: Number(who.wrong) || 0 };
-    if (priv.hints) { view.myHints = priv.hints; view.mySpent = priv.spent; }
+    // Once it is over, the opened hints' text and the written answers are put away too. What
+    // hints cost stays, because it is part of the score.
+    if (priv.hints) { if (!over) view.myHints = priv.hints; view.mySpent = priv.spent; }
     if (priv.attempts) view.myAttempts = priv.attempts;
-    if (priv.answers) view.myAnswers = priv.answers;
+    if (priv.answers && !over) view.myAnswers = priv.answers;
     return view;
   }
 
@@ -1482,6 +1498,7 @@ export async function onRequest(context) {
       if (r.deny) return r.deny;
       const team = r.who;
       const now = Date.now();
+      if (eventOver(await readConfig(db), now)) return bad("The event is over. Hints are put away.", 409);
       const hint = await db.prepare("SELECT id, challenge_id AS chalId, body, cost FROM hints WHERE id = ?").bind(hintId).first();
       if (!hint) return bad("That hint is not available.", 404);
       const got = await reachable(hint.chalId, team.id, now);
@@ -1528,6 +1545,7 @@ export async function onRequest(context) {
         const now = Date.now();
         const config = await readConfig(db);
         if (config.startsAt && now < config.startsAt) return bad("The event has not started yet.");
+        if (eventOver(config, now)) return bad("The event is over. Files are put away.", 409);
         const got = await reachable(file.chalId, teamId, now);
         if (got.deny) return got.deny;
       }

@@ -21,9 +21,9 @@ function renderPlay(){
   var st = eventState();
   if(S.loaded && st.k === "closed"){
     var d = document.createElement("div"); d.className = "banner bad";
-    d.textContent = !S.config.open
-      ? "Submissions are closed. Your teacher can reopen them."
-      : "The event has ended. Flags are no longer accepted.";
+    d.textContent = eventOver()
+      ? "The event is over. The challenges are put away; your solves and your score stand."
+      : "Submissions are closed. Your teacher can reopen them.";
     banner.appendChild(d);
   }
   var order = challengeOrder();
@@ -333,6 +333,31 @@ function teamBar(order, done){
     }}));
   }
   return wrap;
+}
+
+/* Once the event is over: the challenge is put away. One quiet row with its light, its
+   points, its name and whether this team solved it. No text, hints, files or flag box. */
+function overCard(c, solve){
+  var el = document.createElement("div");
+  el.className = "ch over" + (solve ? " solved" : "");
+  el.id = "ch-" + c.id;
+  el.appendChild(railFor(c, solve, false));
+  var main = document.createElement("div"); main.className = "ch-main";
+  var t = document.createElement("h3"); t.className = "ch-title"; t.textContent = c.title;
+  main.appendChild(t);
+  el.appendChild(main);
+  var act = document.createElement("div"); act.className = "ch-act";
+  var bar = document.createElement("div"); bar.className = "solvedbar";
+  var line = document.createElement("span");
+  line.textContent = solve ? "Solved by your team" : "Not solved";
+  bar.appendChild(line);
+  if(solve && solve.at){
+    bar.appendChild(document.createTextNode("  ·  "));
+    bar.appendChild(agoEl("span", solve.at));
+  }
+  act.appendChild(bar);
+  el.appendChild(act);
+  return el;
 }
 
 /* ---------------- the challenge text ----------------
@@ -979,6 +1004,7 @@ function challengeCard(c){
   var mine = S.myTeam;
   var solve = null;
   if(mine) mySolves().forEach(function(s){ if(s.chalId === c.id) solve = s; });
+  if(eventOver()) return overCard(c, solve);
   var locked = !solve && chalLocked(c);
   var out = !solve && !locked && guessesLeft(c) === 0;
   var meta = metaFor(c);
