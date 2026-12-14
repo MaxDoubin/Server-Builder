@@ -64,8 +64,9 @@ function renderDashClock(){
   $("dashPill").className = "pill " + (S.lastError ? "closed" : S.loaded ? st.k : "loading");
   $("dashPillText").textContent = S.lastError ? "Offline" : S.loaded ? st.label : "Loading";
   // Before the start the clock counts down to it; during the event, to the end if one is set.
-  var waiting = !!(S.loaded && st.k === "soon");
-  var counting = waiting || !!(S.loaded && S.config.endsAt && st.k !== "closed");
+  var waiting = !!(S.loaded && st.k === "soon" && !S.config.waiting);
+  // On hold there is nothing to count to yet: the wall shows the time of day.
+  var counting = waiting || !!(S.loaded && S.config.endsAt && st.k !== "closed" && !S.config.waiting);
   var until = waiting ? S.config.startsAt : S.config.endsAt;
   var text = counting ? fmtLeft(until - serverNow()) : fmtTime(Date.now());
   var note = waiting ? "to start" : counting ? "left" : "";
@@ -85,7 +86,7 @@ function renderDashClock(){
 
 function dashStateKey(){
   var n = dashNoteNow();
-  return [S.loaded ? 1 : 0, S.lastError ? 1 : 0, eventState().k, S.config.freeze ? 1 : 0, S.config.frozenAt || 0, S.config.endsAt || 0,
+  return [S.loaded ? 1 : 0, S.lastError ? 1 : 0, eventState().k, S.config.waiting ? 1 : 0, S.config.freeze ? 1 : 0, S.config.frozenAt || 0, S.config.endsAt || 0,
           S.config.startsAt || 0, n ? n.id : 0].join(":");
 }
 /* The organizer's newest note. It pops up large over the whole wall when it is posted
@@ -110,7 +111,8 @@ function dashNotice(){
       : "The event ended at " + fmtTime(S.config.endsAt) + ". Flags are no longer accepted.";
     if(frozen) text += " The board is frozen: these standings are from " + since + ".";
   } else if(S.loaded && st.k === "soon"){
-    text = "The event starts at " + fmtTime(S.config.startsAt) + ". The challenges appear then.";
+    text = S.config.waiting ? "Waiting for the start. The challenges appear the moment the organizers press START."
+      : "The event starts at " + fmtTime(S.config.startsAt) + ". The challenges appear then.";
   } else if(frozen){
     text = "The board is frozen. Teams are still scoring, but these standings are from " + since + ".";
   }

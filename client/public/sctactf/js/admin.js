@@ -179,7 +179,8 @@ function admEventState(){
     st = {k:"loading", label:"Loading"};
   } else {
     st = eventState();
-    var waiting = !!(c.startsAt && now < c.startsAt);
+    var waiting = !c.waiting && !!(c.startsAt && now < c.startsAt);
+    if(c.waiting) lines.push("On hold until START");
     if(waiting){ lines.push("Starts in " + fmtLeft(c.startsAt - now)); lines.push("Starts " + admWhen(c.startsAt)); }
     else if(c.startsAt) lines.push("Started " + admWhen(c.startsAt));
     if(c.endsAt){
@@ -1133,6 +1134,7 @@ function renderAdmin(){
   admEventState();
   renderNotes($("admNotes"));
   admClock();
+  admStartCard();
   admEndCard();
 
   var order = admChallengeOrder();
@@ -1489,6 +1491,7 @@ setInterval(function(){
   if(S.role !== "admin" || S.tab !== "admin" || document.hidden) return;
   admEventState();
   admClock();
+  admStartTick();
   admEndTick();
   if(admNextOpen && serverNow() >= admNextOpen){ admNextOpen = 0; render(); }
 }, 1000);
@@ -1852,7 +1855,6 @@ armed($("resetBtn"), "Reset the event", "Really reset for everyone?", async func
 function admClock(){
   var c = S.config, now = serverNow(), big = $("clkBig"), note = $("clkNote");
   var waiting = !!(S.loaded && c.startsAt && now < c.startsAt);
-  $("clkStartWrap").hidden = !waiting || !!c.ended;
   var text, sub;
   if(!S.loaded){ text = "…"; sub = ""; }
   else if(c.ended){ text = "Ended"; sub = "The event was ended by two admins. See End the event below."; }
@@ -1897,12 +1899,149 @@ function admCustomMinutes(){
 $("clkAdd").addEventListener("click", function(){ var v = admCustomMinutes(); if(v) admShift(v).then(function(){ $("clkMin").value = ""; }); });
 $("clkSub").addEventListener("click", function(){ var v = admCustomMinutes(); if(v) admShift(-v).then(function(){ $("clkMin").value = ""; }); });
 $("clkMin").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); $("clkAdd").click(); } });
-armed($("clkStart"), "Start now", "Start for everyone?", async function(){
-  var m = $("clkMsg"), res = null;
-  try{ res = await adminPost("/admin/time", {op: "start"}); }catch(e){ res = null; }
-  if(res && res.data.ok){ admSay(m, "ok", "Started. Every team has the challenges now."); await pull(); }
-  else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not start."));
-  admClock();
+/* ---------------- starting the event ----------------
+   Like the end, one admin cannot do it alone: an admin asks, a DIFFERENT admin confirms on
+   their own device within ten minutes. A super admin can start it alone. Either way it can
+   start with a countdown that every team and dashboard sees full screen (countdown.js). On
+   hold, every team waits on a waiting screen until START. */
+var stDelay = 60, stBusy = false;
+function stDelayText(sec){
+  sec = Number(sec) || 0;
+  if(!sec) return "right away";
+  if(sec < 60) return "with a " + sec + " second countdown";
+  var m = Math.round(sec / 60);
+  return "with a " + m + " minute countdown";
+}
+function admStartPhase(){
+  var c = S.config, now = serverNow();
+  if(c.ended) return "ended";
+  if(c.waiting) return "held";
+  if(c.startsAt && c.startsAt > now) return "counting";
+  return "live";
+}
+function admStartChips(){
+  Array.prototype.forEach.call(document.querySelectorAll("#adm-start .st-chip"), function(b){
+    var on = Number(b.dataset.delay) === stDelay && !$("stCustom").value;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-checked", on ? "true" : "false");
+  });
+}
+function admStartSync(){
+  var superish = S.level === "owner" || S.level === "super";
+  $("stGo").disabled = stBusy || !$("stSure").checked;
+  $("stGoSub").textContent = stDelayText(stDelay);
+  $("stGo").querySelector(".st-start-k").textContent = superish ? "Start" : "Ask to start";
+  $("stGoNote").textContent = superish
+    ? "As a super admin you can start it alone. A second click makes sure."
+    : "A different admin confirms it on their own device, within 10 minutes.";
+  $("stHold").disabled = stBusy || $("stHoldType").value.trim().toUpperCase() !== "HOLD";
+}
+function admStartTick(){
+  var c = S.config, now = serverNow(), phase = admStartPhase();
+  if(phase === "counting") $("stBig").textContent = fmtLeft(c.startsAt - now);
+  var r = S.startReq, t = $("stAsk").querySelector(".end-left");
+  if(r && t) t.textContent = fmtLeft(Math.max(0, r.exp - now));
+  // The countdown reaching zero turns the card over to "live" by itself.
+  if($("adm-start").dataset.phase !== phase) admStartCard();
+}
+function admStartCard(){
+  var c = S.config, phase = admStartPhase(), r = S.startReq, card = $("adm-start");
+  card.dataset.phase = phase;
+  var led = {ended:"danger", held:"amber", counting:"cyan", live:"signal"}[phase];
+  $("stLed").className = "led " + led;
+  $("navStartLed").className = "led " + led;
+  var pill = $("stPill");
+  pill.className = "pill " + ({ended:"closed", held:"frozen", counting:"soon", live:"live"}[phase]);
+  pill.textContent = {ended:"Ended", held:"On hold", counting:"Counting down", live:"Live"}[phase];
+  var lead = "";
+  if(phase === "ended") lead = "The event has ended. See End the event below.";
+  else if(phase === "held") lead = "Every team is on a waiting screen. Pick a countdown and press Start.";
+  else if(phase === "counting") lead = "Every team and dashboard sees the countdown full screen. The challenges appear at zero.";
+  else lead = "The event is live" + (c.startsAt ? " since " + admWhen(c.startsAt) : "") + ".";
+  $("stLead").textContent = lead;
+
+  var asking = phase === "held" && !!r;
+  $("stSetup").hidden = phase !== "held" || (asking && r.mine) || (asking && !r.mine && !(S.level === "owner" || S.level === "super"));
+  $("stCounting").hidden = phase !== "counting";
+  $("stLive").hidden = phase !== "live";
+  var st = $("stAsk");
+  var key = asking ? (r.mine ? "m" : "o") + r.name + r.at + r.delay : "";
+  if(st.dataset.k !== key){
+    st.dataset.k = key;
+    st.textContent = "";
+    if(asking){
+      if(r.mine){
+        st.appendChild(admEl("b", "", "You asked to start " + stDelayText(r.delay) + "."));
+        st.appendChild(document.createTextNode(" Waiting for a different admin to confirm it on their own device. The ask runs out in "));
+      } else {
+        st.appendChild(admEl("b", "", r.name + " asked to start " + stDelayText(r.delay) + "."));
+        st.appendChild(document.createTextNode(" Confirm it to start for everyone, or turn it down. It runs out in "));
+      }
+      st.appendChild(admEl("span", "end-left", fmtLeft(Math.max(0, r.exp - serverNow()))));
+      st.appendChild(document.createTextNode("."));
+    }
+  }
+  st.hidden = !asking;
+  st.className = "end-status" + (asking && !r.mine ? " is-urgent" : "");
+  $("stAskActs").hidden = !asking;
+  $("stConfirm").hidden = !asking || r.mine;
+  $("stCancelAsk").textContent = asking && r.mine ? "Cancel the ask" : "Turn it down";
+  admStartChips();
+  admStartSync();
+  if(phase === "counting") $("stBig").textContent = fmtLeft(c.startsAt - serverNow());
+}
+async function admStartSend(path, body, okText){
+  stBusy = true; admStartSync();
+  var m = $("stMsg"), res = null;
+  admSay(m, "", "");
+  try{ res = await adminPost(path, body || {}); }catch(e){ res = null; }
+  stBusy = false;
+  if(res && res.data.ok){
+    if(okText){ admSay(m, "ok", okText); setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 4000); }
+    $("stSure").checked = false;
+  } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "That did not go through."));
+  await pull();
+  admStartCard();
+  return !!(res && res.data.ok);
+}
+Array.prototype.forEach.call(document.querySelectorAll("#adm-start .st-chip"), function(b){
+  b.addEventListener("click", function(){ stDelay = Number(b.dataset.delay) || 0; $("stCustom").value = ""; admStartChips(); admStartSync(); });
+});
+$("stCustom").addEventListener("input", function(){
+  var v = Math.round(Number($("stCustom").value));
+  if(v >= 1) stDelay = Math.min(60, v) * 60;
+  admStartChips(); admStartSync();
+});
+["input", "change"].forEach(function(ev){
+  $("stSure").addEventListener(ev, admStartSync);
+  $("stHoldType").addEventListener(ev, admStartSync);
+});
+$("stGo").addEventListener("click", function(e){
+  var b = $("stGo"), superish = S.level === "owner" || S.level === "super";
+  if(b.disabled) return;
+  if(!superish){ admStartSend("/admin/start/request", {delay: stDelay}, "Asked. A different admin confirms it now."); return; }
+  // A super admin starts it alone: a second click within a few seconds makes sure.
+  if(b.dataset.armed !== "1"){
+    b.dataset.armed = "1";
+    b.querySelector(".st-start-k").textContent = "Really start?";
+    clearTimeout(b.armTimer);
+    b.armTimer = setTimeout(function(){ b.dataset.armed = "0"; admStartSync(); }, 3500);
+    return;
+  }
+  b.dataset.armed = "0";
+  admStartSend("/admin/start/now", {delay: stDelay}, stDelay ? "Counting down on every screen." : "Started. Every team has the challenges.");
+});
+armed($("stConfirm"), "Confirm the start", "Really start for everyone?", async function(){
+  await admStartSend("/admin/start/confirm", {}, "Confirmed.");
+});
+$("stCancelAsk").addEventListener("click", function(){ admStartSend("/admin/start/cancel", {}, ""); });
+armed($("stStop"), "Stop the countdown", "Stop it and go back on hold?", async function(){
+  await admStartSend("/admin/start/cancel", {}, "Stopped. Back on hold.");
+});
+armed($("stHold"), "Put on hold until START", "Really hide the challenges from everyone?", async function(){
+  var ok = await admStartSend("/admin/start/hold", {confirm: $("stHoldType").value.trim()}, "On hold. Every team is waiting for START.");
+  if(ok) $("stHoldType").value = "";
+  setTimeout(admStartSync, 0);
 });
 
 /* ---------------- ending the event ----------------
@@ -2079,7 +2218,8 @@ function admWipe(){
   $("adm-answers").hidden = true; $("navAnswersLink").hidden = true; $("answerMarked").hidden = true;
   $("nMore").textContent = ""; admNew = null;
   admNoteCount(); admAdjSync();
-  ["clkMin","endType","undoType","endMasterKey","endMasterType","resetKey","resetType"].forEach(function(id){ $(id).value = ""; });
+  ["clkMin","endType","undoType","endMasterKey","endMasterType","resetKey","resetType","stCustom","stHoldType"].forEach(function(id){ $(id).value = ""; });
+  $("stSure").checked = false;
   $("endSure").checked = false;
   ["clkMsg","endMsg","undoMsg","endStatus"].forEach(function(id){ $(id).textContent = ""; });
   admEndSync();

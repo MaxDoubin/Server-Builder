@@ -35,6 +35,12 @@ function renderPlay(){
   host.textContent = "";
   var now = serverNow();
   if(!S.loaded){ playLocked = null; playSaid = {}; }   // a new sign-in starts with nothing remembered
+  // On hold until the organizers press START: no time to count down to yet.
+  if(S.loaded && S.config.waiting){
+    host.appendChild(holdCard());
+    playLocked = null;
+    return;
+  }
   // Before the start the server sends no challenges at all: say when, and count down to it.
   if(S.loaded && S.config.startsAt && now < S.config.startsAt){
     host.appendChild(waitCard("Not started yet", "Starts", S.config.startsAt,
@@ -166,6 +172,20 @@ function waitCard(eyebrow, lead, at, note){
   return card;
 }
 
+/* On hold: the organizers start it with START. A countdown may come first, full screen. */
+function holdCard(){
+  var card = document.createElement("div"); card.className = "card waitcard";
+  var eb = document.createElement("p"); eb.className = "marker-unit"; eb.textContent = "· Not started yet";
+  var h = document.createElement("h2"); h.className = "wait-title";
+  var l1 = document.createElement("span"); l1.textContent = "Waiting for the start.";
+  var l2 = document.createElement("span"); l2.className = "signal-text wait-clock"; l2.textContent = "Get ready.";
+  h.appendChild(l1); h.appendChild(document.createTextNode(" ")); h.appendChild(l2);
+  var p = document.createElement("p"); p.className = "wait-note";
+  p.textContent = "Your teacher starts the event from here. The challenges show up by themselves the moment it starts. Keep this page open.";
+  card.appendChild(eb); card.appendChild(h); card.appendChild(p);
+  return card;
+}
+
 /* Challenges that are published but not open yet: one quiet line under the list, with one
    unlit light for each of them. */
 function upcomingLine(){
@@ -284,9 +304,14 @@ function teamBar(order, done){
     var sw = document.createElement("span"); sw.className = "sc-left";
     var sl = document.createElement("span"); sl.className = "led cyan"; sl.setAttribute("aria-hidden", "true");
     sw.appendChild(sl);
-    sw.appendChild(countdownEl(S.config.startsAt));
-    var sww = document.createElement("span"); sww.className = "sc-left-w"; sww.textContent = "to start";
-    sw.appendChild(sww);
+    if(S.config.waiting){
+      var swt = document.createElement("span"); swt.className = "sc-left-w"; swt.textContent = "Waiting to start";
+      sw.appendChild(swt);
+    } else {
+      sw.appendChild(countdownEl(S.config.startsAt));
+      var sww = document.createElement("span"); sww.className = "sc-left-w"; sww.textContent = "to start";
+      sw.appendChild(sww);
+    }
     badges.appendChild(sw);
   }
   var left = S.loaded && !soon ? endsIn() : 0;

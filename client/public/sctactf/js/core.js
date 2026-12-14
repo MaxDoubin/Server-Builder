@@ -34,6 +34,7 @@ var S = {
   myAnswers:{},    // team only: challenge id -> {body, status, comment, at} for answers marked by hand
   answers:[],      // admin only: written answers, waiting ones first: {teamId, chalId, body, at, status, comment}
   endReq:null,     // admin only: a request to end the event that waits for a second admin: {name, at, exp, mine}
+  startReq:null,   // admin only: the same for starting it, with its countdown: {name, at, exp, delay, mine}
   online:{team:{}, dashboard:{}},   // admin only: id -> how many browsers have that code open right now
   skew:0,          // the server's clock minus this device's, so countdowns agree across the room
   dueAt:0,         // the next moment the board changes by itself (the start, or a challenge opening)
@@ -82,7 +83,7 @@ function stateSig(){
     // The moment the clock runs out the page has to redraw even when nothing the server
     // sends changes (a board with no challenge text to put away, say).
     eventOver() ? "over" : "on",
-    JSON.stringify(S.endReq), JSON.stringify(S.online)
+    JSON.stringify(S.endReq), JSON.stringify(S.startReq), JSON.stringify(S.online)
   ].join("|");
 }
 function isDraft(el){ return !!(el && el.id && (el.dataset.draft === "1" || /^flag-/.test(el.id))); }
@@ -145,7 +146,7 @@ function saveSession(){
 function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
-  S.myWrong = 0; S.playCat = null; S.seenNote = null; S.endReq = null; S.online = {team:{}, dashboard:{}};
+  S.myWrong = 0; S.playCat = null; S.seenNote = null; S.endReq = null; S.startReq = null; S.online = {team:{}, dashboard:{}};
   if(typeof playKept === "object") playKept = {};   // half-typed flags do not outlive the session
   try{ sessionStorage.removeItem("sctactf.resume.v1"); }catch(e){}
   if(typeof resetFinal === "function") resetFinal();
@@ -298,6 +299,7 @@ function applyState(d){
   S.myAnswers = d.myAnswers || {};
   S.answers = d.answers || [];
   S.endReq = d.endReq || null;
+  S.startReq = d.startReq || null;
   S.online = d.online || {team:{}, dashboard:{}};
   if(typeof d.now === "number") S.skew = d.now - Date.now();
   // The board changes by itself when the event starts and when a challenge opens. Nothing
@@ -476,6 +478,7 @@ function eventState(){
   if(S.config.ended) return {k:"closed", label:"Final results", ended:true};
   if(!S.config.open) return {k:"closed", label:"Submissions closed"};
   if(S.config.endsAt && now >= S.config.endsAt) return {k:"closed", label:"Event ended"};
+  if(S.config.waiting) return {k:"soon", label:"Waiting to start", waiting:true};
   if(S.config.startsAt && now < S.config.startsAt) return {k:"soon", label:"Starts soon"};
   if(S.config.freeze) return {k:"frozen", label:"Board frozen"};
   return {k:"live", label:"Live"};
@@ -685,7 +688,7 @@ function renderHeader(){
 
   $("statusPill").className = "pill " + st.k;
   $("statusText").textContent = st.label;
-  $("clock").textContent = st.k === "soon" ? "starts in " + fmtLeft(S.config.startsAt - serverNow())
+  $("clock").textContent = st.k === "soon" ? (st.waiting ? "" : "starts in " + fmtLeft(S.config.startsAt - serverNow()))
     : (S.config.endsAt && st.k !== "closed") ? fmtLeft(S.config.endsAt - serverNow()) + " left" : "";
 }
 

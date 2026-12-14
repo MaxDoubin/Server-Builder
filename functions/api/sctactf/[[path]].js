@@ -263,8 +263,16 @@ function eventOver(config, now) {
   return Boolean(config.ended) || Boolean(config.endsAt && now >= config.endsAt);
 }
 
+/** Not started: on hold until two admins (or a super admin) press START, or a start time
+ * (a START countdown, or one set in the settings) is still ahead. On hold wins over a start
+ * time, so nobody can start the event early by editing the settings while it is on hold. */
+function notStarted(config, now) {
+  return Boolean(config.waiting) || Boolean(config.startsAt && now < config.startsAt);
+}
+
 function submissionsClosed(config, now) {
   if (config.ended) return "The event has ended.";
+  if (config.waiting) return "The event has not started yet.";
   if (!config.open) return "Submissions are closed.";
   if (config.startsAt && now < config.startsAt) return "The event has not started yet.";
   if (config.endsAt && now >= config.endsAt) return "The event has ended.";
@@ -724,7 +732,7 @@ async function buildState(db) {
   ]);
 
   const config = parseEvent(cfgR.results.length ? cfgR.results[0].v : "");
-  const started = !(config.startsAt && now < config.startsAt);
+  const started = !notStarted(config, now);
   const frozen = config.freeze && config.frozenAt ? config.frozenAt : 0;
 
   // `open` is what is on the board right now. Scoring looks at every challenge, shown or not,
@@ -786,7 +794,7 @@ async function buildState(db) {
     rev: revR.results.length ? Number(revR.results[0].v) || 0 : 0,
     // The next moment this board changes by itself: the start, a challenge opening, or the
     // clock running out (when the challenges are put away). A cached board is rebuilt then.
-    until: nextChange([started ? nextAt : config.startsAt, !over && config.endsAt > now ? config.endsAt : 0]),
+    until: nextChange([started ? nextAt : config.waiting ? 0 : config.startsAt, !over && config.endsAt > now ? config.endsAt : 0]),
     pub: {
       config,
       teams: teamsR.results,
@@ -876,7 +884,7 @@ function endedConfig(prev, now, endedBy) {
 
 async function adminState(db, who) {
   const now = Date.now();
-  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR, onlineR, askR] = await db.batch([
+  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR, onlineR, askR, startAskR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT id, name, code FROM teams ORDER BY created_at ASC"),
     db.prepare("SELECT id, name, code FROM dashboards ORDER BY created_at ASC"),
@@ -893,6 +901,7 @@ async function adminState(db, who) {
     db.prepare("SELECT id, team_id AS teamId, points, reason, at FROM adjustments ORDER BY id DESC"),
     db.prepare("SELECT kind, owner, COUNT(*) AS n FROM presence WHERE seen > ? GROUP BY kind, owner").bind(now - ONLINE_MS),
     db.prepare("SELECT v FROM config WHERE k = 'endask'"),
+    db.prepare("SELECT v FROM config WHERE k = 'startask'"),
   ]);
 
   // How many browsers have each team's and each dashboard's code open right now.
@@ -901,6 +910,9 @@ async function adminState(db, who) {
   // A request to end the event that waits for a second admin. Expired ones are not shown.
   const ask = parseJson(askR.results.length ? askR.results[0].v : "", null);
   const endReq = ask && ask.exp > now ? { name: String(ask.name || ""), at: ask.at, exp: ask.exp, mine: ask.by === adminKey(who) } : null;
+  // The same for an ask to start, with the countdown it asked for (seconds).
+  const sAsk = parseJson(startAskR.results.length ? startAskR.results[0].v : "", null);
+  const startReq = sAsk && sAsk.exp > now ? { name: String(sAsk.name || ""), at: sAsk.at, exp: sAsk.exp, delay: Number(sAsk.delay) || 0, mine: sAsk.by === adminKey(who) } : null;
 
   const chalById = new Map(chalR.results.map((c) => [c.id, c]));
   const hintsOf = new Map(), filesOf = new Map();
@@ -924,6 +936,7 @@ async function adminState(db, who) {
     notes: notesR.results,
     online,
     endReq,
+    startReq,
     now,
   };
 }
@@ -1506,7 +1519,9 @@ export async function onRequest(context) {
       if (r.deny) return r.deny;
       const team = r.who;
       const now = Date.now();
-      if (eventOver(await readConfig(db), now)) return bad("The event is over. Hints are put away.", 409);
+      const cfgH = await readConfig(db);
+      if (notStarted(cfgH, now)) return bad("The event has not started yet.", 409);
+      if (eventOver(cfgH, now)) return bad("The event is over. Hints are put away.", 409);
       const hint = await db.prepare("SELECT id, challenge_id AS chalId, body, cost FROM hints WHERE id = ?").bind(hintId).first();
       if (!hint) return bad("That hint is not available.", 404);
       const got = await reachable(hint.chalId, team.id, now);
@@ -1552,7 +1567,7 @@ export async function onRequest(context) {
       if (teamId) {
         const now = Date.now();
         const config = await readConfig(db);
-        if (config.startsAt && now < config.startsAt) return bad("The event has not started yet.");
+        if (notStarted(config, now)) return bad("The event has not started yet.");
         if (eventOver(config, now)) return bad("The event is over. Files are put away.", 409);
         const got = await reachable(file.chalId, teamId, now);
         if (got.deny) return got.deny;
@@ -1590,6 +1605,9 @@ export async function onRequest(context) {
         endsAt: Math.max(0, num(body.endsAt, 0)),
         firstBlood: has("firstBlood") ? whole(body.firstBlood, 1000) : prev.firstBlood || 0,
       };
+      // On hold until START is its own step too (admin/start/*): saving the settings, a start
+      // time included, never lifts it.
+      if (prev.waiting) next.waiting = 1;
       // Ending the event is its own two-admin step (admin/end/*), never a side effect of saving.
       if (prev.ended) Object.assign(next, { ended: 1, endedAt: prev.endedAt || 0, endedBy: prev.endedBy || [], endPrev: prev.endPrev || null });
       await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
@@ -1936,7 +1954,9 @@ export async function onRequest(context) {
       const prev = await readConfig(db), now = Date.now();
       const next = { ...prev };
       if (body.op === "start") {
-        if (!(prev.startsAt && prev.startsAt > now)) return bad("The event has already started.", 409);
+        if (!a.who.super) return bad("Starting takes a second admin, or a super admin. Use Start the event.", 403);
+        if (!notStarted(prev, now)) return bad("The event has already started.", 409);
+        delete next.waiting;
         next.startsAt = now;
       } else if (body.op === "shift") {
         const minutes = Math.round(num(body.minutes, 0));
@@ -1954,6 +1974,70 @@ export async function onRequest(context) {
       await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
         .bind(JSON.stringify(next)).run();
       return json({ ok: true, config: next });
+    }
+
+    /* Starting the event. Like the end, one admin cannot do it alone: one asks, a DIFFERENT
+     * admin confirms within END_ASK_MS. A super admin can start it alone. Either way it can
+     * start with a countdown (0 seconds to an hour) that every team and dashboard sees full
+     * screen; the challenges appear when it reaches zero. HOLD puts the event back on hold
+     * until START (teams wait on a waiting screen), and stopping a countdown does the same. */
+    if (route.startsWith("admin/start/") && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const op = route.slice("admin/start/".length), now = Date.now();
+      const me = adminKey(a.who), myName = adminName(a.who);
+      const [cfgRow, askRow] = await db.batch([
+        db.prepare("SELECT v FROM config WHERE k = 'event'"),
+        db.prepare("SELECT v FROM config WHERE k = 'startask'"),
+      ]);
+      const prev = parseEvent(cfgRow.results.length ? cfgRow.results[0].v : "");
+      const found = parseJson(askRow.results.length ? askRow.results[0].v : "", null);
+      const ask = found && found.exp > now ? found : null;
+      const putEvent = (cfg) => db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(cfg));
+      const dropAsk = () => db.prepare("DELETE FROM config WHERE k = 'startask'");
+      const delay = Math.round(num(body.delay, 0));
+      const delayOk = Number.isFinite(delay) && delay >= 0 && delay <= 3600;
+      const startIn = (seconds) => { const next = { ...prev, startsAt: now + seconds * 1000 }; delete next.waiting; return next; };
+      const held = () => ({ ...prev, waiting: 1, startsAt: 0 });
+
+      if (op === "hold") {
+        if (prev.ended) return bad("The event has ended.", 409);
+        if (str(body.confirm, 20).toUpperCase() !== "HOLD") return bad("Type HOLD to put the event on hold.");
+        const next = held();
+        await db.batch([putEvent(next), dropAsk()]);
+        return json({ ok: true, config: next });
+      }
+      if (op === "cancel") {
+        // Turns down an ask, and stops a countdown that is running: back on hold.
+        const counting = !prev.waiting && prev.startsAt && prev.startsAt > now;
+        const next = counting ? held() : prev;
+        await db.batch(counting ? [dropAsk(), putEvent(next)] : [dropAsk()]);
+        return json({ ok: true, config: next });
+      }
+      if (prev.ended) return bad("The event has ended.", 409);
+      if (!notStarted(prev, now)) return bad("The event has already started.", 409);
+      if (op === "now") {
+        if (!a.who.super) return bad("Only a super admin can start it alone. Ask to start, and a second admin confirms.", 403);
+        if (!delayOk) return bad("A countdown is from 0 seconds to an hour.");
+        const next = startIn(delay);
+        await db.batch([putEvent(next), dropAsk()]);
+        return json({ ok: true, config: next });
+      }
+      if (op === "request") {
+        if (!delayOk) return bad("A countdown is from 0 seconds to an hour.");
+        if (ask && ask.by !== me) return bad(`${ask.name} already asked. Confirm it instead.`, 409);
+        const mine = { by: me, name: myName, at: now, exp: now + END_ASK_MS, delay };
+        await db.prepare("INSERT INTO config (k, v) VALUES ('startask', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(mine)).run();
+        return json({ ok: true, startReq: { name: mine.name, at: mine.at, exp: mine.exp, delay, mine: true } });
+      }
+      if (op === "confirm") {
+        if (!ask) return bad("Nobody has asked to start, or the ask ran out. Ask again.", 409);
+        if (ask.by === me) return bad("A different admin has to confirm. You are the one who asked.", 403);
+        const next = startIn(Math.max(0, Math.min(3600, Number(ask.delay) || 0)));
+        await db.batch([putEvent(next), dropAsk()]);
+        return json({ ok: true, config: next });
+      }
+      return bad("No such step.", 404);
     }
 
     /* Ending the event. It cannot be done by one admin alone: one asks, a DIFFERENT admin
