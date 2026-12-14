@@ -49,7 +49,8 @@ var S = {
   open:{},         // inline editors that are open, so a redraw puts them back
   focusNext:null,
   enterMsg:"",
-  thanks:null      // {name, team} once an organizer signed everyone out: the thank-you screen
+  thanks:null,     // {name, team} once an organizer signed everyone out: the thank-you screen
+  kicking:false    // this device is signing everyone else out right now
 };
 var lastSig = null;
 var cfgDirty = false;   // the organiser has unsaved event settings; a poll must not overwrite them
@@ -277,7 +278,7 @@ async function adminPost(path, data){
   var tok = S.token;
   var res = await apiPost(path, data, {"x-admin-key": S.code || "", "x-token": S.token || ""});
   if(res.status === 401 && S.token === tok){
-    if(wasSignedOut(res.data.reason)) thanksOut();
+    if(wasSignedOut(res.data.reason)){ if(!S.kicking) thanksOut(); }
     else signOut("The admin code was not accepted. Enter it again.");
   }
   return res;
@@ -384,7 +385,12 @@ async function pullOnce(){
   if(S.token !== tok) return false;                      // got a new token while this was in the air (signed everyone else out)
   if(!fail && writes !== w) return false;                // a write crossed it: this board may be older
   if(fail){
-    if(fail.status === 401 && wasSignedOut(fail.message)){ thanksOut(); return true; }
+    if(fail.status === 401 && wasSignedOut(fail.message)){
+      // This device is the one signing everyone out, and its new token is on the way: an
+      // answer to an older poll must not sign it out too. The next poll uses the new token.
+      if(S.kicking) return false;
+      thanksOut(); return true;
+    }
     if(fail.status === 401 || fail.status === 403){
       signOut(role === "admin" ? "The admin code was not accepted. Enter it again." : CODE_GONE);
       return true;

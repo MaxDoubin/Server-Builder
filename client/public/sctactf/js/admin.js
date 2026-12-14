@@ -1854,9 +1854,11 @@ function admKickSync(){ $("kickBtn").disabled = $("kickType").value.trim().toUpp
 ["input", "change"].forEach(function(ev){ $("kickType").addEventListener(ev, admKickSync); });
 armed($("kickBtn"), "Sign everyone out", "Really sign everyone out?", async function(){
   var m = $("kickMsg"), res = null;
+  S.kicking = true;
   try{ res = await adminPost("/admin/kick", {confirm: $("kickType").value.trim()}); }catch(e){ res = null; }
+  if(res && res.data.ok && res.data.token){ S.token = String(res.data.token); saveSession(); }
+  S.kicking = false;
   if(res && res.data.ok){
-    if(res.data.token){ S.token = String(res.data.token); saveSession(); }
     $("kickType").value = "";
     admSay(m, "ok", "Everyone else is signed out. They see the thank-you screen and can come back in with their code.");
     setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 8000);
