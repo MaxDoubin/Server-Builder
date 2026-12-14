@@ -105,7 +105,7 @@ function saveResume(){
    what the page starts with. The event settings are kept only while they have unsaved
    changes; otherwise they come fresh from the server. The END and REOPEN confirmations are
    never carried over: those have to be done again on purpose. */
-var UPDATE_NEVER_KEEP = {endType:1, endSure:1, undoType:1, clkMin:1};
+var UPDATE_NEVER_KEEP = {endType:1, endSure:1, undoType:1, clkMin:1, endMasterType:1, endMasterKey:1, resetKey:1, resetType:1};
 function saveAdminForms(drafts){
   var cfg = typeof ADM_CFG !== "undefined" ? ADM_CFG : [];
   var cfgOpen = typeof cfgDirty !== "undefined" && cfgDirty;

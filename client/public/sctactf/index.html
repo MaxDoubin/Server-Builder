@@ -418,6 +418,19 @@
       <div class="end-wait" id="endWait" hidden>
         <button class="ghost" id="endCancel" type="button">Cancel the request</button>
       </div>
+      <div class="end-master" id="endMaster" hidden>
+        <div class="end-master-head">
+          <span class="label">Super admin</span>
+          <b>Or end it right now with the master key</b>
+          <span class="adm-note">No second admin needed. The master key is the owner key set in Cloudflare.</span>
+        </div>
+        <div class="end-master-row">
+          <input type="password" id="endMasterKey" autocomplete="off" spellcheck="false" placeholder="Master key" aria-label="Master key">
+          <input type="text" id="endMasterType" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="END" aria-label="Type END">
+          <button class="ghost danger" id="endForce" type="button" disabled>End now with the master key</button>
+        </div>
+        <span class="msg" id="endForceMsg" role="alert"></span>
+      </div>
       <div class="end-done" id="endDone" hidden>
         <p class="end-done-text" id="endDoneText"></p>
         <div class="end-done-acts">
@@ -433,12 +446,15 @@
 
     <div class="adm-danger" id="adm-reset">
       <div class="dz-text">
-        <h2 tabindex="-1">Reset</h2>
-        <p class="adm-note">Clears every solve, wrong guess, opened hint, written answer and score adjustment. Keeps teams and challenges.</p>
+        <h2 tabindex="-1">Reset the event</h2>
+        <p class="adm-note">Clears every solve, wrong guess, opened hint, written answer, point given by hand and announcement, and un-ends the event. Keeps teams and their codes, challenges, files, dashboards and admins. Needs a super admin and the master key.</p>
+        <p class="adm-note dz-only" id="resetOnlySuper" hidden>Only a super admin can reset the event, with the master key.</p>
       </div>
-      <div class="dz-act">
-        <span class="msg" id="resetMsg"></span>
-        <button class="ghost danger" id="resetBtn" type="button">Clear every score</button>
+      <div class="dz-act" id="resetAct" hidden>
+        <input type="password" id="resetKey" autocomplete="off" spellcheck="false" placeholder="Master key" aria-label="Master key">
+        <input type="text" id="resetType" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RESET" aria-label="Type RESET">
+        <button class="ghost danger" id="resetBtn" type="button" disabled>Reset the event</button>
+        <span class="msg" id="resetMsg" role="alert"></span>
       </div>
     </div>
 
