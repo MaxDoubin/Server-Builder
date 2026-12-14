@@ -1018,6 +1018,7 @@ ok("deleting a team removes its hint unlocks", (await sql(`SELECT COUNT(*) AS n 
 
 await call("POST", "hint", { body: { code: E.code, hintId: (await adminGet("admin/state")).d.challenges.find((c) => c.id === cDel2).hints[0].id } });
 await admin("admin/reset", { confirm: "RESET", master: ADMIN });
+await admin("admin/start/now", { delay: 0 });   // a reset leaves the event on hold until START
 const after = await sql("SELECT (SELECT COUNT(*) FROM solves) AS s, (SELECT COUNT(*) FROM attempts) AS a, (SELECT COUNT(*) FROM hint_unlocks) AS u, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM hints) AS h, (SELECT COUNT(*) FROM teams) AS t");
 ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints and teams", after[0].s === 0 && after[0].a === 0 && after[0].u === 0 && after[0].c > 5 && after[0].h > 0 && after[0].t === 5, after);
 
@@ -1155,6 +1156,12 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("a reset needs RESET typed", (await asBoss("admin/reset", { master: ADMIN })).status === 400);
   ok("a reset needs the master key", (await asBoss("admin/reset", { confirm: "RESET" })).status === 403);
   const before = await sql("SELECT (SELECT COUNT(*) FROM teams) AS t, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM dashboards) AS d, (SELECT COUNT(*) FROM admins) AS a");
+  // Give it a clock first: a start, an end, a freeze, and a pending ask to start.
+  await admin("admin/config", { ...CONFIG, startsAt: Date.now() - 60e3, endsAt: Date.now() + 600e3, freeze: true });
+  // (The event is ended here, so the ask to start is put in by hand.)
+  await sql(`INSERT INTO config (k, v) VALUES ('startask', '${JSON.stringify({ by: "x", name: "Second", at: Date.now(), exp: Date.now() + 600e3, delay: 30 })}') ON CONFLICT(k) DO UPDATE SET v = excluded.v`);
+  { const c0 = await cfgNow(), q0 = (await adminGet("admin/state")).d.startReq;
+    ok("(before the reset: a clock, a freeze and a pending ask)", c0.startsAt > 0 && c0.endsAt > 0 && c0.freeze === 1 && !!q0, { c0, q0 }); }
   r = await asBoss("admin/reset", { confirm: "reset", master: ADMIN });
   ok("a super admin with the master key resets the event", r.d.ok, r.d);
   const left = await sql("SELECT (SELECT COUNT(*) FROM solves) AS s, (SELECT COUNT(*) FROM attempts) AS at, (SELECT COUNT(*) FROM notes) AS n, (SELECT SUM(wrong) FROM teams) AS w, (SELECT COUNT(*) FROM teams) AS t, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM dashboards) AS d, (SELECT COUNT(*) FROM admins) AS a");
@@ -1162,7 +1169,12 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("it keeps teams, challenges, dashboards and admins", left[0].t === before[0].t && left[0].c === before[0].c && left[0].d === before[0].d && left[0].a === before[0].a, { before, left });
   const fresh = await cfgNow();
   ok("it un-ends the event and opens it again, unfrozen", !fresh.ended && fresh.open === 1 && fresh.freeze === 0, fresh);
-  ok("teams are back to playing", !(await state(tA.code)).config.ended && (await state(tA.code)).myWrong === 0);
+  ok("it resets the clock: no start, no end, no freeze, on hold until START", !fresh.startsAt && !fresh.endsAt && !fresh.frozenAt && fresh.waiting === 1, fresh);
+  ok("it drops a pending ask to start", !(await adminGet("admin/state")).d.startReq);
+  const held = await state(tA.code);
+  ok("teams wait for the start, with nothing scored", !held.config.ended && held.myWrong === 0 && held.config.waiting === 1);
+  r = await admin("admin/start/now", { delay: 0 });
+  ok("START after a reset starts it again", r.d.ok && !(await cfgNow()).waiting, r.d);
   await admin("admin/config", { ...CONFIG, startsAt: 0 });
 }
 
