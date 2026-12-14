@@ -70,6 +70,8 @@ function render(){
       if(el.type === "checkbox") el.checked = !!d.v;
       else if(d.all || !el.value) el.value = d.v;
     });
+    // Just back from an update: what was typed before it (update.js).
+    applyResume();
     if(S.focusNext){
       var f = document.getElementById(S.focusNext);
       S.focusNext = null;
@@ -162,6 +164,7 @@ armed($("dashLeave"), "Leave", "Leave this device?", async function(){
 
 /* ---------------- boot ---------------- */
 loadSession();
+resumeAfterUpdate();   // back from an update: the tab, the category, what was typed (update.js)
 render();
 pull();
 

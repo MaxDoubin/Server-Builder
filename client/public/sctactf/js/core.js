@@ -144,6 +144,7 @@ function signOut(why){
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
   S.myWrong = 0; S.playCat = null; S.seenNote = null; S.endReq = null; S.online = {team:{}, dashboard:{}};
   if(typeof playKept === "object") playKept = {};   // half-typed flags do not outlive the session
+  try{ sessionStorage.removeItem("sctactf.resume.v1"); }catch(e){}
   if(typeof resetFinal === "function") resetFinal();
   S.notes = []; S.upcoming = {count:0, nextAt:0}; S.myHints = {}; S.mySpent = {}; S.myAttempts = {}; S.unlocks = [];
   S.adjustments = []; S.myAnswers = {}; S.answers = [];
@@ -191,7 +192,9 @@ function loadRackScript(){
   if(rackLoading) return rackLoading;
   rackLoading = new Promise(function(resolve){
     var s = document.createElement("script");
-    s.src = "scene.js"; s.async = true;
+    // The release's version on the address, so a browser never pairs a new page with an old scene.
+    var build = document.documentElement.getAttribute("data-build") || "dev";
+    s.src = build === "dev" ? "scene.js" : "scene.js?v=" + encodeURIComponent(build); s.async = true;
     s.onload = function(){ resolve(window.SctaRack || null); };
     s.onerror = function(){ rackLoading = null; resolve(null); };
     document.body.appendChild(s);
@@ -252,16 +255,17 @@ async function apiGet(path, headers){
    the air across either moment may carry the board from before the write, so pull() drops it
    and asks again instead of putting old scores back on the screen. */
 var writes = 0;
+var inflight = 0;   // writes that have left and not yet been answered (update.js waits for these)
 async function apiPost(path, data, headers){
   var h = {"content-type":"application/json"};
   if(headers) for(var k in headers) h[k] = headers[k];
-  writes++;
+  writes++; inflight++;
   try{
     var r = await fetch(API + path, {method:"POST", headers:h, credentials:"same-origin", body: JSON.stringify(data || {})});
     var d = null;
     try { d = await r.json(); } catch (e) { d = null; }
     return {status: r.status, ok: r.ok, data: d || {}};
-  } finally { writes++; }
+  } finally { writes++; inflight--; }
 }
 async function adminPost(path, data){
   var res = await apiPost(path, data, {"x-admin-key": S.code || "", "x-token": S.token || ""});
