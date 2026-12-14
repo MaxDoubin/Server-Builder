@@ -192,7 +192,9 @@ function loadRackScript(){
   if(rackLoading) return rackLoading;
   rackLoading = new Promise(function(resolve){
     var s = document.createElement("script");
-    s.src = "scene.js"; s.async = true;
+    // The release's version on the address, so a browser never pairs a new page with an old scene.
+    var build = document.documentElement.getAttribute("data-build") || "dev";
+    s.src = build === "dev" ? "scene.js" : "scene.js?v=" + encodeURIComponent(build); s.async = true;
     s.onload = function(){ resolve(window.SctaRack || null); };
     s.onerror = function(){ rackLoading = null; resolve(null); };
     document.body.appendChild(s);

@@ -28,7 +28,8 @@ async function checkForUpdate(){
   if(BUILD === "dev" || upd.on || Date.now() < upd.quietUntil) return;
   var d = null;
   try{
-    var r = await fetch("/sctactf/version.json", {cache:"no-store", credentials:"same-origin"});
+    // A fresh address each time, so no cache between here and the site can answer for it.
+    var r = await fetch("/sctactf/version.json?t=" + Date.now(), {cache:"no-store", credentials:"same-origin"});
     if(r.ok) d = await r.json();
   }catch(e){ d = null; }
   var v = d && typeof d.v === "string" ? d.v : "";

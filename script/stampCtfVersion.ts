@@ -8,6 +8,12 @@
  * written twice: into index.html (data-build on <html>, what the open page was loaded as)
  * and into version.json (what is live now, which open pages check every half minute).
  *
+ * The version also goes on the address of every stylesheet and script the page loads
+ * (css/base.css?v=..., js/core.js?v=...). The site's Cloudflare settings let a browser keep
+ * a script or stylesheet for four hours without asking, while the page itself is always
+ * fetched fresh; without a new address, a reload in those four hours pairs the new page
+ * with the old code. A new address per release means a reload always gets the release.
+ *
  * Runs after the rack scene is built, because scene.js is one of the files it covers.
  */
 import { createHash } from "node:crypto";
@@ -45,8 +51,13 @@ export async function stampCtfVersion(): Promise<string> {
   if (!html.includes(PLACEHOLDER)) {
     throw new Error(`${index} has no ${PLACEHOLDER} to stamp. The update check would never fire.`);
   }
-  await writeFile(index, html.replace(PLACEHOLDER, `data-build="${version}"`));
+  let stamped = html.replace(PLACEHOLDER, `data-build="${version}"`);
+  let assets = 0;
+  stamped = stamped.replace(/(<link rel="stylesheet" href="css\/[\w.-]+\.css)(")/g, (_m, a, b) => { assets++; return `${a}?v=${version}${b}`; });
+  stamped = stamped.replace(/(<script src="js\/[\w.-]+\.js)(")/g, (_m, a, b) => { assets++; return `${a}?v=${version}${b}`; });
+  if (assets < 2) throw new Error(`${index}: found only ${assets} stylesheets and scripts to stamp.`);
+  await writeFile(index, stamped);
   await writeFile(path.join(DIR, "version.json"), JSON.stringify({ v: version }) + "\n");
-  console.log(`  CTF version ${version} (${files.length} files)`);
+  console.log(`  CTF version ${version} (${files.length} files, ${assets} addresses stamped)`);
   return version;
 }
