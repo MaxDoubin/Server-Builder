@@ -453,3 +453,69 @@ code.codechip{
   font:400 var(--fs-micro)/1.5 var(--font-mono);color:var(--ink-2);
 }
 .chip.first{color:hsl(var(--amber));border-color:hsl(var(--amber) / .5)}
+
+/* ---------------- frozen ----------------
+   Said in words, in amber, wherever standings are shown while the board is frozen.
+   .big is the size the dashboard wall needs. */
+.frozen-badge{
+  display:inline-flex;align-items:center;gap:var(--s2);height:26px;padding:0 10px;
+  border:1px solid hsl(var(--amber) / .55);border-radius:999px;background:hsl(var(--amber) / .08);
+  font:600 var(--fs-micro)/1 var(--font-mono);letter-spacing:.22em;text-transform:uppercase;
+  color:hsl(var(--amber));white-space:nowrap;
+}
+.frozen-badge .led{width:7px;height:7px;animation:frozen-pulse 2.4s ease-in-out infinite}
+.frozen-badge.big{height:clamp(30px,2.6vw,44px);padding:0 clamp(12px,1.1vw,18px);font-size:clamp(11px,.9vw,15px)}
+.frozen-badge.big .led{width:clamp(7px,.6vw,10px);height:clamp(7px,.6vw,10px)}
+@keyframes frozen-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+/* ---------------- announcement ----------------
+   A note from the organizer, thrown up over every screen for five seconds (core.js). The
+   page behind dims and blurs; the message sits in a lime-edged panel big enough to read
+   from the back of a classroom. A click anywhere, Escape, or Dismiss puts it away early. */
+.announce{
+  position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:var(--gutter);
+  background:hsl(var(--void) / .78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  opacity:0;transition:opacity .3s var(--ease);cursor:pointer;
+}
+.announce.show{opacity:1}
+.announce[hidden]{display:none}
+.announce-box{
+  position:relative;overflow:hidden;width:min(100%,960px);
+  padding:clamp(24px,4vw,56px) clamp(20px,4.5vw,64px) clamp(20px,3vw,40px);
+  background:linear-gradient(180deg,hsl(var(--graphite)),hsl(var(--obsidian)));
+  border:1px solid hsl(var(--signal) / .55);border-radius:calc(var(--r) * 2);
+  box-shadow:0 0 0 1px hsl(var(--signal) / .12),0 0 80px hsl(var(--signal) / .14),0 30px 80px hsl(0 0% 0% / .6);
+  transform:translateY(18px) scale(.96);transition:transform .45s var(--ease);
+}
+.announce.show .announce-box{transform:none}
+/* The five seconds, drawn as a lime line running out along the bottom edge. */
+.announce-box::after{
+  content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;
+  background:hsl(var(--signal));box-shadow:var(--glow);transform-origin:left;transform:scaleX(1);
+}
+.announce.show .announce-box::after{animation:announce-run 5s linear forwards}
+@keyframes announce-run{to{transform:scaleX(0)}}
+.announce-kicker{
+  display:flex;align-items:center;gap:var(--s3);margin-bottom:clamp(12px,2vw,24px);
+  font:600 clamp(11px,1.1vw,16px)/1 var(--font-techno);letter-spacing:.42em;text-transform:uppercase;
+  color:hsl(var(--signal));text-shadow:0 0 14px hsl(var(--signal) / .5);
+}
+.announce-kicker::before{
+  content:"";width:10px;height:10px;border-radius:50%;background:hsl(var(--signal));box-shadow:var(--glow);
+  animation:led-blink 1s ease-in-out infinite;
+}
+.announce-body{
+  font:600 clamp(26px,5vw,64px)/1.15 var(--font-display);letter-spacing:-.025em;color:var(--ink);
+  overflow-wrap:anywhere;white-space:pre-wrap;
+}
+.announce-close{
+  margin-top:clamp(18px,3vw,36px);height:36px;padding:0 16px;cursor:pointer;
+  background:none;border:1px solid var(--line);border-radius:999px;color:var(--ink-2);
+  font:500 var(--fs-micro)/1 var(--font-mono);letter-spacing:.22em;text-transform:uppercase;
+}
+.announce-close:hover{color:var(--ink);border-color:hsl(var(--bone) / .4)}
+@media (prefers-reduced-motion:reduce){
+  .announce,.announce-box{transition:none}
+  .announce-box{transform:none}
+  .announce-kicker::before,.frozen-badge .led{animation:none}
+}

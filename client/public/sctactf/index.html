@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/play.css">
 <link rel="stylesheet" href="css/dash.css">
 <link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="css/final.css">
 </head>
 <body>
 
@@ -81,6 +82,7 @@
           <p class="dash-sub" id="dashSub"></p>
         </div>
         <div class="dash-time">
+          <span class="frozen-badge big" id="dashFrozen" hidden><span class="led amber" aria-hidden="true"></span><span id="dashFrozenText">Frozen</span></span>
           <span class="pill loading" id="dashPill"><span class="dot"></span><span id="dashPillText">Loading</span></span>
           <div class="dash-clock"><span id="dashClock"></span><span class="dash-clock-note" id="dashClockNote"></span></div>
         </div>
@@ -125,12 +127,14 @@
     </div>
   </section>
 
+  <section id="view-final" class="final" hidden aria-live="polite"></section>
+
   <section id="view-board" class="stack" hidden>
     <div id="boardNotes"></div>
     <div id="boardBanner"></div>
     <div id="podium" hidden></div>
     <div class="card">
-      <div class="card-head"><h2>Standings</h2><span class="note" id="boardNote"></span></div>
+      <div class="card-head"><h2>Standings</h2><span class="frozen-badge" id="boardFrozen" hidden><span class="led amber" aria-hidden="true"></span><span id="boardFrozenText">Frozen</span></span><span class="note" id="boardNote"></span></div>
       <div class="tablewrap post-table-scroll" id="boardTable" hidden>
         <table class="board" role="table">
           <thead role="rowgroup">
@@ -169,10 +173,12 @@
         <a href="#adm-chals" data-jump="adm-chals"><span>Challenges</span><span class="adm-n" id="navChals"></span></a>
         <a href="#adm-dash" data-jump="adm-dash"><span>Dashboards</span><span class="adm-n" id="navDash"></span></a>
         <a href="#adminsCard" data-jump="adminsCard" id="navAdminsLink" hidden><span>Admins</span><span class="adm-n" id="navAdmins"></span></a>
+        <a href="#adm-end" data-jump="adm-end" id="navEndLink"><span class="led" id="navEndLed" aria-hidden="true"></span><span>End event</span></a>
         <a href="#adm-reset" data-jump="adm-reset"><span>Reset</span></a>
       </nav>
       <div class="msg err" id="adminMsg" role="alert"></div>
     </div>
+    <div id="admNotes"></div>
 
     <div class="card adm-console" id="adm-event">
       <div class="con-state">
@@ -204,6 +210,34 @@
           </div>
         </div>
       </div>
+      <div class="con-clock" id="adm-clock">
+        <div class="clk-read">
+          <span class="label">Clock</span>
+          <span class="clk-big" id="clkBig">No end time</span>
+          <span class="adm-note" id="clkNote">Set one with the buttons, or in Ends at above.</span>
+        </div>
+        <div class="clk-acts">
+          <div class="clk-start" id="clkStartWrap" hidden>
+            <button class="go" id="clkStart" type="button">Start now</button>
+            <span class="adm-note">Everyone waiting on the countdown gets the challenges right away.</span>
+          </div>
+          <div class="clk-shift" role="group" aria-label="Move the end time">
+            <button class="ghost clk-b is-minus" type="button" data-min="-10">&minus;10 min</button>
+            <button class="ghost clk-b is-minus" type="button" data-min="-5">&minus;5</button>
+            <button class="ghost clk-b is-minus" type="button" data-min="-1">&minus;1</button>
+            <span class="clk-sep" aria-hidden="true"></span>
+            <button class="ghost clk-b is-plus" type="button" data-min="1">+1</button>
+            <button class="ghost clk-b is-plus" type="button" data-min="5">+5</button>
+            <button class="ghost clk-b is-plus" type="button" data-min="10">+10 min</button>
+          </div>
+          <div class="clk-custom">
+            <input type="number" id="clkMin" min="1" max="1440" step="1" inputmode="numeric" placeholder="Minutes" aria-label="Minutes to add or take away">
+            <button class="ghost" id="clkAdd" type="button">Add</button>
+            <button class="ghost" id="clkSub" type="button">Take away</button>
+            <span class="msg" id="clkMsg" role="status"></span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="adm-live">
@@ -220,9 +254,9 @@
         <div class="card" id="adm-notes">
           <div class="card-head"><h2 tabindex="-1">Notes</h2><span class="note" id="noteCount"></span></div>
           <div class="adm-add">
-            <div class="field"><label for="noteBody">Message to every team and dashboard</label><textarea id="noteBody" rows="2" maxlength="280" placeholder="Five minutes left."></textarea></div>
+            <div class="field"><label for="noteBody">Announcement to every team and dashboard. It pops up large on every screen for 5 seconds, then stays pinned at the top.</label><textarea id="noteBody" rows="2" maxlength="280" placeholder="Five minutes left."></textarea></div>
             <div class="adm-note-go">
-              <button class="go" id="noteAdd" type="button">Post note</button>
+              <button class="go" id="noteAdd" type="button">Announce</button>
               <span class="adm-note data" id="noteLeft">0 / 280</span>
               <span class="adm-note">Enter posts it</span>
               <span class="msg" id="noteMsg"></span>
@@ -361,6 +395,42 @@
       </div>
     </div>
 
+    <div class="card adm-end" id="adm-end">
+      <div class="end-head">
+        <div class="end-title"><span class="led danger" aria-hidden="true"></span><h2 tabindex="-1">End the event</h2></div>
+        <p class="adm-note">Closes submissions for good, lifts any freeze so the true final standings show, and turns every team and dashboard screen into the final podium. One admin cannot do it alone.</p>
+      </div>
+      <ol class="end-steps" id="endSteps">
+        <li class="end-step" id="endStep1"><span class="end-n">1</span><span class="end-t"><b>One admin asks</b><span>tick the box, type END, hold the button</span></span></li>
+        <li class="end-step" id="endStep2"><span class="end-n">2</span><span class="end-t"><b>A different admin confirms</b><span>on their own device, within 10 minutes</span></span></li>
+        <li class="end-step" id="endStep3"><span class="end-n">3</span><span class="end-t"><b>Every screen shows the podium</b><span>teams, dashboards and this page</span></span></li>
+      </ol>
+      <div class="end-status" id="endStatus" role="status" hidden></div>
+      <div class="end-form" id="endForm">
+        <div class="checkline"><input type="checkbox" id="endSure"><label for="endSure" id="endSureLabel">I am sure. Every team stops scoring.</label></div>
+        <div class="field end-type"><label for="endType" id="endTypeLabel">Type END to ask</label><input type="text" id="endType" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="END"></div>
+        <div class="end-go">
+          <button class="hold" id="endHold" type="button" disabled aria-describedby="endHoldHelp"><span class="hold-fill" aria-hidden="true"></span><span class="hold-text" id="endHoldText">Hold to ask</span></button>
+          <span class="adm-note" id="endHoldHelp">Press and hold for 3 seconds.</span>
+        </div>
+        <span class="msg" id="endMsg" role="alert"></span>
+      </div>
+      <div class="end-wait" id="endWait" hidden>
+        <button class="ghost" id="endCancel" type="button">Cancel the request</button>
+      </div>
+      <div class="end-done" id="endDone" hidden>
+        <p class="end-done-text" id="endDoneText"></p>
+        <div class="end-done-acts">
+          <button class="go" id="endShow" type="button">Show the podium</button>
+          <div class="end-undo">
+            <input type="text" id="undoType" maxlength="10" autocomplete="off" spellcheck="false" placeholder="REOPEN" aria-label="Type REOPEN to undo the end">
+            <button class="ghost danger" id="undoBtn" type="button" disabled>Undo the end</button>
+          </div>
+          <span class="msg" id="undoMsg" role="alert"></span>
+        </div>
+      </div>
+    </div>
+
     <div class="adm-danger" id="adm-reset">
       <div class="dz-text">
         <h2 tabindex="-1">Reset</h2>
@@ -375,10 +445,20 @@
     <div class="hintbox" id="ownerNote" hidden>The admin code is the ADMIN_KEY secret on the Cloudflare Pages project. Change it there, then redeploy.</div>
   </section>
 </main>
+
+<div id="announce" class="announce" hidden role="alertdialog" aria-live="assertive" aria-label="Announcement from the organizer">
+  <div class="announce-box">
+    <div class="announce-kicker">· Announcement</div>
+    <div class="announce-body" id="announceBody"></div>
+    <button type="button" class="announce-close" id="announceClose">Dismiss</button>
+  </div>
+</div>
+
 <script src="js/core.js"></script>
 <script src="js/board.js"></script>
 <script src="js/dash.js"></script>
 <script src="js/play.js"></script>
+<script src="js/final.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/main.js"></script>
 </body>

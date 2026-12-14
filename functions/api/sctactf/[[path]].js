@@ -61,7 +61,7 @@ const LOOKUP_CODE = /^[A-Z0-9]{4,12}$/;
  * sctactf/schema.sql describes the same shape for people; scripts-ci/check-sctactf-api.mjs
  * keeps the two identical. To change the shape: add to SCHEMA or COLUMNS, raise
  * SCHEMA_VERSION, and mirror it in schema.sql. */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 // Tables as they first shipped. Later columns are in COLUMNS, so that a table made by an
 // older release and a table made today end up the same.
 const SCHEMA = [
@@ -84,6 +84,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS answers (team_id TEXT NOT NULL, challenge_id TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', comment TEXT NOT NULL DEFAULT '', decided_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (team_id, challenge_id))",
   "CREATE TABLE IF NOT EXISTS adjustments (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id TEXT NOT NULL, points INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS presence (device TEXT PRIMARY KEY, kind TEXT NOT NULL, owner TEXT NOT NULL, seen INTEGER NOT NULL)",
 ];
 // Columns added after a table first shipped: [the version that added it, table, column, definition].
 const COLUMNS = [
@@ -102,6 +103,9 @@ const COLUMNS = [
   [4, "challenges", "min_points", "INTEGER NOT NULL DEFAULT 0"],
   [4, "solves", "bonus", "INTEGER NOT NULL DEFAULT 0"],
   [5, "challenges", "review", "INTEGER NOT NULL DEFAULT 0"],
+  // A running count of a team's wrong flag submissions, for the accuracy figure on its own
+  // score card. It only ever goes up, and a correct guess never touches it.
+  [6, "teams", "wrong", "INTEGER NOT NULL DEFAULT 0"],
 ];
 const DEFAULT_EVENT = { name: "South CTA CTF", subtitle: "", open: 1, renames: 1, freeze: 0, frozenAt: 0, startsAt: 0, endsAt: 0, firstBlood: 0 };
 // The revision: a counter that goes up with every write that changes what anyone sees.
@@ -109,6 +113,23 @@ const DEFAULT_EVENT = { name: "South CTA CTF", subtitle: "", open: 1, renames: 1
 // What is cached is this file's own data. Raise this when its shape changes, so a new
 // release never reads an entry an older one wrote.
 const CACHE_SHAPE = 3;
+// Who is online. A browser that has a team or dashboard code open says so as it polls, at
+// most once per PRESENCE_EVERY, and counts as online for ONLINE_MS after that. A page in a
+// background tab still checks in about once a minute (main.js), so a student working in
+// another tab is still counted. Nothing here touches the board, so it never forces a rebuild.
+const PRESENCE_EVERY = 30 * 1000;
+const ONLINE_MS = 150 * 1000;
+const DEVICE_ID = /^[A-Za-z0-9]{16,40}$/;
+// It rides in the same round trip as the code check, and writes nothing for a code that
+// matches nobody or a browser that checked in less than PRESENCE_EVERY ago.
+const presenceSql = (kind, table) =>
+  `INSERT INTO presence (device, kind, owner, seen) SELECT ?1, '${kind}', id, ?2 FROM ${table} WHERE code = ?3 ` +
+  "ON CONFLICT(device) DO UPDATE SET kind = excluded.kind, owner = excluded.owner, seen = excluded.seen " +
+  `WHERE presence.seen < ?2 - ${PRESENCE_EVERY} OR presence.owner <> excluded.owner`;
+const PRESENCE_TEAM = presenceSql("team", "teams");
+const PRESENCE_DASH = presenceSql("dashboard", "dashboards");
+// Ending the event takes two different admins: one asks, another confirms within this long.
+const END_ASK_MS = 10 * 60 * 1000;
 const BUMP_SQL = "INSERT INTO config (k, v) VALUES ('rev', '2') ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT)";
 
 let schemaReady = null;   // one promise per isolate
@@ -230,6 +251,7 @@ async function readConfig(db) {
 }
 
 function submissionsClosed(config, now) {
+  if (config.ended) return "The event has ended.";
   if (!config.open) return "Submissions are closed.";
   if (config.startsAt && now < config.startsAt) return "The event has not started yet.";
   if (config.endsAt && now > config.endsAt) return "The event has ended.";
@@ -812,8 +834,13 @@ async function teamPrivate(db, state, teamId) {
 }
 
 /** Everything, for the Admin tab: codes, flags, hidden challenges, hints, wrong guesses. */
+/** Who an admin is, for the two-admin end of the event. The owner (ADMIN_KEY) has no row. */
+const adminKey = (who) => (who.root ? "owner" : String(who.id));
+const adminName = (who) => (who.root ? "Owner" : String(who.name || "An admin"));
+
 async function adminState(db, who) {
-  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR] = await db.batch([
+  const now = Date.now();
+  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR, onlineR, askR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT id, name, code FROM teams ORDER BY created_at ASC"),
     db.prepare("SELECT id, name, code FROM dashboards ORDER BY created_at ASC"),
@@ -828,7 +855,16 @@ async function adminState(db, who) {
     // Waiting ones first, oldest first among them: that is the order to mark them in.
     db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, body, at, status, comment, decided_at AS decidedAt FROM answers ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, CASE status WHEN 'pending' THEN at ELSE -decided_at END LIMIT 300"),
     db.prepare("SELECT id, team_id AS teamId, points, reason, at FROM adjustments ORDER BY id DESC"),
+    db.prepare("SELECT kind, owner, COUNT(*) AS n FROM presence WHERE seen > ? GROUP BY kind, owner").bind(now - ONLINE_MS),
+    db.prepare("SELECT v FROM config WHERE k = 'endask'"),
   ]);
+
+  // How many browsers have each team's and each dashboard's code open right now.
+  const online = { team: {}, dashboard: {} };
+  for (const r of onlineR.results) if (online[r.kind]) online[r.kind][r.owner] = Number(r.n) || 0;
+  // A request to end the event that waits for a second admin. Expired ones are not shown.
+  const ask = parseJson(askR.results.length ? askR.results[0].v : "", null);
+  const endReq = ask && ask.exp > now ? { name: String(ask.name || ""), at: ask.at, exp: ask.exp, mine: ask.by === adminKey(who) } : null;
 
   const chalById = new Map(chalR.results.map((c) => [c.id, c]));
   const hintsOf = new Map(), filesOf = new Map();
@@ -850,7 +886,9 @@ async function adminState(db, who) {
     adjustments: adjR.results,
     attempts: attemptsR.results,
     notes: notesR.results,
-    now: Date.now(),
+    online,
+    endReq,
+    now,
   };
 }
 
@@ -1035,9 +1073,15 @@ export async function onRequest(context) {
     const wantDash = lookup && kinds.includes("dashboard");
     const wantAdmin = ADMIN_CODE.test(norm) && kinds.includes("admin") && Boolean(env.ADMIN_KEY);
     const stmts = [db.prepare("SELECT v FROM config WHERE k = 'secret'"), db.prepare("SELECT v FROM config WHERE k = 'rev'")];
-    if (wantTeam) stmts.push(db.prepare("SELECT id, name FROM teams WHERE code = ?").bind(norm));
+    if (wantTeam) stmts.push(db.prepare("SELECT id, name, wrong FROM teams WHERE code = ?").bind(norm));
     if (wantDash) stmts.push(db.prepare("SELECT id, name FROM dashboards WHERE code = ?").bind(norm));
     if (wantAdmin) stmts.push(db.prepare("SELECT id, name, super FROM admins WHERE code = ?").bind(norm));
+    // "This browser is online", in the same round trip. Last, so the lookups above keep their places.
+    const device = str(request.headers.get("x-device"), 64);
+    if (DEVICE_ID.test(device)) {
+      if (wantTeam) stmts.push(db.prepare(PRESENCE_TEAM).bind(device, Date.now(), norm));
+      if (wantDash) stmts.push(db.prepare(PRESENCE_DASH).bind(device, Date.now(), norm));
+    }
     const out = await db.batch(stmts);
 
     const secret = String(out[0].results[0]?.v || "");
@@ -1050,7 +1094,8 @@ export async function onRequest(context) {
     }
     if (wantTeam) {
       const t = out[at++].results[0];
-      if (t && !who) who = { kind: "team", id: t.id, name: t.name, code: norm };
+      // wrong: the team's running count of wrong flags, for the accuracy on its score card.
+      if (t && !who) who = { kind: "team", id: t.id, name: t.name, code: norm, wrong: Number(t.wrong) || 0 };
     }
     if (wantDash) {
       const d = out[at++].results[0];
@@ -1200,7 +1245,9 @@ export async function onRequest(context) {
     const have = new Set(priv.mine.map((s) => s.chalId));
     const challenges = pub.challenges.map((c) =>
       c.requires && state.gated[c.id] && (have.has(c.requires) || have.has(c.id)) ? { ...c, ...state.gated[c.id], open: 1 } : c);
-    const view = { me: { kind: "team", id: who.id, name: who.name }, ...pub, challenges, mine: priv.mine };
+    // The team's wrong-guess count, for its accuracy, comes from the code check, not from the
+    // cached per-team part, so it is always current without a wrong guess rebuilding anything.
+    const view = { me: { kind: "team", id: who.id, name: who.name }, ...pub, challenges, mine: priv.mine, myWrong: Number(who.wrong) || 0 };
     if (priv.hints) { view.myHints = priv.hints; view.mySpent = priv.spent; }
     if (priv.attempts) view.myAttempts = priv.attempts;
     if (priv.answers) view.myAnswers = priv.answers;
@@ -1361,17 +1408,21 @@ export async function onRequest(context) {
       if (!slot.meta || !slot.meta.changes) {
         return bad("Too many wrong guesses on this one. Wait a minute and think it through.", 429);
       }
-      // Where guesses are limited, a guess changes what the team's own screens show.
-      if (cap > 0) await bump().run();
-
       // The flag never leaves the server; only a yes or no does.
       if (!flagMatches(chal, guess)) {
-        const reply = { ok: false, reason: "Not the flag. Try again." };
+        const reply = { ok: false, reason: "Not the flag. Try again.", wrong: true };
         if (cap > 0) {
           const used = await db.prepare("SELECT COUNT(*) AS n FROM attempts WHERE team_id = ? AND challenge_id = ?").bind(team.id, chal.id).first();
           reply.left = Math.max(0, cap - (used?.n || 0));
           reply.reason = reply.left ? `Not the flag. ${reply.left} ${reply.left === 1 ? "guess" : "guesses"} left.` : "Not the flag. That was your last guess on this one.";
         }
+        // Count the wrong guess for the team's accuracy figure. Its own screen updates at once
+        // from this reply (reply.wrong), so no revision bump is needed and the shared board
+        // cache stays warm. Where guesses are limited, the attempts count on its screen also
+        // changed, so there we do raise the revision, as before.
+        const writes = [db.prepare("UPDATE teams SET wrong = wrong + 1 WHERE id = ?").bind(team.id)];
+        if (cap > 0) writes.push(bump());
+        await db.batch(writes);
         return json(reply);
       }
 
@@ -1476,6 +1527,8 @@ export async function onRequest(context) {
         endsAt: Math.max(0, num(body.endsAt, 0)),
         firstBlood: has("firstBlood") ? whole(body.firstBlood, 1000) : prev.firstBlood || 0,
       };
+      // Ending the event is its own two-admin step (admin/end/*), never a side effect of saving.
+      if (prev.ended) Object.assign(next, { ended: 1, endedAt: prev.endedAt || 0, endedBy: prev.endedBy || [], endPrev: prev.endPrev || null });
       await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
         .bind(JSON.stringify(next)).run();
       return json({ ok: true, config: next });
@@ -1524,6 +1577,7 @@ export async function onRequest(context) {
           stmts.push(db.prepare("DELETE FROM answers WHERE team_id = ?").bind(id));
           stmts.push(db.prepare("DELETE FROM adjustments WHERE team_id = ?").bind(id));
         }
+        if (kind !== "admin") stmts.push(db.prepare("DELETE FROM presence WHERE owner = ?").bind(id));
         stmts.push(db.prepare(`DELETE FROM ${table} WHERE id = ?`).bind(id));
         await db.batch(stmts);
         return json({ ok: true });
@@ -1550,7 +1604,10 @@ export async function onRequest(context) {
       } else {
         code = await freeCode(kind);
       }
-      await db.prepare(`UPDATE ${table} SET code = ? WHERE id = ?`).bind(code, id).run();
+      // Every browser on the old code is signed out on its next poll, so it is not online any more.
+      const writes = [db.prepare(`UPDATE ${table} SET code = ? WHERE id = ?`).bind(code, id)];
+      if (kind !== "admin" && code !== exists.code) writes.push(db.prepare("DELETE FROM presence WHERE owner = ?").bind(id));
+      await db.batch(writes);
       return json({ ok: true, code });
     }
 
@@ -1809,6 +1866,91 @@ export async function onRequest(context) {
       return json({ ok: true, added: plan.filter((p) => p.isNew).length, updated: plan.filter((p) => !p.isNew).length });
     }
 
+    // The clock, from the event console: start now, or move the end by some minutes.
+    if (route === "admin/time" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const prev = await readConfig(db), now = Date.now();
+      const next = { ...prev };
+      if (body.op === "start") {
+        if (!(prev.startsAt && prev.startsAt > now)) return bad("The event has already started.", 409);
+        next.startsAt = now;
+      } else if (body.op === "shift") {
+        const minutes = Math.round(num(body.minutes, 0));
+        if (!minutes || Math.abs(minutes) > 24 * 60) return bad("Give a number of minutes, up to a day either way.");
+        if (minutes > 0) {
+          // Time added to a clock that already ran out counts from now, not from the old end.
+          next.endsAt = Math.max(prev.endsAt || 0, now) + minutes * 60000;
+        } else {
+          if (!prev.endsAt) return bad("There is no end time to take minutes from. Set one first.");
+          next.endsAt = Math.max(now, prev.endsAt + minutes * 60000);
+        }
+      } else {
+        return bad("Start, or shift by some minutes?");
+      }
+      await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
+        .bind(JSON.stringify(next)).run();
+      return json({ ok: true, config: next });
+    }
+
+    /* Ending the event. It cannot be done by one admin alone: one asks, a DIFFERENT admin
+     * confirms within END_ASK_MS, and both have to type END. Once ended, submissions close,
+     * any freeze is lifted so the true final standings show, and every team and dashboard
+     * screen turns into the final podium. An admin can undo it if it was a mistake. */
+    if (route.startsWith("admin/end/") && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const op = route.slice("admin/end/".length), now = Date.now();
+      const me = adminKey(a.who), myName = adminName(a.who);
+      const [cfgRow, askRow] = await db.batch([
+        db.prepare("SELECT v FROM config WHERE k = 'event'"),
+        db.prepare("SELECT v FROM config WHERE k = 'endask'"),
+      ]);
+      const prev = parseEvent(cfgRow.results.length ? cfgRow.results[0].v : "");
+      const found = parseJson(askRow.results.length ? askRow.results[0].v : "", null);
+      const ask = found && found.exp > now ? found : null;
+      const typed = str(body.confirm, 20).toUpperCase();
+      const putEvent = (cfg) => db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(cfg));
+      const dropAsk = () => db.prepare("DELETE FROM config WHERE k = 'endask'");
+
+      if (op === "request") {
+        if (prev.ended) return bad("The event has already ended.", 409);
+        if (typed !== "END") return bad("Type END to ask.");
+        if (ask && ask.by !== me) return bad(`${ask.name} already asked. Confirm it below instead.`, 409);
+        const mine = { by: me, name: myName, at: now, exp: now + END_ASK_MS };
+        await db.prepare("INSERT INTO config (k, v) VALUES ('endask', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(mine)).run();
+        return json({ ok: true, endReq: { name: mine.name, at: mine.at, exp: mine.exp, mine: true } });
+      }
+      if (op === "cancel") {
+        await dropAsk().run();
+        return json({ ok: true });
+      }
+      if (op === "confirm") {
+        if (prev.ended) return bad("The event has already ended.", 409);
+        if (!ask) return bad("Nobody has asked to end the event, or the request ran out. Ask again.", 409);
+        if (ask.by === me) return bad("A different admin has to confirm. You are the one who asked.", 403);
+        if (typed !== "END") return bad("Type END to confirm.");
+        const next = {
+          ...prev,
+          ended: 1, endedAt: now, endedBy: [ask.name, myName],
+          endPrev: { open: prev.open ? 1 : 0, freeze: prev.freeze ? 1 : 0, frozenAt: prev.frozenAt || 0 },
+          open: 0, freeze: 0, frozenAt: 0,
+        };
+        await db.batch([putEvent(next), dropAsk()]);
+        return json({ ok: true, config: next });
+      }
+      if (op === "undo") {
+        if (!prev.ended) return bad("The event has not ended.", 409);
+        if (typed !== "REOPEN") return bad("Type REOPEN to undo the end.");
+        const was = prev.endPrev || {};
+        const next = { ...prev, open: was.open ? 1 : 0, freeze: was.freeze ? 1 : 0, frozenAt: was.freeze ? was.frozenAt || now : 0 };
+        delete next.ended; delete next.endedAt; delete next.endedBy; delete next.endPrev;
+        await db.batch([putEvent(next), dropAsk()]);
+        return json({ ok: true, config: next });
+      }
+      return bad("No such step.", 404);
+    }
+
     // A short message from the organiser that every team and dashboard shows.
     if (route === "admin/note/add" && method === "POST") {
       const a = await asAdmin();
@@ -1946,6 +2088,7 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM hint_unlocks"),
         db.prepare("DELETE FROM answers"),
         db.prepare("DELETE FROM adjustments"),
+        db.prepare("UPDATE teams SET wrong = 0"),
       ]);
       return json({ ok: true });
     }

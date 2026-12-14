@@ -1,0 +1,180 @@
+/* SCTA CTF · final.css: the end of the event, the final podium (final.js).
+
+   Once two admins end the event, every team and dashboard screen is this one page. First
+   place stands in the middle on the tallest block, lit lime; second on the left in bone;
+   third on the right in dimmer bone: the medal colors the board already uses (--gold,
+   --silver, --bronze in base.css). The blocks rise one after another, third first, and
+   everyone else is listed underneath. The organizer sees the same podium on top of the
+   Scoreboard tab. */
+
+.final{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--s5);
+  padding:clamp(24px,4vw,56px) 0 var(--s7);text-align:center;overflow:hidden;
+}
+.final[hidden]{display:none}
+body.dash.final main.wrap{max-width:var(--wrap);padding:0 var(--gutter)}
+body.dash.final .final{min-height:100vh;justify-content:center}
+
+/* A soft lime glow behind the podium. Sized by the view, never by the screen, so it can
+   never make a phone's page wider than the phone. */
+.final::before{
+  content:"";position:absolute;left:0;right:0;top:38%;height:620px;transform:translateY(-50%);
+  background:radial-gradient(closest-side,hsl(var(--signal) / .10),transparent 70%);pointer-events:none;
+}
+/* The rack drawing behind the dashboard steps aside for the podium. */
+body.final #rackHost{display:none}
+.fin-head{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--s3)}
+.fin-kicker{font-size:clamp(10px,1vw,14px)}
+.fin-title{
+  margin:0;font:600 clamp(34px,6vw,84px)/1 var(--font-display);letter-spacing:-.04em;color:var(--ink);
+  outline:none;overflow-wrap:anywhere;
+}
+.fin-sub{margin:0;font-size:clamp(12px,1vw,15px);color:var(--ink-3);letter-spacing:.04em}
+
+.fin-you{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:var(--s3) var(--s5);border:1px solid var(--line);border-radius:var(--r);background:var(--bg-raised);
+}
+.fin-you.is-top{border-color:hsl(var(--signal) / .5);box-shadow:0 0 30px hsl(var(--signal) / .1)}
+.fin-you-k{font:500 var(--fs-micro)/1 var(--font-mono);letter-spacing:.28em;text-transform:uppercase;color:var(--ink-3)}
+.fin-you-line{font:400 clamp(15px,1.6vw,20px)/1.4 var(--font-display);color:var(--ink-2)}
+.fin-you-line strong{color:var(--ink);font-weight:600}
+.fin-you .fin-you-rk{color:hsl(var(--signal))}
+
+/* ---------------- the podium ---------------- */
+.pod{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:var(--s6)}
+.pod-stage{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;
+  width:min(100%,980px);gap:clamp(8px,1.4vw,20px);
+}
+/* In the markup the places come 1, 2, 3; on screen they stand 2, 1, 3. */
+.pod-col.p2{grid-column:1;grid-row:1}
+.pod-col.p1{grid-column:2;grid-row:1}
+.pod-col.p3{grid-column:3;grid-row:1}
+.pod-col{
+  --c:var(--bronze);
+  display:flex;flex-direction:column;align-items:stretch;min-width:0;
+}
+.pod-col.p1{--c:var(--gold)}
+.pod-col.p2{--c:var(--silver)}
+.pod-col.is-empty{visibility:hidden}
+
+.pod-who{
+  display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 var(--s2) var(--s4);min-width:0;
+  opacity:0;transform:translateY(14px);animation:pod-in .7s var(--ease) forwards;
+}
+.pod-crown{display:flex;gap:6px;margin-bottom:var(--s2)}
+.pod-crown .led{width:8px;height:8px;animation:led-blink 1.4s ease-in-out infinite}
+.pod-crown .led:nth-child(2){width:11px;height:11px;animation-delay:.2s}
+.pod-crown .led:nth-child(3){animation-delay:.4s}
+.pod-name{
+  display:flex;align-items:center;justify-content:center;gap:var(--s2);max-width:100%;
+  font:600 clamp(16px,2.2vw,30px)/1.15 var(--font-display);letter-spacing:-.02em;color:var(--ink);
+}
+.pod-name > span:last-child{overflow-wrap:anywhere}
+.pod-col.p1 .pod-name{font-size:clamp(19px,2.8vw,38px)}
+.pod-swatch{flex:none;width:4px;height:1em;border-radius:1px}
+.pod-pts{display:flex;align-items:baseline;gap:6px}
+.pod-pts-n{font:600 clamp(22px,3vw,44px)/1 var(--font-display);letter-spacing:-.03em;color:var(--c);font-variant-numeric:tabular-nums}
+.pod-col.p1 .pod-pts-n{font-size:clamp(28px,4vw,60px);text-shadow:0 0 24px hsl(var(--signal) / .45)}
+.pod-pts-u{font:500 var(--fs-micro)/1 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3)}
+.pod-meta{font-size:var(--fs-sm);color:var(--ink-3)}
+.pod-you{
+  margin-top:2px;padding:3px 9px;border:1px solid hsl(var(--signal) / .5);border-radius:999px;
+  font:500 var(--fs-micro)/1.2 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:hsl(var(--signal));
+}
+
+.pod-block{
+  position:relative;display:flex;align-items:flex-start;justify-content:center;
+  padding-top:clamp(10px,1.4vw,20px);
+  border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-bottom:0;border-radius:var(--r) var(--r) 0 0;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 16%,transparent),color-mix(in srgb,var(--c) 3%,transparent) 80%);
+  transform-origin:bottom;transform:scaleY(0);animation:pod-rise .9s var(--ease) forwards;
+}
+/* A lit edge along the top of each block. */
+.pod-block::before{
+  content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:3px;border-radius:var(--r) var(--r) 0 0;
+  background:var(--c);box-shadow:0 0 14px color-mix(in srgb,var(--c) 70%,transparent);
+}
+.pod-col.p1 .pod-block{height:clamp(150px,22vw,260px)}
+.pod-col.p2 .pod-block{height:clamp(110px,16vw,190px)}
+.pod-col.p3 .pod-block{height:clamp(80px,11vw,135px)}
+.pod-rank{
+  font:700 clamp(30px,4.6vw,64px)/1 var(--font-techno);letter-spacing:-.02em;
+  color:var(--c);opacity:.9;
+}
+.pod-col.p1 .pod-rank{text-shadow:0 0 30px hsl(var(--signal) / .5)}
+.pod-col.is-you .pod-block{box-shadow:inset 0 0 0 1px hsl(var(--signal) / .5)}
+
+/* Third rises first, then second, then the winner. */
+.pod-col.p3 .pod-block{animation-delay:.15s}
+.pod-col.p2 .pod-block{animation-delay:.55s}
+.pod-col.p1 .pod-block{animation-delay:.95s}
+.pod-col.p3 .pod-who{animation-delay:.75s}
+.pod-col.p2 .pod-who{animation-delay:1.15s}
+.pod-col.p1 .pod-who{animation-delay:1.6s}
+@keyframes pod-rise{to{transform:scaleY(1)}}
+@keyframes pod-in{to{opacity:1;transform:none}}
+
+/* The ground line under the three blocks. */
+.pod-stage{position:relative;padding-bottom:0}
+.pod-stage::after{
+  content:"";position:absolute;left:-4%;right:-4%;bottom:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--line) 15%,var(--line) 85%,transparent);
+}
+
+/* Everyone after third. */
+.pod-rest{
+  width:min(100%,720px);margin:0;padding:0;list-style:none;text-align:left;
+  border:1px solid var(--line);border-radius:var(--r);background:var(--bg-raised);overflow:hidden;
+}
+.pod-row{
+  display:grid;grid-template-columns:56px minmax(0,1fr) auto 72px;align-items:center;gap:var(--s3);
+  padding:var(--s3) var(--s4);border-top:1px solid var(--line-soft);
+  opacity:0;animation:pod-in .5s var(--ease) forwards;animation-delay:calc(2s + var(--i, 0) * 80ms);
+}
+.pod-row:first-child{border-top:0}
+.pod-row.is-you{background:hsl(var(--signal) / .06);box-shadow:inset 2px 0 0 hsl(var(--signal))}
+.pod-row-rk{font:600 var(--fs-body)/1 var(--font-mono);color:var(--ink-3)}
+.pod-row-nm{display:flex;align-items:center;gap:var(--s2);min-width:0;font:500 var(--fs-name)/1.3 var(--font-display);color:var(--ink)}
+.pod-row-nm > span:last-child{overflow-wrap:anywhere}
+.pod-row-sv{font-size:var(--fs-sm);color:var(--ink-3);white-space:nowrap}
+.pod-row-pt{text-align:right;font:600 var(--fs-name)/1 var(--font-mono);color:var(--ink)}
+
+.fin-thanks{position:relative;margin:0;font-size:var(--fs-sm);color:var(--ink-3);letter-spacing:.04em}
+.fin-tools{position:relative;display:flex;gap:var(--s2)}
+
+/* Sparks: a short fall of lit pieces over the podium, once (final.js leaves them out for
+   anyone who asked for less motion). */
+.fin-sparks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fin-spark{
+  position:absolute;top:-12px;width:6px;height:10px;border-radius:1px;opacity:0;
+  animation:fin-fall var(--d,3s) cubic-bezier(.2,.6,.4,1) var(--w,.5s) forwards;
+}
+@keyframes fin-fall{
+  0%{opacity:0;transform:translate(0,0) rotate(0)}
+  10%{opacity:1}
+  100%{opacity:0;transform:translate(var(--x,0),88vh) rotate(var(--r,360deg))}
+}
+
+/* The organizer's copy, on top of the Scoreboard tab. */
+.fin-card .pod{padding:var(--s6) var(--s4) var(--s5)}
+.fin-card .pod-stage{width:min(100%,860px)}
+.fin-card .pod-name,.fin-card .pod-col.p1 .pod-name{font-size:clamp(16px,1.9vw,26px)}
+
+/* A dashboard on a wall gets everything a size up. */
+body.dash.final .pod-stage{width:min(100%,1300px)}
+body.dash.final .pod-rest{width:min(100%,1000px)}
+body.dash.final .pod-row{font-size:1.15em;padding:var(--s4) var(--s5)}
+
+@media (max-width:639px){
+  .pod-stage{gap:6px}
+  .pod-who{padding-inline:0}
+  .pod-meta{display:none}
+  .pod-row{grid-template-columns:44px minmax(0,1fr) 60px}
+  .pod-row-sv{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .pod-block,.pod-who,.pod-row{animation:none;transform:none;opacity:1}
+  .pod-crown .led{animation:none}
+}

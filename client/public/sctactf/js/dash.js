@@ -88,13 +88,12 @@ function dashStateKey(){
   return [S.loaded ? 1 : 0, S.lastError ? 1 : 0, eventState().k, S.config.freeze ? 1 : 0, S.config.frozenAt || 0, S.config.endsAt || 0,
           S.config.startsAt || 0, n ? n.id : 0].join(":");
 }
-/* The organiser's newest note, while it is news. A note is something said to the room
-   ("five minutes left"), so the wall shows it for a quarter of an hour and then lets it
-   go; teams can still read it on their own screens. Deleting it takes it down at once. */
-var DASH_NOTE_MS = 15 * 60000;
+/* The organizer's newest note. It pops up large over the whole wall when it is posted
+   (see flashAnnounce in core.js), then stays pinned here at the top until a newer note
+   replaces it or the organizer deletes it. */
 function dashNoteNow(){
   var n = S.loaded && S.notes && S.notes[0];
-  return n && serverNow() - (n.at || 0) < DASH_NOTE_MS ? n : null;
+  return n || null;
 }
 /* Frozen, ended, closed or offline, said in words under the event name. */
 function dashNotice(){
@@ -118,6 +117,10 @@ function dashNotice(){
   el.textContent = text;
   el.className = "banner" + (bad ? " bad" : "");
   el.hidden = !text;
+  // FROZEN, large enough to read from the back of the room, beside the clock.
+  var fz = $("dashFrozen"), on = !!(S.loaded && frozen && !S.lastError);
+  fz.hidden = !on;
+  if(on) $("dashFrozenText").textContent = "Frozen" + (S.config.frozenAt ? " · " + fmtTime(S.config.frozenAt) : "");
   // The note has its own line, so it is never lost behind "the board is frozen".
   var note = dashNoteNow(), ne = $("dashNote");
   ne.textContent = "";
