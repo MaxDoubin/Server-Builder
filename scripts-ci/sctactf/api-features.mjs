@@ -1017,7 +1017,7 @@ await admin("admin/team/delete", { id: tmp.id });
 ok("deleting a team removes its hint unlocks", (await sql(`SELECT COUNT(*) AS n FROM hint_unlocks WHERE team_id = '${tmp.id}'`))[0].n === 0);
 
 await call("POST", "hint", { body: { code: E.code, hintId: (await adminGet("admin/state")).d.challenges.find((c) => c.id === cDel2).hints[0].id } });
-await admin("admin/reset");
+await admin("admin/reset", { confirm: "RESET", master: ADMIN });
 const after = await sql("SELECT (SELECT COUNT(*) FROM solves) AS s, (SELECT COUNT(*) FROM attempts) AS a, (SELECT COUNT(*) FROM hint_unlocks) AS u, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM hints) AS h, (SELECT COUNT(*) FROM teams) AS t");
 ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints and teams", after[0].s === 0 && after[0].a === 0 && after[0].u === 0 && after[0].c > 5 && after[0].h > 0 && after[0].t === 5, after);
 
@@ -1123,10 +1123,37 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("undo reopens it the way it was before the end", r.d.ok && !r.d.config.ended && r.d.config.freeze === 1 && r.d.config.open === 1, r.d);
   ok("after undo, teams are back to playing", !(await state(tA.code)).config.ended);
 
-  // A reset clears the wrong counts with the scores.
+  // The master key: a super admin can end it alone, and only a super admin with it can reset.
+  const boss = (await admin("admin/admin/add", { name: "Boss", super: true })).d.admin;
+  const asBoss = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": boss.code } });
+  const guesser = (await admin("admin/admin/add", { name: "Guesser", super: true })).d.admin;
+  const asGuesser = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": guesser.code } });
+  await admin("admin/note/add", { body: "a note to be wiped" });
+  ok("an ordinary admin cannot end it alone, even with the key", (await asSecond("admin/end/force", { confirm: "END", master: ADMIN })).status === 403);
+  ok("a super admin needs END typed", (await asBoss("admin/end/force", { confirm: "", master: ADMIN })).status === 400);
+  r = await asBoss("admin/end/force", { confirm: "END", master: "not the key" });
+  ok("a wrong master key is refused", r.status === 403 && /not the master key/.test(r.d.reason), r.d);
+  ok("a refused try changes nothing", !(await cfgNow()).ended);
+  r = await asBoss("admin/end/force", { confirm: "END", master: ADMIN });
+  ok("a super admin with the master key ends it alone", r.d.ok && r.d.config.ended === 1 && r.d.config.open === 0, r.d);
+  ok("it says who ended it, and how", JSON.stringify(r.d.config.endedBy) === JSON.stringify(["Boss (master key)"]), r.d.config.endedBy);
+  ok("every team sees the end", (await state(tA.code)).config.ended === 1);
+  for (let i = 0; i < 5; i++) await asGuesser("admin/reset", { confirm: "RESET", master: "guess" + i });
+  r = await asGuesser("admin/reset", { confirm: "RESET", master: ADMIN });
+  ok("after five wrong master keys even the right one waits", r.status === 429, r.status);
+  ok("an ordinary admin cannot reset any more", (await asSecond("admin/reset", { confirm: "RESET", master: ADMIN })).status === 403);
+  ok("a reset needs RESET typed", (await asBoss("admin/reset", { master: ADMIN })).status === 400);
+  ok("a reset needs the master key", (await asBoss("admin/reset", { confirm: "RESET" })).status === 403);
+  const before = await sql("SELECT (SELECT COUNT(*) FROM teams) AS t, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM dashboards) AS d, (SELECT COUNT(*) FROM admins) AS a");
+  r = await asBoss("admin/reset", { confirm: "reset", master: ADMIN });
+  ok("a super admin with the master key resets the event", r.d.ok, r.d);
+  const left = await sql("SELECT (SELECT COUNT(*) FROM solves) AS s, (SELECT COUNT(*) FROM attempts) AS at, (SELECT COUNT(*) FROM notes) AS n, (SELECT SUM(wrong) FROM teams) AS w, (SELECT COUNT(*) FROM teams) AS t, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM dashboards) AS d, (SELECT COUNT(*) FROM admins) AS a");
+  ok("it clears solves, guesses, announcements and wrong counts", left[0].s === 0 && left[0].at === 0 && left[0].n === 0 && !left[0].w, left);
+  ok("it keeps teams, challenges, dashboards and admins", left[0].t === before[0].t && left[0].c === before[0].c && left[0].d === before[0].d && left[0].a === before[0].a, { before, left });
+  const fresh = await cfgNow();
+  ok("it un-ends the event and opens it again, unfrozen", !fresh.ended && fresh.open === 1 && fresh.freeze === 0, fresh);
+  ok("teams are back to playing", !(await state(tA.code)).config.ended && (await state(tA.code)).myWrong === 0);
   await admin("admin/config", { ...CONFIG, startsAt: 0 });
-  await admin("admin/reset");
-  ok("a reset clears every team's wrong count too", (await state(tA.code)).myWrong === 0);
 }
 
 // ================= one more look for leaks, with everything in play =================

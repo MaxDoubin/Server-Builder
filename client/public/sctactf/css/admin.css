@@ -680,3 +680,21 @@ button.hold:focus-visible{outline:2px solid hsl(var(--danger));outline-offset:2p
   button.hold{width:100%}
   .end-go{flex:1 1 100%}
 }
+
+/* ---------------- the master key ----------------
+   Only for a super admin: end the event alone, or reset it. A dashed red edge sets it apart
+   from the two-admin steps above it. The key box is a password box and empties after every try. */
+.end-master{
+  margin:0 var(--pad) var(--pad);padding:var(--s3) var(--s4);
+  border:1px dashed hsl(var(--danger) / .5);border-radius:var(--r);background:hsl(var(--danger) / .03);
+}
+.end-master[hidden]{display:none}
+.end-master-head{display:flex;flex-direction:column;gap:2px;margin-bottom:var(--s3)}
+.end-master-head b{font:500 var(--fs-name)/1.3 var(--font-display);color:var(--ink)}
+.end-master-row,.adm-danger .dz-act{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
+.end-master-row input[type="password"],.adm-danger input[type="password"]{flex:1 1 200px;min-width:0;max-width:320px;font-family:var(--font-mono)}
+#endMasterType,#resetType{width:110px;font-family:var(--font-mono);letter-spacing:.24em;text-transform:uppercase}
+.end-master .msg{display:block;margin-top:var(--s2)}
+.adm-danger .dz-act[hidden]{display:none}
+.adm-danger .dz-only{color:var(--ink-2)}
+.adm-danger .dz-only[hidden]{display:none}

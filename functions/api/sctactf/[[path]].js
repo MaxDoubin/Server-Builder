@@ -25,7 +25,11 @@ const CACHE_SECONDS = 120;    // how long a cached board may be reused at most; 
 // without any visible delay.
 const WRONG_PER_MINUTE = 5;   // wrong flags, per team per challenge
 const FAIL_WINDOW_MS = 10 * 60_000;
-const FAIL_LIMIT = 100;       // wrong codes per network per window; a class shares one IP, so this is generous
+const FAIL_LIMIT = 100;
+// The master key (the owner's ADMIN_KEY), typed by a super admin to end the event alone or to
+// reset it. Wrong tries are counted per admin, so a leaked super admin code cannot be used to
+// guess it: this many per FAIL_WINDOW_MS, then it waits.
+const MASTER_TRIES = 5;       // wrong codes per network per window; a class shares one IP, so this is generous
 const MAX_BODY = 16 * 1024;
 const MAX_BODY_CHALLENGE = 96 * 1024;   // a long description, its answers, hints and links
 const MAX_BODY_IMPORT = 1_450_000;      // a whole event's challenges in one file
@@ -838,6 +842,17 @@ async function teamPrivate(db, state, teamId) {
 const adminKey = (who) => (who.root ? "owner" : String(who.id));
 const adminName = (who) => (who.root ? "Owner" : String(who.name || "An admin"));
 
+/** The event as it is once ended: closed, freeze lifted for the true final standings, and
+ * what it was before kept so the end can be undone. */
+function endedConfig(prev, now, endedBy) {
+  return {
+    ...prev,
+    ended: 1, endedAt: now, endedBy,
+    endPrev: { open: prev.open ? 1 : 0, freeze: prev.freeze ? 1 : 0, frozenAt: prev.frozenAt || 0 },
+    open: 0, freeze: 0, frozenAt: 0,
+  };
+}
+
 async function adminState(db, who) {
   const now = Date.now();
   const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR, onlineR, askR] = await db.batch([
@@ -1161,6 +1176,20 @@ export async function onRequest(context) {
     if (!env.ADMIN_KEY) return { deny: invalid(["admin"]) };
     return resolveCode(request.headers.get("x-admin-key") || "", ["admin"]);
   };
+
+  /** A super admin proving it is really them, with the master key. Returns a refusal, or null. */
+  async function needMaster(who, typed) {
+    if (!who.super) return bad("Only a super admin can do this, with the master key.", 403);
+    if (!env.ADMIN_KEY) return bad("No master key is set on this project.", 503);
+    const given = str(typed, 200);
+    if (!given) return bad("Type the master key.", 403);   // a blank box is not a guess
+    const key = "master:" + adminKey(who), now = Date.now();
+    const tries = await db.prepare("SELECT COUNT(*) AS n FROM entry_failures WHERE ip = ? AND at > ?").bind(key, now - FAIL_WINDOW_MS).first();
+    if ((Number(tries?.n) || 0) >= MASTER_TRIES) return bad("Too many wrong master keys. Wait ten minutes and try again.", 429);
+    if (timingSafeEqual(given, env.ADMIN_KEY)) return null;
+    await db.prepare("INSERT INTO entry_failures (ip, at) VALUES (?, ?)").bind(key, now).run();
+    return bad("That is not the master key.", 403);
+  }
 
   /** A code someone wants to assign. Unique across teams, dashboards and admins, and never the ADMIN_KEY. */
   async function checkCustomCode(code, kind) {
@@ -1930,12 +1959,17 @@ export async function onRequest(context) {
         if (!ask) return bad("Nobody has asked to end the event, or the request ran out. Ask again.", 409);
         if (ask.by === me) return bad("A different admin has to confirm. You are the one who asked.", 403);
         if (typed !== "END") return bad("Type END to confirm.");
-        const next = {
-          ...prev,
-          ended: 1, endedAt: now, endedBy: [ask.name, myName],
-          endPrev: { open: prev.open ? 1 : 0, freeze: prev.freeze ? 1 : 0, frozenAt: prev.frozenAt || 0 },
-          open: 0, freeze: 0, frozenAt: 0,
-        };
+        const next = endedConfig(prev, now, [ask.name, myName]);
+        await db.batch([putEvent(next), dropAsk()]);
+        return json({ ok: true, config: next });
+      }
+      // A super admin can end it alone, with the master key instead of a second admin.
+      if (op === "force") {
+        if (prev.ended) return bad("The event has already ended.", 409);
+        if (typed !== "END") return bad("Type END to end it.");
+        const refused = await needMaster(a.who, body.master);
+        if (refused) return refused;
+        const next = endedConfig(prev, now, [myName + " (master key)"]);
         await db.batch([putEvent(next), dropAsk()]);
         return json({ ok: true, config: next });
       }
@@ -2079,18 +2113,33 @@ export async function onRequest(context) {
       return json({ ok: true });
     }
 
+    /* Reset the event: a super admin, RESET typed, and the master key. It clears everything
+     * that happened during the event (solves, wrong guesses, opened hints, written answers,
+     * points given by hand, announcements, a pending ask to end it, and the end itself) and
+     * keeps everything it was built from: teams and their codes, challenges, files,
+     * dashboards and admins. The board comes back unfrozen and, if it had ended, open again. */
     if (route === "admin/reset" && method === "POST") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
+      if (str(body.confirm, 20).toUpperCase() !== "RESET") return bad("Type RESET to reset the event.");
+      const refused = await needMaster(a.who, body.master);
+      if (refused) return refused;
+      const prev = await readConfig(db);
+      const next = { ...prev, freeze: 0, frozenAt: 0 };
+      if (prev.ended) next.open = prev.endPrev && prev.endPrev.open === 0 ? 0 : 1;
+      delete next.ended; delete next.endedAt; delete next.endedBy; delete next.endPrev;
       await db.batch([
         db.prepare("DELETE FROM solves"),
         db.prepare("DELETE FROM attempts"),
         db.prepare("DELETE FROM hint_unlocks"),
         db.prepare("DELETE FROM answers"),
         db.prepare("DELETE FROM adjustments"),
+        db.prepare("DELETE FROM notes"),
         db.prepare("UPDATE teams SET wrong = 0"),
+        db.prepare("DELETE FROM config WHERE k = 'endask'"),
+        db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(next)),
       ]);
-      return json({ ok: true });
+      return json({ ok: true, config: next });
     }
 
     return json({ ok: false, reason: `No route ${method} /api/sctactf/${route}` }, 404);

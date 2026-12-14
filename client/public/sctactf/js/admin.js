@@ -1821,24 +1821,28 @@ $("adjAdd").addEventListener("click", admAdjAdd);
   $(id).addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); admAdjAdd(); } });
 });
 
-var ADM_RESET = "Clear every score";
-$("resetBtn").addEventListener("click", async function(){
-  var b = $("resetBtn"), m = $("resetMsg");
-  if(b.dataset.armed !== "1"){
-    b.dataset.armed = "1";
-    b.textContent = "Really clear every score?";
-    setTimeout(function(){ b.dataset.armed = "0"; b.textContent = ADM_RESET; }, 4000);
-    return;
-  }
-  b.disabled = true; b.textContent = "Clearing…";
-  var res = null;
-  try{ res = await adminPost("/admin/reset", {}); }catch(e){ res = null; }
-  b.disabled = false; b.dataset.armed = "0"; b.textContent = ADM_RESET;
+/* Reset the event: a super admin, the master key and RESET typed, then a second click. The
+   server checks all of it again. The key is never kept: the box empties after every try. */
+function admResetSync(){
+  $("resetBtn").disabled = !$("resetKey").value || $("resetType").value.trim().toUpperCase() !== "RESET";
+}
+["input", "change"].forEach(function(ev){
+  $("resetKey").addEventListener(ev, admResetSync);
+  $("resetType").addEventListener(ev, admResetSync);
+});
+armed($("resetBtn"), "Reset the event", "Really reset for everyone?", async function(){
+  var m = $("resetMsg"), res = null;
+  var key = $("resetKey").value;
+  $("resetKey").value = "";
+  try{ res = await adminPost("/admin/reset", {confirm: $("resetType").value.trim(), master: key}); }catch(e){ res = null; }
+  key = "";
   if(res && res.data.ok){
-    admSay(m, "ok", "Scores cleared.");
-    setTimeout(function(){ m.textContent = ""; }, 2500);
-    pull();
-  } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not clear."));
+    $("resetType").value = "";
+    admSay(m, "ok", "The event is reset.");
+    setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 4000);
+    await pull();
+  } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not reset."));
+  setTimeout(admResetSync, 0);   // after armed() hands the button back: off again until a key is typed
 });
 
 /* ---------------- the clock ----------------
@@ -1964,6 +1968,10 @@ function admEndCard(){
   $("endForm").hidden = !(phase === "ask" || phase === "confirm");
   $("endWait").hidden = !(phase === "waiting" || phase === "confirm");
   $("endDone").hidden = phase !== "done";
+  var canMaster = S.level === "owner" || S.level === "super";
+  $("endMaster").hidden = !canMaster || phase === "done";
+  $("resetAct").hidden = !canMaster;
+  $("resetOnlySuper").hidden = canMaster || !S.loaded;
   $("endSureLabel").textContent = phase === "confirm" ? "I am the second admin, and I am sure. Every team stops scoring." : "I am sure. Every team stops scoring.";
   $("endTypeLabel").textContent = phase === "confirm" ? "Type END to confirm" : "Type END to ask";
   if(!endHolding) $("endHoldText").textContent = phase === "confirm" ? "Hold to end the event" : "Hold to ask for the end";
@@ -2032,6 +2040,23 @@ $("endCancel").addEventListener("click", async function(){
   render();
 });
 $("endShow").addEventListener("click", function(){ setTab("board"); window.scrollTo(0, 0); });
+/* A super admin ending it alone: the master key in place of a second admin. */
+function admForceSync(){
+  $("endForce").disabled = endBusy || !$("endMasterKey").value || $("endMasterType").value.trim().toUpperCase() !== "END";
+}
+["input", "change"].forEach(function(ev){
+  $("endMasterKey").addEventListener(ev, admForceSync);
+  $("endMasterType").addEventListener(ev, admForceSync);
+});
+armed($("endForce"), "End now with the master key", "Really end it for everyone?", async function(){
+  var key = $("endMasterKey").value;
+  $("endMasterKey").value = "";
+  var ok = await admEndSend("/admin/end/force", {confirm: $("endMasterType").value.trim(), master: key}, $("endForceMsg"));
+  key = "";
+  if(ok) $("endMasterType").value = "";
+  setTimeout(admForceSync, 0);   // after armed() hands the button back: off again until a key is typed
+  render();
+});
 armed($("undoBtn"), "Undo the end", "Reopen for everyone?", async function(){
   var ok = await admEndSend("/admin/end/undo", {confirm: $("undoType").value.trim()}, $("undoMsg"));
   if(ok) $("undoType").value = "";
@@ -2054,7 +2079,7 @@ function admWipe(){
   $("adm-answers").hidden = true; $("navAnswersLink").hidden = true; $("answerMarked").hidden = true;
   $("nMore").textContent = ""; admNew = null;
   admNoteCount(); admAdjSync();
-  ["clkMin","endType","undoType"].forEach(function(id){ $(id).value = ""; });
+  ["clkMin","endType","undoType","endMasterKey","endMasterType","resetKey","resetType"].forEach(function(id){ $(id).value = ""; });
   $("endSure").checked = false;
   ["clkMsg","endMsg","undoMsg","endStatus"].forEach(function(id){ $(id).textContent = ""; });
   admEndSync();
