@@ -90,12 +90,35 @@ function saveResume(){
   if(typeof playKept === "object"){
     Object.keys(playKept).forEach(function(id){ if(!drafts[id]) drafts[id] = {v: playKept[id], all:false}; });
   }
+  if(S.role === "admin") saveAdminForms(drafts);
   var r = {
     at: Date.now(), from: BUILD, target: upd.target, role: S.role, tab: S.tab, playCat: S.playCat,
     open: S.open || {}, drafts: drafts, y: Math.round(window.scrollY || 0), seenNote: S.seenNote,
     fs: !!document.fullscreenElement, proj: document.body.classList.contains("projector")
   };
   try{ sessionStorage.setItem(SS_RESUME, JSON.stringify(r)); }catch(e){}
+}
+
+/* The organizer's own forms (event settings, the announcement box, a new challenge, a new
+   team, a score to adjust...) live in the page's markup, not in the drafts a redraw keeps,
+   so they are read here one by one. A field is kept only when it holds something other than
+   what the page starts with. The event settings are kept only while they have unsaved
+   changes; otherwise they come fresh from the server. The END and REOPEN confirmations are
+   never carried over: those have to be done again on purpose. */
+var UPDATE_NEVER_KEEP = {endType:1, endSure:1, undoType:1, clkMin:1};
+function saveAdminForms(drafts){
+  var cfg = typeof ADM_CFG !== "undefined" ? ADM_CFG : [];
+  var cfgOpen = typeof cfgDirty !== "undefined" && cfgDirty;
+  document.querySelectorAll("#view-admin input[id], #view-admin textarea[id], #view-admin select[id]").forEach(function(el){
+    if(UPDATE_NEVER_KEEP[el.id] || drafts[el.id] || el.type === "file" || el.type === "password") return;
+    var isCfg = cfg.indexOf(el.id) >= 0;
+    if(isCfg && !cfgOpen) return;
+    var v, changed;
+    if(el.type === "checkbox"){ v = el.checked; changed = isCfg || el.checked !== el.defaultChecked; }
+    else if(el.tagName === "SELECT"){ v = el.value; changed = isCfg || el.selectedIndex > 0; }
+    else { v = el.value; changed = isCfg || (v !== "" && v !== el.defaultValue); }
+    if(changed) drafts[el.id] = {v: v, all: true, form: true};
+  });
 }
 
 /* Called once at start, after the device's code is read back (main.js). */
@@ -136,6 +159,16 @@ function applyResume(){
   Object.keys(res.drafts).forEach(function(id){
     var el = document.getElementById(id), d = res.drafts[id];
     if(!el || !d) return;
+    // The organizer's forms wait for the first full board, so the server's settings are in
+    // place before what was being typed over them goes back.
+    if(d.form){
+      if(!S.loaded) return;
+      if(el.type === "checkbox") el.checked = !!d.v; else el.value = d.v;
+      el.dispatchEvent(new Event("input", {bubbles:true}));
+      el.dispatchEvent(new Event("change", {bubbles:true}));
+      delete res.drafts[id];
+      return;
+    }
     if(el.type === "checkbox") el.checked = !!d.v;
     else if(!el.value){
       el.value = d.v;
