@@ -21,6 +21,9 @@ var S = {
   admins:[],       // the admin codes this admin may manage (none for an ordinary admin)
   level:"admin",   // "owner" (the ADMIN_KEY secret), "super" or "admin"
   mine:null,       // this team's own solves, with what each is worth to it (the shared list hides some while frozen)
+  myWrong:0,       // team only: this team's running count of wrong flag submissions, for its accuracy
+  playCat:null,    // team only: which category tab is open on the challenges screen
+  seenNote:null,   // the id of the newest announcement this device has already popped up (null before the first poll)
   notes:[],        // the organiser's latest messages, newest first: {id, body, at}
   upcoming:{count:0, nextAt:0},   // challenges that are not open yet, and when the next one opens
   myHints:{},      // team only: hint id -> its text, for the hints this team has opened
@@ -30,6 +33,8 @@ var S = {
   adjustments:[],  // points the organiser gave or took by hand: {id, teamId, points, reason, at}
   myAnswers:{},    // team only: challenge id -> {body, status, comment, at} for answers marked by hand
   answers:[],      // admin only: written answers, waiting ones first: {teamId, chalId, body, at, status, comment}
+  endReq:null,     // admin only: a request to end the event that waits for a second admin: {name, at, exp, mine}
+  online:{team:{}, dashboard:{}},   // admin only: id -> how many browsers have that code open right now
   skew:0,          // the server's clock minus this device's, so countdowns agree across the room
   dueAt:0,         // the next moment the board changes by itself (the start, or a challenge opening)
   role:null,       // null (the code screen), "team", "dashboard" or "admin"
@@ -71,7 +76,10 @@ function stateSig(){
     S.attempts.length + ":" + (S.attempts[0] ? S.attempts[0].at : 0),
     S.lastError || "",
     S.loaded ? "1" : "0",
-    S.myTeam ? S.myTeam.id + ":" + S.myTeam.name : "-"
+    S.myTeam ? S.myTeam.id + ":" + S.myTeam.name : "-",
+    // A wrong guess moves only the team's own accuracy, and nothing else on the page.
+    String(S.myWrong),
+    JSON.stringify(S.endReq), JSON.stringify(S.online)
   ].join("|");
 }
 function isDraft(el){ return !!(el && el.id && (el.dataset.draft === "1" || /^flag-/.test(el.id))); }
@@ -134,6 +142,8 @@ function saveSession(){
 function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
+  S.myWrong = 0; S.playCat = null; S.seenNote = null; S.endReq = null; S.online = {team:{}, dashboard:{}};
+  if(typeof resetFinal === "function") resetFinal();
   S.notes = []; S.upcoming = {count:0, nextAt:0}; S.myHints = {}; S.mySpent = {}; S.myAttempts = {}; S.unlocks = [];
   S.adjustments = []; S.myAnswers = {}; S.answers = [];
   S.skew = 0; S.dueAt = 0;
@@ -205,6 +215,26 @@ function syncRack(){
   });
 }
 
+/* ---------------- this browser ----------------
+   A random name this browser keeps, sent with each poll so the admin page can count how many
+   browsers have each code open. It says nothing about who is using it, and every tab of one
+   browser shares it, so one student with three tabs open counts once. */
+var LS_DEVICE = "sctactf.device", deviceName = null;
+function deviceId(){
+  if(deviceName) return deviceName;
+  var d = null;
+  try { d = localStorage.getItem(LS_DEVICE); } catch (e) { d = null; }
+  if(!d || !/^[A-Za-z0-9]{16,40}$/.test(d)){
+    var a = new Uint8Array(12), out = "";
+    try { crypto.getRandomValues(a); } catch (e) { for(var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
+    for(var j = 0; j < a.length; j++) out += ("0" + a[j].toString(16)).slice(-2);
+    d = out;
+    try { localStorage.setItem(LS_DEVICE, d); } catch (e) {}
+  }
+  deviceName = d;
+  return d;
+}
+
 /* ---------------- talking to the API ---------------- */
 async function apiGet(path, headers){
   var r = await fetch(API + path, {headers: headers || {}, credentials:"same-origin", cache:"no-store"});
@@ -249,6 +279,7 @@ function applyState(d){
   S.challenges = d.challenges || [];
   S.solves = d.solves || [];
   S.mine = Array.isArray(d.mine) ? d.mine : null;
+  if(typeof d.myWrong === "number") S.myWrong = d.myWrong;
   S.notes = d.notes || [];
   S.upcoming = d.upcoming || {count:0, nextAt:0};
   S.myHints = d.myHints || {};
@@ -258,6 +289,8 @@ function applyState(d){
   S.adjustments = d.adjustments || [];
   S.myAnswers = d.myAnswers || {};
   S.answers = d.answers || [];
+  S.endReq = d.endReq || null;
+  S.online = d.online || {team:{}, dashboard:{}};
   if(typeof d.now === "number") S.skew = d.now - Date.now();
   // The board changes by itself when the event starts and when a challenge opens. Nothing
   // is written at those moments, so the page asks again as each one passes (see main.js).
@@ -271,6 +304,8 @@ function applyState(d){
   }
   if(d.me && d.me.kind === "dashboard" && d.me.name !== S.dashName){ S.dashName = d.me.name; saveSession(); }
   S.loaded = true;
+  // A newly posted note is thrown up large over every screen (see maybeAnnounce).
+  maybeAnnounce();
 }
 
 /* One poll in the air at a time, numbered as each one leaves.
@@ -309,11 +344,13 @@ function pullLanded(n){
   pullWaits = pullWaits.filter(function(w){ if(w.after < n){ w.resolve(); return false; } return true; });
 }
 /* One poll. Answers false only when its board was dropped for crossing a write. */
+var lastPollAt = 0;   // when the last poll left, so a tab in the background can still check in now and then
 async function pullOnce(){
   var role = S.role, code = S.code, d = null, fail = null, w = writes;
+  lastPollAt = Date.now();
   try{
     d = role === "admin" ? await apiGet("/admin/state", {"x-admin-key": code, "x-token": S.token || ""})
-                         : await apiGet("/state", {"x-code": code, "x-token": S.token || ""});
+                         : await apiGet("/state", {"x-code": code, "x-token": S.token || "", "x-device": deviceId()});
   }catch(e){ fail = e; }
   if(S.role !== role || S.code !== code) return true;   // left, or changed code, while this was in the air
   if(!fail && writes !== w) return false;                // a write crossed it: this board may be older
@@ -421,11 +458,90 @@ function firstBloodFor(chalId){
 }
 function eventState(){
   var now = serverNow();
+  if(S.config.ended) return {k:"closed", label:"Final results", ended:true};
   if(!S.config.open) return {k:"closed", label:"Submissions closed"};
   if(S.config.endsAt && now > S.config.endsAt) return {k:"closed", label:"Event ended"};
   if(S.config.startsAt && now < S.config.startsAt) return {k:"soon", label:"Starts soon"};
   if(S.config.freeze) return {k:"frozen", label:"Board frozen"};
   return {k:"live", label:"Live"};
+}
+/* The team's own score card: its live points, where it stands, how much of the board it has,
+   and how accurate its guesses have been. Accuracy is correct over every flag it has tried;
+   with nothing tried yet it reads 100%. Points and completion are the team's own live figures,
+   so they keep moving while the shared board is frozen; `rank`/`frozenPoints` come from the
+   standings a team is allowed to see, which stop at the freeze. */
+function scoreCard(){
+  if(!S.myTeam) return null;
+  var my = mySolves(), solved = my.length, total = visibleChallenges().length;
+  var tries = solved + (Number(S.myWrong) || 0);
+  var liveAdj = S.adjustments.reduce(function(a,x){ return a + (x.teamId === S.myTeam.id ? Number(x.points)||0 : 0); }, 0);
+  var points = my.reduce(function(a,s){ return a + (Number(s.points)||0); }, 0) + liveAdj;
+  var row = myStanding();
+  return {
+    points: points, solved: solved, total: total,
+    accuracy: tries ? solved / tries : 1,
+    completion: total ? solved / total : 0,
+    rank: row ? row.rank : null, teams: S.teams.length,
+    frozen: !!S.config.freeze, frozenPoints: row ? row.points : points, tries: tries
+  };
+}
+function pct(x){ return Math.round((Number(x)||0) * 100) + "%"; }
+/* How long until the event ends (ms), or 0 when there is no end set or it has passed. */
+function endsIn(){
+  var e = Number(S.config.endsAt) || 0;
+  if(!e) return 0;
+  return Math.max(0, e - serverNow());
+}
+
+/* ---------------- announcements ----------------
+   A note the organiser posts is a message to the whole room. When a new one lands it is
+   thrown up large over every screen (team, dashboard and admin) so nobody misses it, clears
+   itself after five seconds, and then lives on in the notes strip at the top of each view.
+   seenNote holds the id of the newest one this device has already shown, so each note pops
+   once and old ones never pop again when a device signs in. */
+var announceTimer = null, announceWired = false;
+document.addEventListener("keydown", function(e){
+  var ov = $("announce");
+  if(e.key === "Escape" && ov && !ov.hidden) hideAnnounce();
+});
+function maybeAnnounce(){
+  var newest = (S.notes && S.notes.length) ? S.notes[0] : null;
+  var id = newest ? Number(newest.id) || 0 : 0;
+  // First load: do not pop what was already there. With nothing there yet, the first note
+  // ever posted is news, so that counts as having seen note 0.
+  if(S.seenNote === null){ S.seenNote = id; return; }
+  if(newest && id > S.seenNote){
+    S.seenNote = id;
+    // A tab in the background keeps it until someone looks, so five seconds are not wasted on nobody.
+    if(document.hidden) announceLater = newest; else flashAnnounce(newest);
+  }
+}
+var announceLater = null;
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden && announceLater && S.role){ var n = announceLater; announceLater = null; flashAnnounce(n); }
+});
+function wireAnnounce(){
+  if(announceWired) return;
+  var ov = $("announce"); if(!ov) return;
+  announceWired = true;
+  ov.addEventListener("click", hideAnnounce);
+  var x = $("announceClose"); if(x) x.addEventListener("click", function(e){ e.stopPropagation(); hideAnnounce(); });
+}
+function flashAnnounce(note){
+  wireAnnounce();
+  var ov = $("announce"); if(!ov) return;
+  var body = $("announceBody"); if(body) body.textContent = String(note.body || "");
+  ov.hidden = false;
+  void ov.offsetWidth;            // let the browser see hidden removed before the transition
+  ov.classList.add("show");
+  if(announceTimer) clearTimeout(announceTimer);
+  announceTimer = setTimeout(hideAnnounce, 5000);
+}
+function hideAnnounce(){
+  var ov = $("announce"); if(!ov) return;
+  ov.classList.remove("show");
+  if(announceTimer){ clearTimeout(announceTimer); announceTimer = null; }
+  setTimeout(function(){ var o = $("announce"); if(o && !o.classList.contains("show")) o.hidden = true; }, 350);
 }
 
 /* ---------------- challenges: the options a challenge can carry ----------------

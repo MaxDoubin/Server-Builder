@@ -23,7 +23,10 @@ CREATE TABLE IF NOT EXISTS teams (
   name       TEXT NOT NULL,
   code       TEXT NOT NULL UNIQUE,
   created_at INTEGER NOT NULL,
-  renamed_at INTEGER NOT NULL DEFAULT 0
+  renamed_at INTEGER NOT NULL DEFAULT 0,
+  -- A running count of this team's wrong flag submissions, for the accuracy figure on its
+  -- own score card. It only goes up, and a correct guess never changes it.
+  wrong      INTEGER NOT NULL DEFAULT 0
 );
 
 -- A view-only code for a projector or an observer. It can read the board and nothing else.
@@ -179,6 +182,16 @@ CREATE TABLE IF NOT EXISTS adjustments (
   points  INTEGER NOT NULL,
   reason  TEXT NOT NULL DEFAULT '',
   at      INTEGER NOT NULL
+);
+
+-- Which browsers have a team or dashboard code open, so the admin page can show how many
+-- are online on each code. device is a random id the browser keeps; kind is team or
+-- dashboard; owner is that team's or dashboard's id; seen is the last check-in, in ms.
+CREATE TABLE IF NOT EXISTS presence (
+  device TEXT PRIMARY KEY,
+  kind   TEXT NOT NULL,
+  owner  TEXT NOT NULL,
+  seen   INTEGER NOT NULL
 );
 
 INSERT OR IGNORE INTO config (k, v) VALUES ('event',

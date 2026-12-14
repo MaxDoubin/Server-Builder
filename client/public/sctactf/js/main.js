@@ -7,20 +7,33 @@ function allowedTabs(){
   return S.role === "team" ? ["board","play"] : S.role === "admin" ? ["board","admin"] : [];
 }
 /* Which screen is on: the code box, the dashboard, or the tabbed views. */
+/* Once the event is ended, a team or a dashboard sees nothing but the final podium. */
+function showsFinal(){ return isEnded() && (S.role === "team" || S.role === "dashboard"); }
 function syncChrome(){
-  var tabs = allowedTabs(), dash = S.role === "dashboard";
+  var tabs = allowedTabs(), dash = S.role === "dashboard", fin = showsFinal();
   if(tabs.length && tabs.indexOf(S.tab) < 0) S.tab = tabs[0];
   document.body.classList.toggle("dash", dash);
+  document.body.classList.toggle("final", fin);
   $("view-enter").hidden = !!S.role;
-  $("view-dash").hidden = !dash;
+  $("view-dash").hidden = !dash || fin;
+  $("view-final").hidden = !fin;
   ["board","play","admin"].forEach(function(n){
     var has = tabs.indexOf(n) >= 0;
-    $("view-"+n).hidden = !(has && n === S.tab);
+    $("view-"+n).hidden = fin || !(has && n === S.tab);
     $("tab-"+n).hidden = !has;
     $("tab-"+n).setAttribute("aria-selected", String(n === S.tab));
   });
-  $("tabs").hidden = tabs.length < 2;
+  $("tabs").hidden = fin || tabs.length < 2;
   syncRack();
+}
+/* The moment the event ends, an organizer's page turns to the podium too, once. */
+var sawEnded = null;
+function noticeEnd(){
+  if(!S.loaded) return;
+  var now = isEnded();
+  if(sawEnded === false && now && S.role === "admin"){ S.tab = "board"; setTimeout(function(){ window.scrollTo(0, 0); }, 0); }
+  if(sawEnded === false && now && showsFinal()) setTimeout(function(){ var t = document.querySelector("#view-final .fin-title"); if(t) t.focus(); }, 50);
+  sawEnded = now;
 }
 
 var rafQueued = false;
@@ -35,10 +48,14 @@ function render(){
     if(activeId){ try{ selStart = active.selectionStart; selEnd = active.selectionEnd; }catch(e){} }
     var drafts = snapshotDrafts();
 
+    if(!S.role) sawEnded = null;
+    noticeEnd();
     syncChrome();
     renderHeader();
     if(!S.role){
       $("enterMsg").textContent = S.enterMsg || "";
+    } else if(showsFinal()){
+      renderFinal();
     } else if(S.role === "dashboard"){
       renderDash();
     } else {
@@ -166,8 +183,14 @@ function pollDelay(){
   return base;
 }
 ["pointerdown", "keydown"].forEach(function(ev){ document.addEventListener(ev, lively, {passive: true, capture: true}); });
+/* A tab in the background still checks in about once a minute, so a student working in
+   another tab still counts as online on the admin page, and comes back to a fresh board. */
 (function loop(){
-  setTimeout(function(){ if(!document.hidden) pull(true); loop(); }, pollDelay());
+  setTimeout(function(){
+    if(!document.hidden) pull(true);
+    else if(S.role && S.role !== "admin" && Date.now() - lastPollAt > 60000) pull(true);
+    loop();
+  }, pollDelay());
 })();
 document.addEventListener("visibilitychange", function(){ if(!document.hidden){ lively(); pull(); } });
 setInterval(function(){

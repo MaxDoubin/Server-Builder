@@ -208,6 +208,11 @@ function renderBoard(){
     d.textContent = "Board frozen for everyone else. You are seeing the real, live standings.";
     banner.appendChild(d);
   }
+  // Said once more where the eye goes, on the standings themselves.
+  var fz = $("boardFrozen"), frozenNow = !!(S.loaded && S.config.freeze && !S.config.ended);
+  fz.hidden = !frozenNow;
+  if(frozenNow) $("boardFrozenText").textContent = S.role === "admin" ? "Frozen for teams" : "Frozen" + (S.config.frozenAt ? " · " + fmtTime(S.config.frozenAt) : "");
+  renderBoardPodium();
 
   var chals = challengeOrder(), first = {}, cats = [];
   chals.forEach(function(c){

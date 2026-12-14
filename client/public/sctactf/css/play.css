@@ -273,3 +273,93 @@ button.file-get[aria-busy="true"]{opacity:1;border-color:hsl(var(--cyan) / .5);c
   .ch-links a{display:inline-block;padding-block:10px}
   .ch-lock{min-height:48px}
 }
+
+/* ---------------- the score card ----------------
+   The first thing a team sees, the way an NCL score card reads: who you are and the time
+   left along the top, then four big figures (points, rank, accuracy, completion), then one
+   light per challenge. The figures are Space Grotesk at headline size; their labels are the
+   site's tracked micro-labels. */
+.scorecard{background:var(--bg-raised)}
+.sc-top{
+  display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s4);
+  padding:var(--s4) 20px;border-bottom:1px solid var(--line-soft);
+}
+.sc-top .tb-who{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--s1) var(--s3)}
+.sc-badges{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-left:auto}
+.sc-left{
+  display:inline-flex;align-items:center;gap:var(--s2);height:30px;padding:0 12px;
+  border:1px solid hsl(var(--cyan) / .4);border-radius:999px;background:hsl(var(--cyan) / .06);
+  font:600 var(--fs-body)/1 var(--font-mono);color:var(--ink);white-space:nowrap;
+}
+.sc-left-w{font-size:var(--fs-micro);letter-spacing:.22em;text-transform:uppercase;color:var(--ink-2)}
+.sc-left.soon{border-color:hsl(var(--danger) / .6);background:hsl(var(--danger) / .08);animation:sc-urgent 1.6s ease-in-out infinite}
+.sc-left.soon .data{color:hsl(var(--danger))}
+@keyframes sc-urgent{0%,100%{box-shadow:0 0 0 0 hsl(var(--danger) / 0)}50%{box-shadow:0 0 0 4px hsl(var(--danger) / .12)}}
+.sc-rename{height:30px}
+
+.sc-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line-soft)}
+.sc-tile{
+  position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;
+  padding:var(--s4) 20px var(--s4);
+}
+.sc-tile + .sc-tile{border-left:1px solid var(--line-soft)}
+.sc-val{
+  font:600 clamp(28px,3.4vw,42px)/1 var(--font-display);letter-spacing:-.035em;color:var(--ink);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.sc-points .sc-val{color:hsl(var(--signal));text-shadow:0 0 22px hsl(var(--signal) / .35)}
+.sc-lab{font:500 var(--fs-micro)/1.4 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3)}
+.sc-meter{height:4px;margin-top:auto;border-radius:2px;background:hsl(var(--carbon));overflow:hidden}
+.sc-meter i{display:block;height:100%;border-radius:inherit;background:hsl(var(--signal));box-shadow:var(--glow);transition:width .8s var(--ease)}
+.sc-acc .sc-meter i{background:hsl(var(--cyan));box-shadow:0 0 6px hsl(var(--cyan) / .9)}
+.sc-pips{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.sc-pip{width:10px;height:4px;border-radius:1px;background:hsl(var(--carbon));box-shadow:inset 0 0 0 1px hsl(var(--iron))}
+.sc-pip.me{background:hsl(var(--signal));box-shadow:var(--glow)}
+.scorecard .tb-frozen{padding:var(--s2) 20px;text-align:left;border-bottom:1px solid var(--line-soft);background:hsl(var(--amber) / .05)}
+.scorecard .sc-leds-row{border-top:0}
+.scorecard.is-waiting .sc-top{border-bottom:0}
+.scorecard .sc-leds-row .tb-score{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s4)}
+
+/* ---------------- category tabs ----------------
+   One tab per category, with how many of its challenges the team has solved. The open
+   one is lit along its bottom edge; a category the team has finished gets a lit count. */
+.cattabs{
+  display:flex;gap:var(--s2);overflow-x:auto;scrollbar-width:thin;
+  padding-bottom:2px;margin-bottom:calc(var(--s2) * -1);
+  border-bottom:1px solid var(--line);
+}
+.cattab{
+  position:relative;flex:none;display:inline-flex;align-items:center;gap:var(--s3);
+  height:44px;padding:0 var(--s4);cursor:pointer;
+  background:none;border:1px solid transparent;border-bottom:0;border-radius:var(--r) var(--r) 0 0;
+  font:500 var(--fs-name)/1 var(--font-display);letter-spacing:-.01em;color:var(--ink-2);
+  transition:color .15s,background-color .15s,border-color .15s;
+}
+.cattab:hover{color:var(--ink);background:hsl(var(--graphite) / .6)}
+.cattab.on{color:var(--ink);background:var(--bg-raised);border-color:var(--line)}
+.cattab.on::after{
+  content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:1px;
+  background:hsl(var(--signal));box-shadow:var(--glow);
+}
+.cattab-c{
+  padding:3px 7px;border:1px solid var(--line);border-radius:999px;
+  font:500 var(--fs-micro)/1 var(--font-mono);letter-spacing:.06em;color:var(--ink-3);
+}
+.cattab-c.done{color:hsl(var(--signal));border-color:hsl(var(--signal) / .5);background:hsl(var(--signal) / .07)}
+.cattab:focus-visible{outline:2px solid hsl(var(--signal));outline-offset:-2px}
+.catgroup .cat-count{flex:none;font-size:var(--fs-sm);color:var(--ink-3)}
+
+@media (max-width:959px){
+  .sc-top{padding:var(--s3) var(--s4)}
+  .sc-badges{margin-left:0}
+  .sc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sc-tile{padding:var(--s3) var(--s4)}
+  .sc-tile:nth-child(3){border-left:0}
+  .sc-tile:nth-child(n+3){border-top:1px solid var(--line-soft)}
+  .scorecard .tb-frozen{padding:var(--s2) var(--s4)}
+  .cattab{height:40px;padding:0 var(--s3);font-size:var(--fs-body)}
+}
+@media (prefers-reduced-motion:reduce){
+  .sc-left.soon{animation:none}
+  .sc-meter i{transition:none}
+}

@@ -36,7 +36,7 @@ const b64 = (buf) => Buffer.from(buf).toString("base64");
 let r = await call("POST", "enter", { body: { code: ADMIN } });
 ok("an empty database works on the first request", r.status === 200 && r.d.kind === "admin", r.d);
 let t = await sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,admins,answers,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,solves,teams", t.map((x) => x.name).join(","));
+ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,admins,answers,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,presence,solves,teams", t.map((x) => x.name).join(","));
 t = await sql("SELECT v FROM config WHERE k = 'schema'");
 ok("the schema version is recorded", t.length === 1 && Number(t[0].v) >= 5, t);
 t = await sql("SELECT v FROM config WHERE k = 'event'");
@@ -1020,6 +1020,114 @@ await call("POST", "hint", { body: { code: E.code, hintId: (await adminGet("admi
 await admin("admin/reset");
 const after = await sql("SELECT (SELECT COUNT(*) FROM solves) AS s, (SELECT COUNT(*) FROM attempts) AS a, (SELECT COUNT(*) FROM hint_unlocks) AS u, (SELECT COUNT(*) FROM challenges) AS c, (SELECT COUNT(*) FROM hints) AS h, (SELECT COUNT(*) FROM teams) AS t");
 ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints and teams", after[0].s === 0 && after[0].a === 0 && after[0].u === 0 && after[0].c > 5 && after[0].h > 0 && after[0].t === 5, after);
+
+// ================= accuracy, who is online, the clock, the two-admin end =================
+{
+  const tA = (await admin("admin/team/add", { name: "Clock Team" })).d.team;
+  const tB = (await admin("admin/team/add", { name: "Clock Team Two" })).d.team;
+  const second = (await admin("admin/admin/add", { name: "Second" })).d.admin;
+  const asSecond = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": second.code } });
+  const cfgNow = async () => (await adminGet("admin/state")).d.config;
+  await admin("admin/config", { ...CONFIG, startsAt: 0 });
+
+  // Accuracy: every wrong flag a team sends is counted, a right one is not.
+  const cW = await addChal({ title: "Wrong counter", flag: "sctf{wc}" });
+  await submit(tA.code, cW, "nope"); await submit(tA.code, cW, "nope again"); await submit(tA.code, cW, "sctf{wc}");
+  let s = await state(tA.code);
+  ok("a team is told how many wrong flags it has sent, for its accuracy", s.myWrong === 2, s.myWrong);
+  ok("another team's wrong flags are not counted against it", (await state(tB.code)).myWrong === 0);
+  ok("a dashboard is not sent a wrong count", !("myWrong" in (await state(dash.code))));
+
+  // Who is online: one per browser per code, a wrong code records nothing, and it ages out.
+  const poll = (device, code) => call("GET", "state", { headers: { "x-code": code, "x-device": device } });
+  const online = async () => (await adminGet("admin/state")).d.online;
+  const d1 = "aaaaaaaaaaaaaaaaaaaa01", d2 = "aaaaaaaaaaaaaaaaaaaa02", d3 = "bbbbbbbbbbbbbbbbbbbb01";
+  await poll(d1, tA.code); await poll(d2, tA.code); await poll(d2, tA.code); await poll(d3, tB.code);
+  await poll("not a device!", tB.code); await poll("cccccccccccccccccccc01", "NOTACODE9");
+  let on = await online();
+  ok("the admin page counts each browser on each team's code once", on.team[tA.id] === 2 && on.team[tB.id] === 1, on);
+  ok("a code that matches nobody, or a malformed device name, records nothing",
+    (await sql("SELECT COUNT(*) AS n FROM presence WHERE device LIKE 'c%' OR device LIKE 'not%'"))[0].n === 0);
+  await poll(d1, dash.code);
+  on = await online();
+  ok("a browser that changes code is counted on its new one", on.team[tA.id] === 1 && on.dashboard[dash.id] === 1, on);
+  const w0 = (await sql(`SELECT seen FROM presence WHERE device = '${d3}'`))[0].seen;
+  await poll(d3, tB.code);
+  ok("checking in again within half a minute writes nothing", (await sql(`SELECT seen FROM presence WHERE device = '${d3}'`))[0].seen === w0);
+  await sql(`UPDATE presence SET seen = seen - 600000 WHERE device = '${d2}'`);
+  ok("a browser that stopped checking in drops off", !(await online()).team[tA.id]);
+  await admin("admin/team/code", { id: tB.id });
+  ok("a new code for a team clears its count at once", !(await online()).team[tB.id]);
+  const tBcode = (await adminGet("admin/state")).d.teams.find((x) => x.id === tB.id).code;
+
+  // The clock.
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  r = await admin("admin/time", { op: "shift", minutes: -5 });
+  ok("taking minutes away with no end time set is refused", r.status === 400, r.d);
+  let t0 = Date.now();
+  r = await admin("admin/time", { op: "shift", minutes: 10 });
+  ok("adding minutes with no end time counts from now", r.d.ok && Math.abs(r.d.config.endsAt - (t0 + 600000)) < 5000, r.d);
+  const e1 = r.d.config.endsAt;
+  r = await admin("admin/time", { op: "shift", minutes: 5 });
+  ok("adding minutes moves the end later", r.d.config.endsAt === e1 + 300000, r.d.config);
+  r = await admin("admin/time", { op: "shift", minutes: -3 });
+  ok("taking minutes away moves it earlier", r.d.config.endsAt === e1 + 120000, r.d.config);
+  ok("every team sees the new end on its very next poll", (await state(tA.code)).config.endsAt === e1 + 120000);
+  ok("moving the clock keeps the other settings", r.d.config.name === CONFIG.name && r.d.config.open === 1, r.d.config);
+  t0 = Date.now();
+  r = await admin("admin/time", { op: "shift", minutes: -999 });
+  ok("taking away more than is left ends it now, never in the past", r.d.config.endsAt >= t0 && r.d.config.endsAt <= Date.now(), r.d.config);
+  ok("once the time is up, flags are refused", (await submit(tBcode, cW, "sctf{wc}")).d.reason === "The event has ended.");
+  r = await admin("admin/time", { op: "shift", minutes: 2 });
+  ok("minutes added after time ran out count from now", r.d.config.endsAt > Date.now() + 100000, r.d.config);
+  ok("a zero or absurd shift is refused", (await admin("admin/time", { op: "shift", minutes: 0 })).status === 400 && (await admin("admin/time", { op: "shift", minutes: 99999 })).status === 400);
+  ok("no admin code, no clock", [401, 403].includes((await call("POST", "admin/time", { body: { op: "shift", minutes: 5 } })).status));
+  ok("start now is refused once the event has started", (await admin("admin/time", { op: "start" })).status === 409);
+  await admin("admin/config", { ...CONFIG, startsAt: Date.now() + 3600000, endsAt: 0 });
+  ok("while it has not started, a team is sent no challenges", (await state(tA.code)).challenges.length === 0);
+  r = await admin("admin/time", { op: "start" });
+  ok("start now opens the event at once", r.d.ok && r.d.config.startsAt <= Date.now() && (await state(tA.code)).challenges.length > 0, r.d);
+
+  // The end of the event: two different admins, END typed both times.
+  await admin("admin/config", { ...CONFIG, startsAt: 0, freeze: true, endsAt: 0 });
+  await submit(tBcode, cW, "sctf{wc}");   // after the freeze: the shared board does not show it yet
+  ok("a solve after the freeze is off the shared board", !(await state(tA.code)).solves.some((x) => x.teamId === tB.id));
+  ok("there is nothing to confirm before anyone asks", (await asSecond("admin/end/confirm", { confirm: "END" })).status === 409);
+  ok("asking without typing END is refused", (await admin("admin/end/request", { confirm: "yes" })).status === 400);
+  r = await admin("admin/end/request", { confirm: "end" });
+  ok("an admin can ask to end it", r.d.ok && r.d.endReq.mine === true, r.d);
+  ok("a team is told nothing about a pending end", !/endask|endReq/.test(JSON.stringify(await state(tA.code))) && !(await state(tA.code)).config.ended);
+  const seen2 = (await call("GET", "admin/state", { headers: { "x-admin-key": second.code } })).d.endReq;
+  ok("a second admin sees who asked", seen2 && seen2.mine === false && seen2.name === "Owner", seen2);
+  ok("the admin who asked cannot confirm it", (await admin("admin/end/confirm", { confirm: "END" })).status === 403);
+  ok("a second admin cannot ask on top of a pending ask", (await asSecond("admin/end/request", { confirm: "END" })).status === 409);
+  ok("confirming without typing END is refused", (await asSecond("admin/end/confirm", { confirm: "" })).status === 400);
+  await sql("UPDATE config SET v = json_set(v, '$.exp', 1) WHERE k = 'endask'");
+  ok("an ask that ran out cannot be confirmed", (await asSecond("admin/end/confirm", { confirm: "END" })).status === 409);
+  await admin("admin/end/request", { confirm: "END" });
+  await asSecond("admin/end/cancel");
+  ok("any admin can cancel an ask", (await adminGet("admin/state")).d.endReq === null);
+  await admin("admin/end/request", { confirm: "END" });
+  r = await asSecond("admin/end/confirm", { confirm: "END" });
+  ok("a different admin confirms, and it ends", r.d.ok && r.d.config.ended === 1 && r.d.config.open === 0 && r.d.config.freeze === 0, r.d);
+  ok("it records both admins", JSON.stringify(r.d.config.endedBy) === JSON.stringify(["Owner", "Second"]), r.d.config.endedBy);
+  s = await state(tA.code);
+  ok("every team is told it ended, on its very next poll", s.config.ended === 1);
+  ok("ending lifts the freeze, so the final standings are the true ones", s.solves.some((x) => x.teamId === tB.id && x.chalId === cW));
+  ok("after the end, flags are refused", (await submit(tA.code, cW, "sctf{wc}")).d.reason === "The event has ended.");
+  await admin("admin/config", { ...CONFIG, open: true });
+  ok("saving the event settings does not undo the end", (await cfgNow()).ended === 1 && (await submit(tA.code, cW, "x")).d.reason === "The event has ended.");
+  ok("it cannot be ended twice", (await admin("admin/end/request", { confirm: "END" })).status === 409);
+  ok("undo needs REOPEN typed", (await asSecond("admin/end/undo", { confirm: "END" })).status === 400);
+  r = await asSecond("admin/end/undo", { confirm: "reopen" });
+  ok("undo reopens it the way it was before the end", r.d.ok && !r.d.config.ended && r.d.config.freeze === 1 && r.d.config.open === 1, r.d);
+  ok("after undo, teams are back to playing", !(await state(tA.code)).config.ended);
+
+  // A reset clears the wrong counts with the scores.
+  await admin("admin/config", { ...CONFIG, startsAt: 0 });
+  await admin("admin/reset");
+  ok("a reset clears every team's wrong count too", (await state(tA.code)).myWrong === 0);
+}
 
 // ================= one more look for leaks, with everything in play =================
 const cSecret = await addChal({ title: "Leak check", flag: "sctf{NEVER-IN-A-REPLY}\nre:never-[0-9]+-pattern", hints: [{ body: "HINT-BODY-NEVER-FREE", cost: 9 }] });

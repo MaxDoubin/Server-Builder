@@ -66,32 +66,48 @@ function renderPlay(){
   });
   playLocked = locked;
 
-  // challengeOrder() keeps each category in one run, so a new category starts a new group.
-  var group = null, units = null, cat = null, count = null, n = 0, got = 0;
-  function closeGroup(){
-    if(count) count.textContent = got + " of " + n + " solved";
-  }
+  // One tab per category, the way NCL groups its modules. challengeOrder() keeps each
+  // category in one run, so the categories come out in order. Each tab shows how many of its
+  // challenges the team has solved, and one category is open at a time (S.playCat).
+  var cats = [], byCat = {};
   order.forEach(function(c){
     var k = c.category || "Misc";
-    if(k !== cat){
-      closeGroup();
-      cat = k; n = 0; got = 0;
-      group = document.createElement("section"); group.className = "catgroup";
-      var head = document.createElement("div"); head.className = "cathead";
-      var h = document.createElement("h2"); h.className = "marker-unit"; h.textContent = "· " + k;
-      var rule = document.createElement("span"); rule.className = "rule";
-      count = document.createElement("span"); count.className = "cat-count";
-      head.appendChild(h); head.appendChild(rule); head.appendChild(count);
-      units = document.createElement("div"); units.className = "units";
-      group.appendChild(head); group.appendChild(units);
-      host.appendChild(group);
-    }
-    n++; if(done[c.id]) got++;
+    if(!byCat[k]){ byCat[k] = []; cats.push(k); }
+    byCat[k].push(c);
+  });
+  var cur = (S.playCat && byCat[S.playCat]) ? S.playCat : cats[0];
+  S.playCat = cur;
+
+  var tabs = document.createElement("div"); tabs.className = "cattabs no-proj"; tabs.setAttribute("role", "tablist");
+  cats.forEach(function(k){
+    var list = byCat[k], got = list.filter(function(c){ return done[c.id]; }).length;
+    var b = document.createElement("button"); b.type = "button";
+    b.className = "cattab" + (k === cur ? " on" : "") + (got === list.length ? " full" : "");
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", k === cur ? "true" : "false");
+    var nm = document.createElement("span"); nm.className = "cattab-n"; nm.textContent = k;
+    var ct = document.createElement("span"); ct.className = "cattab-c" + (got === list.length ? " done" : "");
+    ct.textContent = got + "/" + list.length;
+    b.appendChild(nm); b.appendChild(ct);
+    b.addEventListener("click", function(){ if(S.playCat !== k){ S.playCat = k; lastSig = null; render(); } });
+    tabs.appendChild(b);
+  });
+  host.appendChild(tabs);
+
+  var curList = byCat[cur], curGot = curList.filter(function(c){ return done[c.id]; }).length;
+  var group = document.createElement("section"); group.className = "catgroup";
+  var head = document.createElement("div"); head.className = "cathead";
+  var h = document.createElement("h2"); h.className = "marker-unit"; h.textContent = "· " + cur;
+  var rule = document.createElement("span"); rule.className = "rule";
+  var count = document.createElement("span"); count.className = "cat-count"; count.textContent = curGot + " of " + curList.length + " solved";
+  head.appendChild(h); head.appendChild(rule); head.appendChild(count);
+  var units = document.createElement("div"); units.className = "units";
+  curList.forEach(function(c){
     var card = challengeCard(c);
     if(opened[c.id]) card.classList.add("opened");
     units.appendChild(card);
   });
-  closeGroup();
+  group.appendChild(head); group.appendChild(units);
+  host.appendChild(group);
 
   var later = upcomingLine();
   if(later) host.appendChild(later);
@@ -161,35 +177,43 @@ function myStanding(){
   if(id) standings().forEach(function(r){ if(r.team.id === id) row = r; });
   return row;
 }
-/* Who this device is playing as, how far the team has got, and the rename button. */
-function teamBar(order, done){
-  var wrap = document.createElement("div"); wrap.className = "row-list teambar no-proj";
-  var bar = document.createElement("div"); bar.className = "lrow";
-
-  var who = document.createElement("div"); who.className = "tb-who";
-  var lab = document.createElement("span"); lab.className = "label"; lab.textContent = "Playing as";
-  var name = document.createElement("span"); name.className = "tb-name"; name.textContent = S.myTeam.name;
-  who.appendChild(lab); who.appendChild(document.createTextNode(" ")); who.appendChild(name);
-  bar.appendChild(who);
-
+/* One stat tile for the score card: a big value with a small label under it. */
+/* One tile of the score card: a big figure, its label, and, if given, a thin meter (0 to 1)
+   or any other node under it. */
+function statTile(value, label, cls, extra){
+  var t = document.createElement("div"); t.className = "sc-tile" + (cls ? " " + cls : "");
+  var v = document.createElement("div"); v.className = "sc-val"; v.textContent = value;
+  var l = document.createElement("div"); l.className = "sc-lab"; l.textContent = label;
+  t.appendChild(v); t.appendChild(l);
+  if(typeof extra === "number"){
+    var m = document.createElement("div"); m.className = "sc-meter"; m.setAttribute("aria-hidden", "true");
+    var i = document.createElement("i"); i.style.width = Math.max(0, Math.min(100, Math.round(extra * 100))) + "%";
+    m.appendChild(i); t.appendChild(m);
+  } else if(extra) t.appendChild(extra);
+  return t;
+}
+/* Every team as one pip, best first, with this team's lit: where it stands at a glance. */
+function rankPips(){
+  var rows = standings(), box = document.createElement("div");
+  box.className = "sc-pips"; box.setAttribute("aria-hidden", "true");
+  if(rows.length > 24) return null;
+  rows.forEach(function(r){
+    var p = document.createElement("span");
+    p.className = "sc-pip" + (S.myTeam && r.team.id === S.myTeam.id ? " me" : "");
+    box.appendChild(p);
+  });
+  return box;
+}
+/* The score card's lower part: one light per challenge, and points from the teacher. */
+function scoreLights(wrap, order, done){
+  var bar = document.createElement("div"); bar.className = "lrow sc-leds-row";
   var myS = mySolves(), row = myStanding();
   var score = document.createElement("div"); score.className = "tb-score";
   var sm = document.createElement("div"); sm.className = "tb-count";
-  // The team's total is its line on the scoreboard: its solves, plus or minus whatever the
-  // organizer gave or took by hand. While the board is frozen the scoreboard stops at the
-  // freeze but this team's own solves do not, so the bar counts those as they really are.
-  var solved = myS.reduce(function(a,x){ return a+(Number(x.points)||0); }, 0);
-  var total = solved + S.adjustments.reduce(function(a,x){ return a + (x.teamId === S.myTeam.id ? Number(x.points)||0 : 0); }, 0);
-  // Nothing is known until the first answer from the server, so no "0 solves" before then.
-  if(S.loaded) sm.textContent = nSolvesText(myS.length) + "  ·  " + nPoints(total);
+  if(S.loaded) sm.textContent = nSolvesText(myS.length) + " of " + order.length;
   score.appendChild(sm);
-  if(S.loaded && S.config.freeze && row && row.points !== total){
-    var fz = document.createElement("div"); fz.className = "tb-frozen";
-    fz.textContent = "The frozen scoreboard shows " + nPoints(row.points) + " for your team.";
-    score.appendChild(fz);
-  }
   if(order.length){
-    // The same lights as this team's row on the scoreboard: one per challenge, in the order below.
+    // One light per challenge, in the order below, the same lights as the team's scoreboard row.
     var leds = document.createElement("div"); leds.className = "leds tb-leds"; leds.setAttribute("role", "img");
     var lit = 0, g = null, cat = null;
     order.forEach(function(c){
@@ -203,12 +227,6 @@ function teamBar(order, done){
     score.appendChild(leds);
   }
   bar.appendChild(score);
-
-  if(S.config.renames !== 0 && !S.open.me){
-    var rn = mkBtn("ghost", "Rename team");
-    rn.addEventListener("click", function(){ openEditor("me"); });
-    bar.appendChild(rn);
-  }
   wrap.appendChild(bar);
   // Points the organizer gave or took by hand: each one, with its reason and when.
   if(row && row.adjustments.length){
@@ -218,6 +236,77 @@ function teamBar(order, done){
     adj.appendChild(adjustList(row.adjustments, true));
     wrap.appendChild(adj);
   }
+}
+/* The team's score card, the first thing it sees: who it is, where it stands against the
+   other teams, how accurate its guesses are, how much of the board it has, and the time left.
+   This replaces the old thin team bar. */
+function teamBar(order, done){
+  var wrap = document.createElement("div"); wrap.className = "row-list teambar scorecard no-proj";
+  // Before the start there is nothing to score yet: the card is the name and the time to go.
+  var soon = !!(S.loaded && eventState().k === "soon");
+  var sc = S.loaded && !soon ? scoreCard() : null;
+
+  // Top line: who you are, a frozen badge and the time left, and the rename button.
+  var top = document.createElement("div"); top.className = "sc-top";
+  var who = document.createElement("div"); who.className = "tb-who";
+  var lab = document.createElement("span"); lab.className = "label"; lab.textContent = "Playing as";
+  var name = document.createElement("span"); name.className = "tb-name"; name.textContent = S.myTeam.name;
+  who.appendChild(lab); who.appendChild(document.createTextNode(" ")); who.appendChild(name);
+  top.appendChild(who);
+
+  var badges = document.createElement("div"); badges.className = "sc-badges";
+  if(S.loaded && S.config.freeze){
+    var fb = document.createElement("span"); fb.className = "frozen-badge";
+    fb.title = "The scoreboard every team sees stopped moving" + (S.config.frozenAt ? " at " + fmtTime(S.config.frozenAt) : "") + ". Your own score keeps counting.";
+    var fl = document.createElement("span"); fl.className = "led amber"; fl.setAttribute("aria-hidden", "true");
+    var ft = document.createElement("span"); ft.textContent = "Standings frozen";
+    fb.appendChild(fl); fb.appendChild(ft);
+    badges.appendChild(fb);
+  }
+  if(soon){
+    var sw = document.createElement("span"); sw.className = "sc-left";
+    var sl = document.createElement("span"); sl.className = "led cyan"; sl.setAttribute("aria-hidden", "true");
+    sw.appendChild(sl);
+    sw.appendChild(countdownEl(S.config.startsAt));
+    var sww = document.createElement("span"); sww.className = "sc-left-w"; sww.textContent = "to start";
+    sw.appendChild(sww);
+    badges.appendChild(sw);
+  }
+  var left = S.loaded && !soon ? endsIn() : 0;
+  if(left > 0){
+    var ch = document.createElement("span"); ch.className = "sc-left" + (left < 5 * 60000 ? " soon" : "");
+    var cl = document.createElement("span"); cl.className = "led " + (left < 5 * 60000 ? "danger" : "cyan"); cl.setAttribute("aria-hidden", "true");
+    ch.appendChild(cl);
+    ch.appendChild(countdownEl(S.config.endsAt));
+    var cw = document.createElement("span"); cw.className = "sc-left-w"; cw.textContent = "left";
+    ch.appendChild(cw);
+    badges.appendChild(ch);
+  }
+  if(S.config.renames !== 0 && !S.open.me){
+    var rn = mkBtn("ghost sc-rename", "Rename team");
+    rn.addEventListener("click", function(){ openEditor("me"); });
+    badges.appendChild(rn);
+  }
+  top.appendChild(badges);
+  wrap.appendChild(top);
+
+  // The four tiles, the way an NCL score card reads: points, standing, accuracy, completion.
+  if(sc){
+    var tiles = document.createElement("div"); tiles.className = "sc-tiles";
+    tiles.appendChild(statTile(fmtScore(sc.points), "Points", "sc-points"));
+    tiles.appendChild(statTile(sc.rank ? "#" + sc.rank : "–", sc.teams ? "Rank of " + sc.teams + (sc.frozen ? " · frozen" : "") : "Rank", "sc-rank", rankPips()));
+    tiles.appendChild(statTile(sc.tries ? pct(sc.accuracy) : "–", sc.tries ? "Accuracy · " + sc.solved + " of " + sc.tries + " tries" : "Accuracy · no tries yet", "sc-acc", sc.tries ? sc.accuracy : 0));
+    tiles.appendChild(statTile(pct(sc.completion), "Completion · " + sc.solved + " of " + sc.total, "sc-comp", sc.completion));
+    wrap.appendChild(tiles);
+    if(S.config.freeze && sc.frozenPoints !== sc.points){
+      var fz = document.createElement("div"); fz.className = "tb-frozen";
+      fz.textContent = "The frozen scoreboard shows " + nPoints(sc.frozenPoints) + " for your team. Your real score keeps counting.";
+      wrap.appendChild(fz);
+    }
+  }
+
+  if(soon) wrap.classList.add("is-waiting");
+  else scoreLights(wrap, order, done);
   if(S.open.me && S.config.renames !== 0){
     wrap.appendChild(editorRow("me", {label:"New team name", value:S.myTeam.name, max:60, save: async function(v){
       var res = await apiPost("/team/rename", {code: S.code, name: v}, {"x-token": S.token || ""});

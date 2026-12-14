@@ -215,7 +215,18 @@ function codeRows(host, kind, item, sub){
     id.appendChild(sw);
   }
   var g = admEl("div", "grow");
-  g.appendChild(admEl("div", "nm", item.name));
+  var nmRow = admEl("div", "nm-row");
+  nmRow.appendChild(admEl("div", "nm", item.name));
+  // How many browsers have this code open right now (teams and dashboards).
+  if(kind !== "admin"){
+    var n = Number((S.online[kind] || {})[item.id]) || 0;
+    var chip = admEl("span", "online-chip" + (n ? " is-on" : ""));
+    chip.appendChild(admEl("span", "led" + (n ? " signal" : ""), null));
+    chip.appendChild(admEl("span", "", n + " online"));
+    chip.title = n === 1 ? "1 browser has this code open right now" : n + " browsers have this code open right now";
+    nmRow.appendChild(chip);
+  }
+  g.appendChild(nmRow);
   var sm = admEl("div", "sm");
   if(typeof sub === "string") sm.textContent = sub; else sm.appendChild(sub);
   g.appendChild(sm);
@@ -1120,6 +1131,9 @@ function renderAdmin(){
   if(!cfgDirty) admCfgFill();
   admCfgSync();
   admEventState();
+  renderNotes($("admNotes"));
+  admClock();
+  admEndCard();
 
   var order = admChallengeOrder();
   var canAdmins = S.level === "owner" || S.level === "super";
@@ -1154,7 +1168,9 @@ function renderAdmin(){
     var f = first[s.chalId];
     if(!f || (!f.bonus && (s.bonus || (s.at||0) < f.at))) first[s.chalId] = {at: s.at||0, teamId: s.teamId, bonus: !!s.bonus};
   });
-  $("teamCount").textContent = admCount(S.teams.length, "team", "teams");
+  var onTeams = 0;
+  S.teams.forEach(function(t){ onTeams += Number((S.online.team || {})[t.id]) || 0; });
+  $("teamCount").textContent = admCount(S.teams.length, "team", "teams") + (S.teams.length ? "  ·  " + onTeams + " online" : "");
   var tl = $("teamList"); tl.textContent = "";
   // A team's points are its solves and whatever was given or taken by hand.
   var stand = {};
@@ -1185,7 +1201,9 @@ function renderAdmin(){
   $("expScores").disabled = !S.teams.length;
 
   /* ---- dashboards ---- */
-  $("dashCount").textContent = admCount(S.dashboards.length, "dashboard", "dashboards");
+  var onDash = 0;
+  S.dashboards.forEach(function(d){ onDash += Number((S.online.dashboard || {})[d.id]) || 0; });
+  $("dashCount").textContent = admCount(S.dashboards.length, "dashboard", "dashboards") + (S.dashboards.length ? "  ·  " + onDash + " online" : "");
   var dl2 = $("dashList"); dl2.textContent = "";
   S.dashboards.forEach(function(d){ codeRows(dl2, "dashboard", d, "View only"); });
   if(loaded && !S.dashboards.length) admNone(dl2, "No dashboards yet.");
@@ -1470,6 +1488,8 @@ if(window.MutationObserver){
 setInterval(function(){
   if(S.role !== "admin" || S.tab !== "admin" || document.hidden) return;
   admEventState();
+  admClock();
+  admEndTick();
   if(admNextOpen && serverNow() >= admNextOpen){ admNextOpen = 0; render(); }
 }, 1000);
 
@@ -1535,10 +1555,10 @@ async function admPostNote(){
   admSay(m, "", "");
   var res = null;
   try{ res = await adminPost("/admin/note/add", {body: text}); }catch(e){ res = null; }
-  b.disabled = false; b.textContent = "Post note";
+  b.disabled = false; b.textContent = "Announce";
   if(res && res.data.ok){
     box.value = ""; admNoteCount();
-    admSay(m, "ok", "Posted.");
+    admSay(m, "ok", "Sent to every screen.");
     setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 2000);
     pull();
   } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not post the note."));
@@ -1821,6 +1841,203 @@ $("resetBtn").addEventListener("click", async function(){
   } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not clear."));
 });
 
+/* ---------------- the clock ----------------
+   Start now (only while everyone is still on the countdown), and move the end time by a few
+   minutes either way. Each one is a single write; every screen's countdown picks it up on
+   its next poll. Taking time away never sets the end in the past: at most it ends now. */
+function admClock(){
+  var c = S.config, now = serverNow(), big = $("clkBig"), note = $("clkNote");
+  var waiting = !!(S.loaded && c.startsAt && now < c.startsAt);
+  $("clkStartWrap").hidden = !waiting || !!c.ended;
+  var text, sub;
+  if(!S.loaded){ text = "…"; sub = ""; }
+  else if(c.ended){ text = "Ended"; sub = "The event was ended by two admins. See End the event below."; }
+  else if(!c.endsAt){ text = "No end time"; sub = "Add minutes to start a countdown from now, or set Ends at above."; }
+  else if(now >= c.endsAt){ text = "Time is up"; sub = "Ended " + admWhen(c.endsAt) + ". Add minutes to reopen the clock."; }
+  else { text = fmtLeft(c.endsAt - now) + " left"; sub = "Ends " + admWhen(c.endsAt) + (waiting ? " · starts in " + fmtLeft(c.startsAt - now) : ""); }
+  if(big.textContent !== text) big.textContent = text;
+  big.classList.toggle("soon", !!(S.loaded && c.endsAt && !c.ended && now < c.endsAt && c.endsAt - now < 300000));
+  if(note.textContent !== sub) note.textContent = sub;
+  var noEnd = !c.endsAt || !!c.ended;
+  Array.prototype.forEach.call(document.querySelectorAll("#adm-clock .clk-b.is-minus"), function(b){ b.disabled = noEnd || admClockBusy; });
+  Array.prototype.forEach.call(document.querySelectorAll("#adm-clock .clk-b.is-plus"), function(b){ b.disabled = !!c.ended || admClockBusy; });
+  $("clkAdd").disabled = !!c.ended || admClockBusy;
+  $("clkSub").disabled = noEnd || admClockBusy;
+}
+var admClockBusy = false;
+async function admShift(minutes){
+  var m = $("clkMsg");
+  if(admClockBusy || !minutes) return;
+  admClockBusy = true; admClock();
+  admSay(m, "", "");
+  var res = null;
+  try{ res = await adminPost("/admin/time", {op: "shift", minutes: minutes}); }catch(e){ res = null; }
+  admClockBusy = false;
+  if(res && res.data.ok){
+    var ends = res.data.config && res.data.config.endsAt;
+    admSay(m, "ok", (minutes > 0 ? "+" : "−") + Math.abs(minutes) + " min. Now ends " + (ends ? fmtTime(ends) : "now") + ".");
+    clearTimeout(admShift.t);
+    admShift.t = setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 4000);
+    await pull();
+  } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not move the clock."));
+  admClock();
+}
+Array.prototype.forEach.call(document.querySelectorAll("#adm-clock .clk-b"), function(b){
+  b.addEventListener("click", function(){ admShift(Number(b.dataset.min) || 0); });
+});
+function admCustomMinutes(){
+  var v = Math.round(Number($("clkMin").value));
+  if(!v || v < 1){ admSay($("clkMsg"), "err", "Type how many minutes first."); $("clkMin").focus(); return 0; }
+  return Math.min(v, 1440);
+}
+$("clkAdd").addEventListener("click", function(){ var v = admCustomMinutes(); if(v) admShift(v).then(function(){ $("clkMin").value = ""; }); });
+$("clkSub").addEventListener("click", function(){ var v = admCustomMinutes(); if(v) admShift(-v).then(function(){ $("clkMin").value = ""; }); });
+$("clkMin").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); $("clkAdd").click(); } });
+armed($("clkStart"), "Start now", "Start for everyone?", async function(){
+  var m = $("clkMsg"), res = null;
+  try{ res = await adminPost("/admin/time", {op: "start"}); }catch(e){ res = null; }
+  if(res && res.data.ok){ admSay(m, "ok", "Started. Every team has the challenges now."); await pull(); }
+  else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not start."));
+  admClock();
+});
+
+/* ---------------- ending the event ----------------
+   Two different admins, and every step on purpose: tick the box, type END, then press and
+   hold for three seconds. The first admin's hold asks; a second admin, on their own device,
+   does the same to confirm. The server checks that the two are different and that the ask
+   is less than ten minutes old. Then every team and dashboard screen turns to the podium. */
+var END_HOLD_MS = 3000;
+var endHolding = null, endBusy = false;
+function admEndPhase(){
+  if(S.config.ended) return "done";
+  if(S.endReq && S.endReq.mine) return "waiting";
+  if(S.endReq) return "confirm";
+  return "ask";
+}
+function admEndSync(){
+  var phase = admEndPhase();
+  var typed = $("endType").value.trim().toUpperCase() === "END";
+  var ready = (phase === "ask" || phase === "confirm") && $("endSure").checked && typed && !endBusy && S.loaded;
+  $("endHold").disabled = !ready;
+  $("endHold").classList.toggle("is-ready", ready);
+  $("undoBtn").disabled = $("undoType").value.trim().toUpperCase() !== "REOPEN" || endBusy;
+}
+function admEndTick(){
+  var st = $("endStatus"), r = S.endReq, phase = admEndPhase();
+  if(phase !== "waiting" && phase !== "confirm") return;
+  var left = r ? Math.max(0, r.exp - serverNow()) : 0;
+  var t = st.querySelector(".end-left");
+  if(t) t.textContent = left ? fmtLeft(left) : "now";
+}
+function admEndCard(){
+  var phase = admEndPhase(), r = S.endReq, c = S.config;
+  var card = $("adm-end");
+  card.dataset.phase = phase;
+  var led = $("navEndLed");
+  led.className = "led" + (phase === "confirm" ? " amber" : phase === "waiting" ? " cyan" : phase === "done" ? " danger" : "");
+  // The steps: what is done, what is next.
+  var at = {ask:1, waiting:2, confirm:2, done:4}[phase];
+  [1, 2, 3].forEach(function(n){
+    var li = $("endStep" + n);
+    li.classList.toggle("is-done", n < at);
+    li.classList.toggle("is-now", n === at);
+  });
+  var st = $("endStatus");
+  var key = phase + "|" + (r ? r.name + ":" + r.at : "") + "|" + (c.endedAt || 0);
+  if(st.dataset.k !== key){
+    st.dataset.k = key;
+    st.textContent = "";
+    if(phase === "waiting"){
+      st.appendChild(admEl("b", "", "You asked to end the event at " + fmtTime(r.at) + "."));
+      st.appendChild(document.createTextNode(" Waiting for a different admin to confirm it on their own device. The request runs out in "));
+      st.appendChild(admEl("span", "end-left", fmtLeft(r.exp - serverNow())));
+      st.appendChild(document.createTextNode("."));
+    } else if(phase === "confirm"){
+      st.appendChild(admEl("b", "", r.name + " asked to end the event at " + fmtTime(r.at) + "."));
+      st.appendChild(document.createTextNode(" As the second admin, confirm below, or cancel it. It runs out in "));
+      st.appendChild(admEl("span", "end-left", fmtLeft(r.exp - serverNow())));
+      st.appendChild(document.createTextNode("."));
+    }
+  }
+  st.hidden = !(phase === "waiting" || phase === "confirm");
+  st.className = "end-status" + (phase === "confirm" ? " is-urgent" : "");
+  $("endForm").hidden = !(phase === "ask" || phase === "confirm");
+  $("endWait").hidden = !(phase === "waiting" || phase === "confirm");
+  $("endDone").hidden = phase !== "done";
+  $("endSureLabel").textContent = phase === "confirm" ? "I am the second admin, and I am sure. Every team stops scoring." : "I am sure. Every team stops scoring.";
+  $("endTypeLabel").textContent = phase === "confirm" ? "Type END to confirm" : "Type END to ask";
+  if(!endHolding) $("endHoldText").textContent = phase === "confirm" ? "Hold to end the event" : "Hold to ask for the end";
+  $("endCancel").textContent = phase === "confirm" ? "Turn it down" : "Cancel the request";
+  if(phase === "done"){
+    var by = c.endedBy && c.endedBy.length ? ", by " + c.endedBy.join(" and ") : "";
+    $("endDoneText").textContent = "The event ended at " + (c.endedAt ? fmtTime(c.endedAt) : "?") + by + ". Every team and dashboard screen shows the final podium.";
+  }
+  admEndSync();
+}
+async function admEndSend(path, body, msgEl){
+  endBusy = true; admEndSync();
+  admSay(msgEl, "", "");
+  var res = null;
+  try{ res = await adminPost(path, body); }catch(e){ res = null; }
+  endBusy = false;
+  if(!res || !res.data.ok) admSay(msgEl, "err", !res ? NO_SERVER : (res.data.reason || "That did not go through."));
+  await pull();
+  admEndSync();
+  return !!(res && res.data.ok);
+}
+function endHoldStart(e){
+  var b = $("endHold");
+  if(b.disabled || endHolding) return;
+  if(e && e.type === "pointerdown"){ try{ b.setPointerCapture(e.pointerId); }catch(err){} }
+  b.classList.add("holding");
+  var phase = admEndPhase();
+  $("endHoldText").textContent = "Keep holding…";
+  endHolding = setTimeout(async function(){
+    endHolding = null;
+    b.classList.remove("holding");
+    b.classList.add("fired");
+    setTimeout(function(){ b.classList.remove("fired"); }, 600);
+    var ok = await admEndSend(phase === "confirm" ? "/admin/end/confirm" : "/admin/end/request", {confirm: $("endType").value.trim()}, $("endMsg"));
+    if(ok){ $("endType").value = ""; $("endSure").checked = false; }
+    render();
+  }, END_HOLD_MS);
+}
+function endHoldStop(){
+  if(!endHolding) return;
+  clearTimeout(endHolding); endHolding = null;
+  var b = $("endHold");
+  b.classList.remove("holding");
+  $("endHoldText").textContent = "Let go too soon. Hold for 3 seconds.";
+  setTimeout(function(){ if(!endHolding) admEndCard(); }, 1600);
+}
+(function(){
+  var b = $("endHold");
+  b.addEventListener("pointerdown", endHoldStart);
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(ev){ b.addEventListener(ev, endHoldStop); });
+  b.addEventListener("keydown", function(e){
+    if((e.key === " " || e.key === "Enter") && !e.repeat){ e.preventDefault(); endHoldStart(e); }
+  });
+  b.addEventListener("keyup", function(e){ if(e.key === " " || e.key === "Enter") endHoldStop(); });
+  b.addEventListener("blur", endHoldStop);
+  b.addEventListener("contextmenu", function(e){ e.preventDefault(); });   // a long press on a phone
+  b.addEventListener("click", function(e){ e.preventDefault(); });
+  ["input", "change"].forEach(function(ev){
+    $("endSure").addEventListener(ev, admEndSync);
+    $("endType").addEventListener(ev, admEndSync);
+    $("undoType").addEventListener(ev, admEndSync);
+  });
+})();
+$("endCancel").addEventListener("click", async function(){
+  await admEndSend("/admin/end/cancel", {}, $("endMsg"));
+  render();
+});
+$("endShow").addEventListener("click", function(){ setTab("board"); window.scrollTo(0, 0); });
+armed($("undoBtn"), "Undo the end", "Reopen for everyone?", async function(){
+  var ok = await admEndSend("/admin/end/undo", {confirm: $("undoType").value.trim()}, $("undoMsg"));
+  if(ok) $("undoType").value = "";
+  render();
+});
+
 /* ---------------- leaving ----------------
    Leaving has to empty the page: no flag, hint, note or written answer may stay behind in
    a part of it that is merely hidden. signOut() in core.js empties the parts it knows
@@ -1837,6 +2054,10 @@ function admWipe(){
   $("adm-answers").hidden = true; $("navAnswersLink").hidden = true; $("answerMarked").hidden = true;
   $("nMore").textContent = ""; admNew = null;
   admNoteCount(); admAdjSync();
+  ["clkMin","endType","undoType"].forEach(function(id){ $(id).value = ""; });
+  $("endSure").checked = false;
+  ["clkMsg","endMsg","undoMsg","endStatus"].forEach(function(id){ $(id).textContent = ""; });
+  admEndSync();
 }
 var admCoreSignOut = signOut;
 signOut = function(why){
