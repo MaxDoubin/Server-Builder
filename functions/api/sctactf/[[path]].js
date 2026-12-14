@@ -276,13 +276,43 @@ function notStarted(config, now) {
 }
 
 function submissionsClosed(config, now) {
+  // Over wins over everything else: once the time is up, it is ended, never "not started".
   if (config.ended) return "The event has ended.";
+  if (config.endsAt && now >= config.endsAt) return "The event has ended.";
   if (config.waiting) return "The event has not started yet.";
   if (!config.open) return "Submissions are closed.";
   if (config.startsAt && now < config.startsAt) return "The event has not started yet.";
-  if (config.endsAt && now >= config.endsAt) return "The event has ended.";
   return null;
 }
+
+/* The event settings with the text they were stored as, so a write can say "only if nobody
+ * changed them since" (putEventIf). */
+async function readEventRaw(db) {
+  const row = await db.prepare("SELECT v FROM config WHERE k = 'event'").first();
+  const raw = row ? String(row.v) : null;
+  return { raw, cfg: parseEvent(raw || "") };
+}
+/* Write the event settings only if they are still exactly what this request read (`raw`), so
+ * two admins pressing things at the same moment cannot quietly undo each other: the second
+ * write changes nothing, and the route says to look again. Check it with eventWritten(). */
+function putEventIf(db, raw, cfg, extraWhere = "", extraBinds = []) {
+  const v = JSON.stringify(cfg);
+  return raw == null
+    ? db.prepare(`INSERT INTO config (k, v) SELECT 'event', ? WHERE NOT EXISTS (SELECT 1 FROM config WHERE k = 'event')${extraWhere}`).bind(v, ...extraBinds)
+    : db.prepare(`UPDATE config SET v = ? WHERE k = 'event' AND v = ?${extraWhere}`).bind(v, raw, ...extraBinds);
+}
+const eventWritten = (res) => Boolean(res && res.meta && res.meta.changes === 1);
+/* Used up with an event write in the same batch: the ask (`k`, startask or endask) goes only
+ * if that write went in, that is, if the event now reads exactly `cfg`. A write that lost a
+ * race leaves the ask where it was, so it can still be confirmed. `askRaw`, when given, also
+ * has to be the ask this request read. */
+function dropAskIf(db, k, cfg, askRaw = null) {
+  return askRaw == null
+    ? db.prepare("DELETE FROM config WHERE k = ? AND EXISTS (SELECT 1 FROM config WHERE k = 'event' AND v = ?)").bind(k, JSON.stringify(cfg))
+    : db.prepare("DELETE FROM config WHERE k = ? AND v = ? AND EXISTS (SELECT 1 FROM config WHERE k = 'event' AND v = ?)").bind(k, askRaw, JSON.stringify(cfg));
+}
+const RACED = "Someone changed the event at the same moment. Look again, then try once more.";
+const TIME_UP = "Time is up. Add minutes on the clock first, then you can hold or start it again.";
 
 /* ---------- patterns ----------
  * An answer line that starts with "re:" is a pattern. It is NOT handed to JavaScript's own
@@ -737,7 +767,9 @@ async function buildState(db) {
   ]);
 
   const config = parseEvent(cfgR.results.length ? cfgR.results[0].v : "");
-  const started = !notStarted(config, now);
+  // Once it is over (ended, or the time ran out) the board shows it as over, never as not
+  // started, even if a start time was left behind.
+  const started = eventOver(config, now) || !notStarted(config, now);
   const frozen = config.freeze && config.frozenAt ? config.frozenAt : 0;
 
   // `open` is what is on the board right now. Scoring looks at every challenge, shown or not,
@@ -1605,8 +1637,8 @@ export async function onRequest(context) {
       if (teamId) {
         const now = Date.now();
         const config = await readConfig(db);
-        if (notStarted(config, now)) return bad("The event has not started yet.");
         if (eventOver(config, now)) return bad("The event is over. Files are put away.", 409);
+        if (notStarted(config, now)) return bad("The event has not started yet.");
         const got = await reachable(file.chalId, teamId, now);
         if (got.deny) return got.deny;
       }
@@ -1626,7 +1658,7 @@ export async function onRequest(context) {
     if (route === "admin/config" && method === "POST") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
-      const prev = await readConfig(db);
+      const { raw, cfg: prev } = await readEventRaw(db);
       const has = (k) => body[k] !== undefined && body[k] !== null;
       const freeze = body.freeze ? 1 : 0;
       const next = {
@@ -1648,8 +1680,8 @@ export async function onRequest(context) {
       if (prev.waiting) next.waiting = 1;
       // Ending the event is its own two-admin step (admin/end/*), never a side effect of saving.
       if (prev.ended) Object.assign(next, { ended: 1, endedAt: prev.endedAt || 0, endedBy: prev.endedBy || [], endPrev: prev.endPrev || null });
-      await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
-        .bind(JSON.stringify(next)).run();
+      if (next.startsAt && next.endsAt && next.endsAt <= next.startsAt) return bad("The end time has to be after the start time.");
+      if (!eventWritten(await putEventIf(db, raw, next).run())) return bad(RACED, 409);
       return json({ ok: true, config: next });
     }
 
@@ -1991,28 +2023,34 @@ export async function onRequest(context) {
     if (route === "admin/time" && method === "POST") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
-      const prev = await readConfig(db), now = Date.now();
+      const { raw, cfg: prev } = await readEventRaw(db), now = Date.now();
       const next = { ...prev };
       if (body.op === "start") {
         if (!a.who.super) return bad("Starting takes a second admin, or a super admin. Use Start the event.", 403);
+        if (prev.ended) return bad("The event has ended.", 409);
+        if (eventOver(prev, now)) return bad(TIME_UP, 409);
         if (!notStarted(prev, now)) return bad("The event has already started.", 409);
         delete next.waiting;
         next.startsAt = now;
       } else if (body.op === "shift") {
+        if (prev.ended) return bad("The event has ended. Undo the end first.", 409);
         const minutes = Math.round(num(body.minutes, 0));
         if (!minutes || Math.abs(minutes) > 24 * 60) return bad("Give a number of minutes, up to a day either way.");
+        // A start still ahead (a countdown, or a start time) is where the clock begins.
+        const startAhead = !prev.waiting && prev.startsAt > now ? prev.startsAt : 0;
         if (minutes > 0) {
-          // Time added to a clock that already ran out counts from now, not from the old end.
-          next.endsAt = Math.max(prev.endsAt || 0, now) + minutes * 60000;
+          // Time added to a clock that already ran out counts from now, not from the old end;
+          // added before the start, it counts from the start.
+          next.endsAt = Math.max(prev.endsAt || 0, now, startAhead) + minutes * 60000;
         } else {
           if (!prev.endsAt) return bad("There is no end time to take minutes from. Set one first.");
           next.endsAt = Math.max(now, prev.endsAt + minutes * 60000);
+          if (startAhead && next.endsAt <= startAhead) return bad("That would end it before it starts.");
         }
       } else {
         return bad("Start, or shift by some minutes?");
       }
-      await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
-        .bind(JSON.stringify(next)).run();
+      if (!eventWritten(await putEventIf(db, raw, next).run())) return bad(RACED, 409);
       return json({ ok: true, config: next });
     }
 
@@ -2142,41 +2180,61 @@ export async function onRequest(context) {
         db.prepare("SELECT v FROM config WHERE k = 'event'"),
         db.prepare("SELECT v FROM config WHERE k = 'startask'"),
       ]);
-      const prev = parseEvent(cfgRow.results.length ? cfgRow.results[0].v : "");
-      const found = parseJson(askRow.results.length ? askRow.results[0].v : "", null);
+      const raw = cfgRow.results.length ? String(cfgRow.results[0].v) : null;
+      const askRaw = askRow.results.length ? String(askRow.results[0].v) : null;
+      const prev = parseEvent(raw || "");
+      const found = parseJson(askRaw || "", null);
       const ask = found && found.exp > now ? found : null;
-      const putEvent = (cfg) => db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(cfg));
+      const putEvent = (cfg) => putEventIf(db, raw, cfg);
       const dropAsk = () => db.prepare("DELETE FROM config WHERE k = 'startask'");
       const delay = Math.round(num(body.delay, 0));
       const delayOk = Number.isFinite(delay) && delay >= 0 && delay <= 3600;
       const startIn = (seconds) => { const next = { ...prev, startsAt: now + seconds * 1000 }; delete next.waiting; return next; };
       const held = () => ({ ...prev, waiting: 1, startsAt: 0 });
 
+      // A countdown that would finish at or after the end time would start an event that is
+      // already over: refused, so the clock can never run over itself.
+      const endsTooSoon = (next) => Boolean(next.endsAt && next.endsAt <= next.startsAt);
+      const TOO_SOON = "The end time comes before this countdown would finish. Add minutes on the clock or change the end time first.";
+
       if (op === "hold") {
         if (prev.ended) return bad("The event has ended.", 409);
+        if (eventOver(prev, now)) return bad(TIME_UP, 409);
         if (str(body.confirm, 20).toUpperCase() !== "HOLD") return bad("Type HOLD to put the event on hold.");
         const next = held();
-        await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "startask", next)]);
+        if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
       if (op === "cancel") {
-        // Turns down an ask, and stops a countdown that is running: back on hold.
+        // Turns down an ask, and stops a countdown that is running: back on hold. The ask is
+        // taken back only if it is still the one this request saw: if it was confirmed in the
+        // same moment, the cancel says so instead of claiming it stopped anything.
         const counting = !prev.waiting && prev.startsAt && prev.startsAt > now;
         const next = counting ? held() : prev;
-        await db.batch(counting ? [dropAsk(), putEvent(next)] : [dropAsk()]);
+        const stmts = [];
+        if (counting) stmts.push(putEvent(next));
+        if (askRaw != null) stmts.push(db.prepare("DELETE FROM config WHERE k = 'startask' AND v = ?").bind(askRaw));
+        const out = stmts.length ? await db.batch(stmts) : [];
+        if (counting && !eventWritten(out[0])) return bad(RACED, 409);
+        if (!counting && askRaw != null && ask && !eventWritten(out[0])) return bad("Too late: it was just confirmed. Look again; you can stop the countdown.", 409);
         return json({ ok: true, config: next });
       }
       if (prev.ended) return bad("The event has ended.", 409);
+      if (eventOver(prev, now)) return bad(TIME_UP, 409);
       if (!notStarted(prev, now)) return bad("The event has already started.", 409);
       if (op === "now") {
         if (!a.who.super) return bad("Only a super admin can start it alone. Ask to start, and a second admin confirms.", 403);
         if (!delayOk) return bad("A countdown is from 0 seconds to an hour.");
         const next = startIn(delay);
-        await db.batch([putEvent(next), dropAsk()]);
+        if (endsTooSoon(next)) return bad(TOO_SOON, 409);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "startask", next)]);
+        if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
       if (op === "request") {
         if (!delayOk) return bad("A countdown is from 0 seconds to an hour.");
+        if (endsTooSoon(startIn(delay))) return bad(TOO_SOON, 409);
         if (ask && ask.by !== me) return bad(`${ask.name} already asked. Confirm it instead.`, 409);
         const mine = { by: me, name: myName, at: now, exp: now + END_ASK_MS, delay };
         await db.prepare("INSERT INTO config (k, v) VALUES ('startask', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(mine)).run();
@@ -2186,7 +2244,14 @@ export async function onRequest(context) {
         if (!ask) return bad("Nobody has asked to start, or the ask ran out. Ask again.", 409);
         if (ask.by === me) return bad("A different admin has to confirm. You are the one who asked.", 403);
         const next = startIn(Math.max(0, Math.min(3600, Number(ask.delay) || 0)));
-        await db.batch([putEvent(next), dropAsk()]);
+        if (endsTooSoon(next)) return bad(TOO_SOON, 409);
+        // One step: the event starts only if the ask is still there, unchanged, and is used up
+        // by this very write. A cancel that lands first wins, and this confirm is refused.
+        const [w] = await db.batch([
+          putEventIf(db, raw, next, " AND EXISTS (SELECT 1 FROM config WHERE k = 'startask' AND v = ?)", [askRaw]),
+          dropAskIf(db, "startask", next, askRaw),
+        ]);
+        if (!eventWritten(w)) return bad("The ask was turned down or changed at the same moment. Look again.", 409);
         return json({ ok: true, config: next });
       }
       return bad("No such step.", 404);
@@ -2205,11 +2270,13 @@ export async function onRequest(context) {
         db.prepare("SELECT v FROM config WHERE k = 'event'"),
         db.prepare("SELECT v FROM config WHERE k = 'endask'"),
       ]);
-      const prev = parseEvent(cfgRow.results.length ? cfgRow.results[0].v : "");
-      const found = parseJson(askRow.results.length ? askRow.results[0].v : "", null);
+      const raw = cfgRow.results.length ? String(cfgRow.results[0].v) : null;
+      const askRaw = askRow.results.length ? String(askRow.results[0].v) : null;
+      const prev = parseEvent(raw || "");
+      const found = parseJson(askRaw || "", null);
       const ask = found && found.exp > now ? found : null;
       const typed = str(body.confirm, 20).toUpperCase();
-      const putEvent = (cfg) => db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(cfg));
+      const putEvent = (cfg) => putEventIf(db, raw, cfg);
       const dropAsk = () => db.prepare("DELETE FROM config WHERE k = 'endask'");
 
       if (op === "request") {
@@ -2230,7 +2297,11 @@ export async function onRequest(context) {
         if (ask.by === me) return bad("A different admin has to confirm. You are the one who asked.", 403);
         if (typed !== "END") return bad("Type END to confirm.");
         const next = endedConfig(prev, now, [ask.name, myName]);
-        await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([
+          putEventIf(db, raw, next, " AND EXISTS (SELECT 1 FROM config WHERE k = 'endask' AND v = ?)", [askRaw]),
+          dropAskIf(db, "endask", next, askRaw),
+        ]);
+        if (!eventWritten(w)) return bad("The request was cancelled or changed at the same moment. Look again.", 409);
         return json({ ok: true, config: next });
       }
       // A super admin can end it alone, with the master key instead of a second admin.
@@ -2240,7 +2311,8 @@ export async function onRequest(context) {
         const refused = await needMaster(a.who, body.master);
         if (refused) return refused;
         const next = endedConfig(prev, now, [myName + " (master key)"]);
-        await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "endask", next)]);
+        if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
       if (op === "undo") {
@@ -2249,7 +2321,8 @@ export async function onRequest(context) {
         const was = prev.endPrev || {};
         const next = { ...prev, open: was.open ? 1 : 0, freeze: was.freeze ? 1 : 0, frozenAt: was.freeze ? was.frozenAt || now : 0 };
         delete next.ended; delete next.endedAt; delete next.endedBy; delete next.endPrev;
-        await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "endask", next)]);
+        if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
       return bad("No such step.", 404);
