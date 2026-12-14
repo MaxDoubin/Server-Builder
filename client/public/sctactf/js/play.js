@@ -11,6 +11,7 @@ var playLocked = null;  // challenge id -> true for the ones that were locked at
 var playSaid = {};      // "hint:<challenge id>" or "file:<challenge id>" -> the line of feedback shown there
 var playOpening = {};   // hint id -> true while the server is being asked for it
 var playFetching = {};  // file id -> true while it is being downloaded
+var playKept = {};      // "flag-<challenge id>" -> what was typed there when its category tab was closed
 
 /* ---------------- challenges (teams only) ---------------- */
 function renderPlay(){
@@ -69,7 +70,8 @@ function renderPlay(){
   // One tab per category, the way NCL groups its modules. challengeOrder() keeps each
   // category in one run, so the categories come out in order. Each tab shows how many of its
   // challenges the team has solved, and one category is open at a time (S.playCat).
-  var cats = [], byCat = {};
+  // No prototype: a category is typed by the organizer and may be "constructor" or "__proto__".
+  var cats = [], byCat = Object.create(null);
   order.forEach(function(c){
     var k = c.category || "Misc";
     if(!byCat[k]){ byCat[k] = []; cats.push(k); }
@@ -88,7 +90,12 @@ function renderPlay(){
     var ct = document.createElement("span"); ct.className = "cattab-c" + (got === list.length ? " done" : "");
     ct.textContent = got + "/" + list.length;
     b.appendChild(nm); b.appendChild(ct);
-    b.addEventListener("click", function(){ if(S.playCat !== k){ S.playCat = k; lastSig = null; render(); } });
+    b.addEventListener("click", function(){
+      if(S.playCat === k) return;
+      // A flag or written answer half typed in the tab being closed is kept, not thrown away.
+      document.querySelectorAll('#challengeList [id^="flag-"]').forEach(function(el){ if(el.value) playKept[el.id] = el.value; });
+      S.playCat = k; lastSig = null; render();
+    });
     tabs.appendChild(b);
   });
   host.appendChild(tabs);
@@ -108,6 +115,16 @@ function renderPlay(){
   });
   group.appendChild(head); group.appendChild(units);
   host.appendChild(group);
+  // Back in a tab: what was typed in it before is put back once.
+  Object.keys(playKept).forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    if(!el.value){
+      el.value = playKept[id];
+      if(el.tagName === "TEXTAREA") el.dispatchEvent(new Event("input"));   // the character count
+    }
+    delete playKept[id];
+  });
 
   var later = upcomingLine();
   if(later) host.appendChild(later);

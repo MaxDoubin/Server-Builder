@@ -143,6 +143,7 @@ function signOut(why){
   S.role = null; S.code = null; S.token = ""; S.myTeam = null; S.dashName = "";
   S.config = {}; S.teams = []; S.dashboards = []; S.challenges = []; S.solves = []; S.attempts = []; S.mine = null;
   S.myWrong = 0; S.playCat = null; S.seenNote = null; S.endReq = null; S.online = {team:{}, dashboard:{}};
+  if(typeof playKept === "object") playKept = {};   // half-typed flags do not outlive the session
   if(typeof resetFinal === "function") resetFinal();
   S.notes = []; S.upcoming = {count:0, nextAt:0}; S.myHints = {}; S.mySpent = {}; S.myAttempts = {}; S.unlocks = [];
   S.adjustments = []; S.myAnswers = {}; S.answers = [];
