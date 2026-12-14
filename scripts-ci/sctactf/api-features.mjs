@@ -1141,6 +1141,16 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   for (let i = 0; i < 5; i++) await asGuesser("admin/reset", { confirm: "RESET", master: "guess" + i });
   r = await asGuesser("admin/reset", { confirm: "RESET", master: ADMIN });
   ok("after five wrong master keys even the right one waits", r.status === 429, r.status);
+  // A burst cannot outrun the limit: four wrong, then forty at once, and only one more is tried.
+  const racer = (await admin("admin/admin/add", { name: "Racer", super: true })).d.admin;
+  const asRacer = (body) => call("POST", "admin/reset", { body, headers: { "x-admin-key": racer.code } });
+  for (let i = 0; i < 4; i++) await asRacer({ confirm: "RESET", master: "slow" + i });
+  const burst = await Promise.all(Array.from({ length: 40 }, (_, i) => asRacer({ confirm: "RESET", master: "fast" + i })));
+  const tried = burst.filter((x) => x.status === 403).length;
+  ok("a burst of master-key guesses gets exactly one more try", tried === 1 && burst.filter((x) => x.status === 429).length === 39, { tried });
+  r = await asBoss("admin/reset", { confirm: "RESET", master: "not it" });
+  const used = (await sql(`SELECT COUNT(*) AS n FROM entry_failures WHERE ip = 'master:${boss.id}'`))[0].n;
+  ok("each admin has its own count", r.status === 403 && used === 2, { used });
   ok("an ordinary admin cannot reset any more", (await asSecond("admin/reset", { confirm: "RESET", master: ADMIN })).status === 403);
   ok("a reset needs RESET typed", (await asBoss("admin/reset", { master: ADMIN })).status === 400);
   ok("a reset needs the master key", (await asBoss("admin/reset", { confirm: "RESET" })).status === 403);

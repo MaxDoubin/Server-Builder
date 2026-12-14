@@ -1183,11 +1183,19 @@ export async function onRequest(context) {
     if (!env.ADMIN_KEY) return bad("No master key is set on this project.", 503);
     const given = str(typed, 200);
     if (!given) return bad("Type the master key.", 403);   // a blank box is not a guess
+    // Every try takes a slot FIRST, in one statement, the way a code guess does in
+    // resolveCode(): a burst of parallel tries cannot all read the same count and slip past
+    // the limit together. The right key hands its slot back.
     const key = "master:" + adminKey(who), now = Date.now();
-    const tries = await db.prepare("SELECT COUNT(*) AS n FROM entry_failures WHERE ip = ? AND at > ?").bind(key, now - FAIL_WINDOW_MS).first();
-    if ((Number(tries?.n) || 0) >= MASTER_TRIES) return bad("Too many wrong master keys. Wait ten minutes and try again.", 429);
-    if (timingSafeEqual(given, env.ADMIN_KEY)) return null;
-    await db.prepare("INSERT INTO entry_failures (ip, at) VALUES (?, ?)").bind(key, now).run();
+    const slot = await db
+      .prepare("INSERT INTO entry_failures (ip, at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM entry_failures WHERE ip = ? AND at > ?) < ?")
+      .bind(key, now, key, now - FAIL_WINDOW_MS, MASTER_TRIES)
+      .run();
+    if (!slot.meta || !slot.meta.changes) return bad("Too many wrong master keys. Wait ten minutes and try again.", 429);
+    if (timingSafeEqual(given, env.ADMIN_KEY)) {
+      await db.prepare("DELETE FROM entry_failures WHERE rowid = ?").bind(slot.meta.last_row_id).run();
+      return null;
+    }
     return bad("That is not the master key.", 403);
   }
 
