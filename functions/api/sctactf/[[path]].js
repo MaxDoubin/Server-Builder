@@ -259,14 +259,15 @@ async function readConfig(db) {
  * the challenge itself: no text, hints, files, links, or written answers. Minutes added back
  * bring it all back, because this is worked out on every build, never stored. */
 function eventOver(config, now) {
-  return Boolean(config.ended) || Boolean(config.endsAt && now > config.endsAt);
+  // From the end time itself (>=), the same moment the cached board is set to expire.
+  return Boolean(config.ended) || Boolean(config.endsAt && now >= config.endsAt);
 }
 
 function submissionsClosed(config, now) {
   if (config.ended) return "The event has ended.";
   if (!config.open) return "Submissions are closed.";
   if (config.startsAt && now < config.startsAt) return "The event has not started yet.";
-  if (config.endsAt && now > config.endsAt) return "The event has ended.";
+  if (config.endsAt && now >= config.endsAt) return "The event has ended.";
   return null;
 }
 
@@ -700,6 +701,13 @@ function cleanLinks(v) {
  * moment the board changes by itself with nothing written: the event starting, or a
  * challenge opening. Zero means no such moment.
  */
+/** The earliest of these moments that is set, or 0 for none (never Infinity: that would
+ * reach the cache as null and the board would be reused until its backstop expired). */
+function nextChange(moments) {
+  const set = moments.filter((x) => Number(x) > 0);
+  return set.length ? Math.min(...set) : 0;
+}
+
 async function buildState(db) {
   const now = Date.now();
   const [cfgR, revR, teamsR, chalR, solvesR, hintsR, unlocksR, filesR, notesR, adjR] = await db.batch([
@@ -778,7 +786,7 @@ async function buildState(db) {
     rev: revR.results.length ? Number(revR.results[0].v) || 0 : 0,
     // The next moment this board changes by itself: the start, a challenge opening, or the
     // clock running out (when the challenges are put away). A cached board is rebuilt then.
-    until: Math.min(...[started ? nextAt : config.startsAt, !over && config.endsAt > now ? config.endsAt : 0].filter((x) => x > 0)) || 0,
+    until: nextChange([started ? nextAt : config.startsAt, !over && config.endsAt > now ? config.endsAt : 0]),
     pub: {
       config,
       teams: teamsR.results,

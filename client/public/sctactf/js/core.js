@@ -79,6 +79,9 @@ function stateSig(){
     S.myTeam ? S.myTeam.id + ":" + S.myTeam.name : "-",
     // A wrong guess moves only the team's own accuracy, and nothing else on the page.
     String(S.myWrong),
+    // The moment the clock runs out the page has to redraw even when nothing the server
+    // sends changes (a board with no challenge text to put away, say).
+    eventOver() ? "over" : "on",
     JSON.stringify(S.endReq), JSON.stringify(S.online)
   ].join("|");
 }
@@ -466,13 +469,13 @@ function firstBloodFor(chalId){
 /* Over: ended by the admins, or the clock ran out. The server stops sending the challenges'
    text, hints, files and written answers then; the page stops showing them the same second. */
 function eventOver(){
-  return !!(S.config && (S.config.ended || (S.config.endsAt && serverNow() > S.config.endsAt)));
+  return !!(S.config && (S.config.ended || (S.config.endsAt && serverNow() >= S.config.endsAt)));
 }
 function eventState(){
   var now = serverNow();
   if(S.config.ended) return {k:"closed", label:"Final results", ended:true};
   if(!S.config.open) return {k:"closed", label:"Submissions closed"};
-  if(S.config.endsAt && now > S.config.endsAt) return {k:"closed", label:"Event ended"};
+  if(S.config.endsAt && now >= S.config.endsAt) return {k:"closed", label:"Event ended"};
   if(S.config.startsAt && now < S.config.startsAt) return {k:"soon", label:"Starts soon"};
   if(S.config.freeze) return {k:"frozen", label:"Board frozen"};
   return {k:"live", label:"Live"};
