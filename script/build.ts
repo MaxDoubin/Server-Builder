@@ -49,6 +49,12 @@ async function buildAll() {
   const { buildCtfScene } = await import("./buildCtfScene.ts");
   await buildCtfScene();
 
+  // Last thing that touches dist/public/sctactf: its version covers every file in it,
+  // scene.js included, so an open CTF page knows when a newer one has gone live.
+  console.log("stamping CTF version...");
+  const { stampCtfVersion } = await import("./stampCtfVersion.ts");
+  await stampCtfVersion();
+
   console.log("prerendering pages for SEO...");
   execSync("npx tsx script/prerender.ts", { stdio: "inherit" });
 

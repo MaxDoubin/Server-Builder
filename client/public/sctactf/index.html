@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-build="dev">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -446,6 +446,21 @@
   </section>
 </main>
 
+<div id="updating" class="updating" hidden role="alertdialog" aria-live="assertive" aria-labelledby="updTitle" aria-describedby="updSub">
+  <div class="upd-box">
+    <div class="upd-ring" aria-hidden="true">
+      <svg viewBox="0 0 120 120" focusable="false"><circle class="upd-track" cx="60" cy="60" r="52"/><circle class="upd-arc" id="updArc" cx="60" cy="60" r="52"/></svg>
+      <span class="upd-num" id="updNum">10</span>
+    </div>
+    <div class="upd-kicker">· Updating</div>
+    <h2 class="upd-title" id="updTitle">A new version of the CTF is ready</h2>
+    <p class="upd-sub" id="updSub">This page refreshes by itself in a few seconds. Your team, your score and anything you have typed stay exactly where they are.</p>
+    <button type="button" class="go" id="updNow">Update now</button>
+  </div>
+</div>
+<div id="updToast" class="upd-toast" hidden role="status"><span class="led signal" aria-hidden="true"></span><span>Updated to the latest version</span></div>
+<button type="button" id="fsBack" class="fs-back" hidden>Click anywhere to go back to full screen</button>
+
 <div id="announce" class="announce" hidden role="alertdialog" aria-live="assertive" aria-label="Announcement from the organizer">
   <div class="announce-box">
     <div class="announce-kicker">· Announcement</div>
@@ -459,6 +474,7 @@
 <script src="js/dash.js"></script>
 <script src="js/play.js"></script>
 <script src="js/final.js"></script>
+<script src="js/update.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/main.js"></script>
 </body>
