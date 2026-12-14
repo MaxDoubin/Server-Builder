@@ -18,7 +18,11 @@
  * Nothing about the event is public. /state needs a team or dashboard code.
  */
 
-const CACHE_SECONDS = 30;     // how long a cached board may be reused at most; see sharedState()
+const CACHE_SECONDS = 120;    // how long a cached board may be reused at most; see sharedState()
+// A real change (a solve, an organiser edit, a challenge opening) raises the revision and drops
+// the cache at once, so the board still updates the instant anything happens. This only caps how
+// often an unchanged board is re-read from the database, so a higher number cuts idle reads
+// without any visible delay.
 const WRONG_PER_MINUTE = 5;   // wrong flags, per team per challenge
 const FAIL_WINDOW_MS = 10 * 60_000;
 const FAIL_LIMIT = 100;       // wrong codes per network per window; a class shares one IP, so this is generous
