@@ -299,6 +299,15 @@ function putEventIf(db, raw, cfg, extraWhere = "", extraBinds = []) {
     : db.prepare(`UPDATE config SET v = ? WHERE k = 'event' AND v = ?${extraWhere}`).bind(v, raw, ...extraBinds);
 }
 const eventWritten = (res) => Boolean(res && res.meta && res.meta.changes === 1);
+/* Used up with an event write in the same batch: the ask (`k`, startask or endask) goes only
+ * if that write went in, that is, if the event now reads exactly `cfg`. A write that lost a
+ * race leaves the ask where it was, so it can still be confirmed. `askRaw`, when given, also
+ * has to be the ask this request read. */
+function dropAskIf(db, k, cfg, askRaw = null) {
+  return askRaw == null
+    ? db.prepare("DELETE FROM config WHERE k = ? AND EXISTS (SELECT 1 FROM config WHERE k = 'event' AND v = ?)").bind(k, JSON.stringify(cfg))
+    : db.prepare("DELETE FROM config WHERE k = ? AND v = ? AND EXISTS (SELECT 1 FROM config WHERE k = 'event' AND v = ?)").bind(k, askRaw, JSON.stringify(cfg));
+}
 const RACED = "Someone changed the event at the same moment. Look again, then try once more.";
 const TIME_UP = "Time is up. Add minutes on the clock first, then you can hold or start it again.";
 
@@ -2165,7 +2174,7 @@ export async function onRequest(context) {
         if (eventOver(prev, now)) return bad(TIME_UP, 409);
         if (str(body.confirm, 20).toUpperCase() !== "HOLD") return bad("Type HOLD to put the event on hold.");
         const next = held();
-        const [w] = await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "startask", next)]);
         if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
@@ -2191,7 +2200,7 @@ export async function onRequest(context) {
         if (!delayOk) return bad("A countdown is from 0 seconds to an hour.");
         const next = startIn(delay);
         if (endsTooSoon(next)) return bad(TOO_SOON, 409);
-        const [w] = await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "startask", next)]);
         if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
@@ -2212,7 +2221,7 @@ export async function onRequest(context) {
         // by this very write. A cancel that lands first wins, and this confirm is refused.
         const [w] = await db.batch([
           putEventIf(db, raw, next, " AND EXISTS (SELECT 1 FROM config WHERE k = 'startask' AND v = ?)", [askRaw]),
-          db.prepare("DELETE FROM config WHERE k = 'startask' AND v = ?").bind(askRaw),
+          dropAskIf(db, "startask", next, askRaw),
         ]);
         if (!eventWritten(w)) return bad("The ask was turned down or changed at the same moment. Look again.", 409);
         return json({ ok: true, config: next });
@@ -2262,7 +2271,7 @@ export async function onRequest(context) {
         const next = endedConfig(prev, now, [ask.name, myName]);
         const [w] = await db.batch([
           putEventIf(db, raw, next, " AND EXISTS (SELECT 1 FROM config WHERE k = 'endask' AND v = ?)", [askRaw]),
-          db.prepare("DELETE FROM config WHERE k = 'endask' AND v = ?").bind(askRaw),
+          dropAskIf(db, "endask", next, askRaw),
         ]);
         if (!eventWritten(w)) return bad("The request was cancelled or changed at the same moment. Look again.", 409);
         return json({ ok: true, config: next });
@@ -2274,7 +2283,7 @@ export async function onRequest(context) {
         const refused = await needMaster(a.who, body.master);
         if (refused) return refused;
         const next = endedConfig(prev, now, [myName + " (master key)"]);
-        const [w] = await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "endask", next)]);
         if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
@@ -2284,7 +2293,7 @@ export async function onRequest(context) {
         const was = prev.endPrev || {};
         const next = { ...prev, open: was.open ? 1 : 0, freeze: was.freeze ? 1 : 0, frozenAt: was.freeze ? was.frozenAt || now : 0 };
         delete next.ended; delete next.endedAt; delete next.endedBy; delete next.endPrev;
-        const [w] = await db.batch([putEvent(next), dropAsk()]);
+        const [w] = await db.batch([putEvent(next), dropAskIf(db, "endask", next)]);
         if (!eventWritten(w)) return bad(RACED, 409);
         return json({ ok: true, config: next });
       }
