@@ -113,7 +113,7 @@ const COLUMNS = [
   // score card. It only ever goes up, and a correct guess never touches it.
   [6, "teams", "wrong", "INTEGER NOT NULL DEFAULT 0"],
 ];
-const DEFAULT_EVENT = { name: "South CTA CTF", subtitle: "", open: 1, renames: 1, freeze: 0, frozenAt: 0, startsAt: 0, endsAt: 0, firstBlood: 0 };
+const DEFAULT_EVENT = { name: "The Final Cut", subtitle: "", open: 1, renames: 1, freeze: 0, frozenAt: 0, startsAt: 0, endsAt: 0, firstBlood: 0 };
 // The revision: a counter that goes up with every write that changes what anyone sees.
 // A cached board is only reused while the revision it was built at is still the current one.
 // What is cached is this file's own data. Raise this when its shape changes, so a new
@@ -1622,7 +1622,7 @@ export async function onRequest(context) {
       const has = (k) => body[k] !== undefined && body[k] !== null;
       const freeze = body.freeze ? 1 : 0;
       const next = {
-        name: str(body.name, MAX_NAME_LEN) || "South CTA CTF",
+        name: str(body.name, MAX_NAME_LEN) || "The Final Cut",
         subtitle: str(body.subtitle, 120),
         open: body.open ? 1 : 0,
         // Whether teams may rename themselves. On unless the organiser turns it off.

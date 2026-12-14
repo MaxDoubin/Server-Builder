@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS presence (
 );
 
 INSERT OR IGNORE INTO config (k, v) VALUES ('event',
-  '{"name":"South CTA CTF","subtitle":"","open":1,"renames":1,"freeze":0,"frozenAt":0,"startsAt":0,"endsAt":0,"firstBlood":0}');
+  '{"name":"The Final Cut","subtitle":"","open":1,"renames":1,"freeze":0,"frozenAt":0,"startsAt":0,"endsAt":0,"firstBlood":0}');
 
 -- A placeholder so the board has something to score before the real challenges go in:
 -- one button, one point. Delete it, hide it or edit it from the Admin tab.

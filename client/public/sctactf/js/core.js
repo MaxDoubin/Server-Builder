@@ -674,7 +674,7 @@ function renderHeader(){
   $("leaveBtn").hidden = !signedIn;
   tp.hidden = !signedIn;
   if(!signedIn){
-    $("evName").textContent = "South CTA CTF";
+    $("evName").textContent = "The Final Cut";
     $("evSub").textContent = "Enter your code to get in.";
     $("clock").textContent = "";
     tp.textContent = ""; tp.removeAttribute("title");
@@ -682,7 +682,7 @@ function renderHeader(){
   }
   if(S.role === "team") setRole(tp, "Team", S.myTeam ? S.myTeam.name : "");
   else setRole(tp, S.role === "admin" ? "Admin" : "Dashboard");
-  $("evName").textContent = S.config.name || "South CTA CTF";
+  $("evName").textContent = S.config.name || "The Final Cut";
   if(S.lastError){
     $("evSub").textContent = "Cannot reach the scoreboard right now. Retrying.";
     $("statusPill").className = "pill closed";
