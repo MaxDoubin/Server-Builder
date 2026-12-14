@@ -48,7 +48,8 @@ var S = {
   msgs:{},         // per-challenge feedback, kept across re-renders
   open:{},         // inline editors that are open, so a redraw puts them back
   focusNext:null,
-  enterMsg:""
+  enterMsg:"",
+  thanks:null      // {name, team} once an organizer signed everyone out: the thank-you screen
 };
 var lastSig = null;
 var cfgDirty = false;   // the organiser has unsaved event settings; a poll must not overwrite them
@@ -156,6 +157,7 @@ function signOut(why){
   S.admins = []; S.level = "admin";
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
   S.enterMsg = why || "";
+  S.thanks = null;
   cfgDirty = false;
   try{ sessionStorage.removeItem(SS_ADMIN); localStorage.removeItem(LS_SESSION); }catch(e){}
   document.body.classList.remove("projector");
@@ -272,11 +274,25 @@ async function apiPost(path, data, headers){
   } finally { writes++; inflight--; }
 }
 async function adminPost(path, data){
+  var tok = S.token;
   var res = await apiPost(path, data, {"x-admin-key": S.code || "", "x-token": S.token || ""});
-  if(res.status === 401) signOut("The admin code was not accepted. Enter it again.");
+  if(res.status === 401 && S.token === tok){
+    if(wasSignedOut(res.data.reason)) thanksOut();
+    else signOut("The admin code was not accepted. Enter it again.");
+  }
   return res;
 }
 var CODE_GONE = "That code is no longer valid. Ask your teacher for the new one.";
+/* An organizer signed everyone out (the server says so in these words): this device goes to
+   the thank-you screen instead of the code box. */
+function wasSignedOut(reason){ return String(reason || "").indexOf("Signed out by the organizer") === 0; }
+function thanksOut(){
+  var name = String((S.config && S.config.name) || ""), team = S.role === "team" && S.myTeam ? String(S.myTeam.name || "") : "";
+  signOut("");
+  S.thanks = {name: name, team: team};
+  if(typeof render === "function") render();
+  setTimeout(function(){ var t = document.getElementById("thxTitle"); if(t && !t.closest("[hidden]")) t.focus(); }, 80);
+}
 
 function applyState(d){
   if(!d) return;
@@ -358,15 +374,17 @@ function pullLanded(n){
 /* One poll. Answers false only when its board was dropped for crossing a write. */
 var lastPollAt = 0;   // when the last poll left, so a tab in the background can still check in now and then
 async function pullOnce(){
-  var role = S.role, code = S.code, d = null, fail = null, w = writes;
+  var role = S.role, code = S.code, tok = S.token, d = null, fail = null, w = writes;
   lastPollAt = Date.now();
   try{
     d = role === "admin" ? await apiGet("/admin/state", {"x-admin-key": code, "x-token": S.token || ""})
                          : await apiGet("/state", {"x-code": code, "x-token": S.token || "", "x-device": deviceId()});
   }catch(e){ fail = e; }
   if(S.role !== role || S.code !== code) return true;   // left, or changed code, while this was in the air
+  if(S.token !== tok) return false;                      // got a new token while this was in the air (signed everyone else out)
   if(!fail && writes !== w) return false;                // a write crossed it: this board may be older
   if(fail){
+    if(fail.status === 401 && wasSignedOut(fail.message)){ thanksOut(); return true; }
     if(fail.status === 401 || fail.status === 403){
       signOut(role === "admin" ? "The admin code was not accepted. Enter it again." : CODE_GONE);
       return true;

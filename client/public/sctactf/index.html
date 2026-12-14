@@ -129,6 +129,17 @@
 
   <section id="view-final" class="final" hidden aria-live="polite"></section>
 
+  <!-- Where a device lands when an organizer signs everyone out. -->
+  <section id="view-thanks" class="thanks" hidden aria-live="polite">
+    <div class="thx-box">
+      <p class="marker-unit thx-kicker">· Signed out</p>
+      <h2 class="thx-title" id="thxTitle" tabindex="-1">Thanks for<br><span class="signal-text">playing.</span></h2>
+      <p class="thx-sub" id="thxSub">The organizer signed everyone out.</p>
+      <p class="thx-team" id="thxTeam" hidden></p>
+      <button class="go" id="thxBack" type="button">Enter a code</button>
+    </div>
+  </section>
+
   <section id="view-board" class="stack" hidden>
     <div id="boardNotes"></div>
     <div id="boardBanner"></div>
@@ -175,6 +186,8 @@
         <a href="#adm-dash" data-jump="adm-dash"><span>Dashboards</span><span class="adm-n" id="navDash"></span></a>
         <a href="#adminsCard" data-jump="adminsCard" id="navAdminsLink" hidden><span>Admins</span><span class="adm-n" id="navAdmins"></span></a>
         <a href="#adm-end" data-jump="adm-end" id="navEndLink"><span class="led" id="navEndLed" aria-hidden="true"></span><span>End event</span></a>
+        <a href="#adm-log" data-jump="adm-log"><span>Game log</span></a>
+        <a href="#adm-kick" data-jump="adm-kick"><span>Sign out all</span></a>
         <a href="#adm-reset" data-jump="adm-reset"><span>Reset</span></a>
       </nav>
       <div class="msg err" id="adminMsg" role="alert"></div>
@@ -486,6 +499,31 @@
           </div>
           <span class="msg" id="undoMsg" role="alert"></span>
         </div>
+      </div>
+    </div>
+
+    <div class="adm-danger adm-tool" id="adm-log">
+      <div class="dz-text">
+        <h2 tabindex="-1">Save the full game log</h2>
+        <p class="adm-note">Every team's final points and rank, and every solve, wrong guess (what was typed), hint opened, written answer and how it was marked, point given by hand and announcement, each with its time. No codes and no challenge answers are in it.</p>
+      </div>
+      <div class="dz-act">
+        <button class="ghost" id="logJson" type="button">Save the full log (JSON)</button>
+        <button class="ghost" id="logCsv" type="button">Save the timeline (CSV)</button>
+        <span class="msg" id="logMsg" role="status"></span>
+      </div>
+    </div>
+
+    <div class="adm-danger" id="adm-kick">
+      <div class="dz-text">
+        <h2 tabindex="-1">Sign everyone out</h2>
+        <p class="adm-note">Every team, dashboard and admin device except this one goes to a thank-you screen. Codes do not change, so anyone can come back in with theirs. Needs a super admin.</p>
+        <p class="adm-note dz-only" id="kickOnlySuper" hidden>Only a super admin can sign everyone out.</p>
+      </div>
+      <div class="dz-act" id="kickAct" hidden>
+        <input type="text" id="kickType" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LOGOUT" aria-label="Type LOGOUT">
+        <button class="ghost danger" id="kickBtn" type="button" disabled>Sign everyone out</button>
+        <span class="msg" id="kickMsg" role="alert"></span>
       </div>
     </div>
 

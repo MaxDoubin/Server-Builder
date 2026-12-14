@@ -44,7 +44,7 @@ ok("admin code is case sensitive", r.status === 403);
 r = await call("POST", "enter", { body: { code: "  " + ADMIN + "  " } });
 ok("admin code tolerates pasted whitespace", r.status === 200 && r.d.kind === "admin" && r.d.code === ADMIN);
 const adminToken = r.d.token;
-ok("admin gets a token too", /^[0-9a-f]{32}$/.test(adminToken));
+ok("admin gets a token too", /^[0-9a-z]+\.[0-9a-f]{32}$/.test(adminToken));
 
 // ---- teams and dashboards ----
 r = await admin("admin/team/add", { name: "Null  Pointers\u0007" });
@@ -163,7 +163,7 @@ r = await call("GET", "state", { headers: { "x-code": t1.code } });
 ok("old code stops working at once", r.status === 403);
 r = await call("POST", "enter", { body: { code: "falcon7" } });
 ok("new code works", r.d.ok && r.d.teamId === t1.id);
-ok("entry hands back the canonical code and a token", r.d.code === "FALCON7" && /^[0-9a-f]{32}$/.test(r.d.token), JSON.stringify(r.d));
+ok("entry hands back the canonical code and a token", r.d.code === "FALCON7" && /^[0-9a-z]+\.[0-9a-f]{32}$/.test(r.d.token), JSON.stringify(r.d));
 t1.code = "FALCON7"; t1.token = r.d.token;
 r = await admin("admin/dashboard/code", { id: d1.id, code: "FALCON7" });
 ok("a dashboard cannot take a team's code", !r.d.ok);
@@ -239,18 +239,18 @@ const cost = async () => { const [q, t] = (await (await fetch(base + "/__queries
 let k0 = await cost();
 for (let i = 0; i < 10; i++) await call("GET", "state", { headers: { "x-code": d1.code } });
 let k1 = await cost();
-ok("ten tokenless polls of an unchanged board: check the code, take a slot, hand it back; never a rebuild", k1.q - k0.q === 60 && k1.t - k0.t === 30, `statements=${k1.q - k0.q} trips=${k1.t - k0.t}`);
+ok("ten tokenless polls of an unchanged board: check the code, take a slot, hand it back; never a rebuild", k1.q - k0.q === 70 && k1.t - k0.t === 30, `statements=${k1.q - k0.q} trips=${k1.t - k0.t}`);
 const d1tok = (await call("POST", "enter", { body: { code: d1.code } })).d.token;
 k0 = await cost();
 for (let i = 0; i < 10; i++) await call("GET", "state", { headers: { "x-code": d1.code, "x-token": d1tok } });
 k1 = await cost();
-ok("ten polls from a signed-in dashboard: one round trip each, four small lookups, no writes, no rebuild", k1.q - k0.q === 40 && k1.t - k0.t === 10, `statements=${k1.q - k0.q} trips=${k1.t - k0.t}`);
+ok("ten polls from a signed-in dashboard: one round trip each, five small lookups, no writes, no rebuild", k1.q - k0.q === 50 && k1.t - k0.t === 10, `statements=${k1.q - k0.q} trips=${k1.t - k0.t}`);
 const t2tok = (await call("POST", "enter", { body: { code: t2.code } })).d.token;
 await call("GET", "state", { headers: { "x-code": t2.code, "x-token": t2tok } });   // warms this team's own part
 k0 = await cost();
 for (let i = 0; i < 10; i++) await call("GET", "state", { headers: { "x-code": t2.code, "x-token": t2tok } });
 k1 = await cost();
-ok("ten polls from a signed-in team device: the same, its own part is cached too", k1.q - k0.q === 40 && k1.t - k0.t === 10, `statements=${k1.q - k0.q} trips=${k1.t - k0.t}`);
+ok("ten polls from a signed-in team device: the same, its own part is cached too", k1.q - k0.q === 50 && k1.t - k0.t === 10, `statements=${k1.q - k0.q} trips=${k1.t - k0.t}`);
 // and yet nothing is ever stale
 await admin("admin/team/rename", { id: t2.id, name: "Renamed By Admin" });
 r = await call("GET", "state", { headers: { "x-code": d1.code, "x-token": d1tok } });
@@ -319,7 +319,7 @@ ok("owner assigns a custom admin code", r.d.ok && r.d.code === "JACOBISCOOL", JS
 r = await admin("admin/team/code", { id: t1.id, code: "JACOBISCOOL" });
 ok("a team cannot take an admin's code", !r.d.ok);
 r = await call("POST", "enter", { body: { code: "JacobIsCool" } });
-ok("the extra code enters as admin, any case", r.d.ok && r.d.kind === "admin" && r.d.code === "JACOBISCOOL" && r.d.name === "Jacob" && /^[0-9a-f]{32}$/.test(r.d.token), JSON.stringify(r.d));
+ok("the extra code enters as admin, any case", r.d.ok && r.d.kind === "admin" && r.d.code === "JACOBISCOOL" && r.d.name === "Jacob" && /^[0-9a-z]+\.[0-9a-f]{32}$/.test(r.d.token), JSON.stringify(r.d));
 const xa = { "x-admin-key": "JACOBISCOOL", "x-token": r.d.token };
 r = await call("GET", "admin/state", { headers: xa });
 ok("extra admin reads everything about the event", r.status === 200 && r.d.challenges.some((c) => "flag" in c) && r.d.teams[0].code);

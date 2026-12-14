@@ -14,7 +14,8 @@ function syncChrome(){
   if(tabs.length && tabs.indexOf(S.tab) < 0) S.tab = tabs[0];
   document.body.classList.toggle("dash", dash);
   document.body.classList.toggle("final", fin);
-  $("view-enter").hidden = !!S.role;
+  $("view-enter").hidden = !!S.role || !!S.thanks;
+  $("view-thanks").hidden = !!S.role || !S.thanks;
   $("view-dash").hidden = !dash || fin;
   $("view-final").hidden = !fin;
   ["board","play","admin"].forEach(function(n){
@@ -54,6 +55,11 @@ function render(){
     renderHeader();
     if(!S.role){
       $("enterMsg").textContent = S.enterMsg || "";
+      if(S.thanks){
+        $("thxSub").textContent = "The organizer signed everyone out of " + (S.thanks.name || "the CTF") + ".";
+        $("thxTeam").hidden = !S.thanks.team;
+        $("thxTeam").textContent = S.thanks.team ? "Great work, " + S.thanks.team + "." : "";
+      }
     } else if(showsFinal()){
       renderFinal();
     } else if(S.role === "dashboard"){
@@ -207,3 +213,10 @@ setInterval(function(){
 }, 1000);
 // "2 min ago" goes stale on a board nobody is touching, so the dashboard redraws on a slow timer too.
 setInterval(function(){ if(S.role === "dashboard" && S.loaded && !document.hidden) render(); }, 30000);
+
+/* The thank-you screen's way back: the code box, with nothing in it. */
+$("thxBack").addEventListener("click", function(){
+  S.thanks = null;
+  render();
+  setTimeout(function(){ var c = document.getElementById("codeInput"); if(c) c.focus(); }, 60);
+});
