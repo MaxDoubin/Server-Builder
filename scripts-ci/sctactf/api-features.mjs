@@ -1166,6 +1166,51 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   await admin("admin/config", { ...CONFIG, startsAt: 0 });
 }
 
+// ================= once it is over, the challenges are put away =================
+{
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  const tP = (await admin("admin/team/add", { name: "Put Away" })).d.team;
+  const cQ = await addChal({ title: "Shelved One", category: "Shelf", points: 7, flag: "sctf{pa}", description: "THE-QUESTION-TEXT", links: [{ label: "LINK-LABEL", url: "https://example.com/put-away" }], hints: [{ body: "HINT-TEXT-OPENED", cost: 0 }] });
+  const cE = await addChal({ title: "Shelved Essay", category: "Shelf", points: 5, flag: "", review: 1, description: "ESSAY-QUESTION" });
+  await admin("admin/file/add", { challengeId: cQ, name: "put-away.txt", data: b64("file data") });
+  const hintP = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cQ).hints[0].id;
+  const fileP = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cQ).files[0].id;
+  await call("POST", "hint", { body: { code: tP.code, hintId: hintP } });
+  await submit(tP.code, cE, "MY-WRITTEN-ANSWER");
+  await submit(tP.code, cQ, "sctf{pa}");
+  const getFile = () => call("GET", "file/" + fileP, { headers: { "x-code": tP.code } });
+  let s = JSON.stringify(await state(tP.code));
+  ok("while it runs, a team has the question, its opened hint and its written answer", /THE-QUESTION-TEXT/.test(s) && /HINT-TEXT-OPENED/.test(s) && /MY-WRITTEN-ANSWER/.test(s) && /put-away\.txt/.test(s));
+  ok("while it runs, a team can download a file", (await getFile()).status === 200);
+
+  // The clock runs out with no write at all: the cached board has to notice by itself.
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: Date.now() + 1500 });
+  await state(tP.code); await state(dash.code);   // both cached, built before the end
+  await new Promise((done) => setTimeout(done, 1700));
+  const sv = await state(tP.code), sd = await state(dash.code);
+  s = JSON.stringify(sv);
+  ok("when the clock runs out, a team is sent none of the challenge text, links, files, opened hints or written answers",
+    !/THE-QUESTION-TEXT|ESSAY-QUESTION|LINK-LABEL|put-away|HINT-TEXT-OPENED|MY-WRITTEN-ANSWER/.test(s), s.slice(0, 300));
+  const shelf = sv.challenges.find((c) => c.id === cQ);
+  ok("it keeps each challenge's category, title and points", shelf && shelf.category === "Shelf" && shelf.title === "Shelved One" && shelf.points === 7, shelf);
+  ok("and the team's own solves", (sv.mine || []).some((x) => x.chalId === cQ));
+  ok("a dashboard is sent no challenge text either", !/THE-QUESTION-TEXT|ESSAY-QUESTION/.test(JSON.stringify(sd)));
+  r = await call("POST", "hint", { body: { code: tP.code, hintId: hintP } });
+  ok("a hint cannot be opened once it is over", r.status === 409, r.status);
+  ok("a file cannot be downloaded once it is over", (await getFile()).status === 409);
+  ok("the organizer still has everything", /THE-QUESTION-TEXT/.test(JSON.stringify((await adminGet("admin/state")).d)));
+  await admin("admin/time", { op: "shift", minutes: 5 });
+  ok("adding minutes back brings it all back", /THE-QUESTION-TEXT/.test(JSON.stringify(await state(tP.code))) && (await getFile()).status === 200);
+
+  // Ended by the admins, with time still on the clock: put away just the same.
+  await admin("admin/end/force", { confirm: "END", master: ADMIN });
+  s = JSON.stringify(await state(tP.code));
+  ok("once the admins end it, the challenges are put away too", !/THE-QUESTION-TEXT|HINT-TEXT-OPENED|MY-WRITTEN-ANSWER/.test(s) && /Shelved One/.test(s));
+  await admin("admin/end/undo", { confirm: "REOPEN" });
+  ok("undoing the end brings them back", /THE-QUESTION-TEXT/.test(JSON.stringify(await state(tP.code))));
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+}
+
 // ================= one more look for leaks, with everything in play =================
 const cSecret = await addChal({ title: "Leak check", flag: "sctf{NEVER-IN-A-REPLY}\nre:never-[0-9]+-pattern", hints: [{ body: "HINT-BODY-NEVER-FREE", cost: 9 }] });
 const everything = [

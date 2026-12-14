@@ -363,3 +363,12 @@ button.file-get[aria-busy="true"]{opacity:1;border-color:hsl(var(--cyan) / .5);c
   .sc-left.soon{animation:none}
   .sc-meter i{transition:none}
 }
+
+/* Once the event is over: every challenge is one quiet line, its light, points, name and
+   whether the team got it. Nothing else of it is left on the page (play.js overCard). */
+.ch.over{padding-block:var(--s3)}
+.ch.over .ch-main,.ch.over .ch-act{align-self:center}
+.ch.over .ch-title{font-size:var(--fs-name)}
+.ch.over:not(.solved) .ch-title{color:var(--ink-2)}
+.ch.over .solvedbar{padding-top:0;color:var(--ink-3)}
+.ch.over.solved .solvedbar{color:var(--ink-2)}
