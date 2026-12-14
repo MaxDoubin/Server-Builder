@@ -79,9 +79,14 @@ function buildPodium(rows){
   if(rest.length){
     var list = finEl("ol", "pod-rest");
     list.setAttribute("aria-label", "Everyone else");
+    // Four or more: a wide screen shows them in two columns, read down the first, then
+    // the second, so the whole page still fits on one screen of a wall.
+    var half = Math.ceil(rest.length / 2), split = rest.length >= 4;
+    if(split){ list.classList.add("is-split"); list.style.setProperty("--rows", String(half)); }
     rest.forEach(function(r, i){
       var li = finEl("li", "pod-row");
       li.style.setProperty("--i", String(i));
+      if(split && i === half) li.classList.add("is-colhead");
       if(S.myTeam && r.team.id === S.myTeam.id) li.classList.add("is-you");
       li.appendChild(finEl("span", "pod-row-rk", ordinalText(r.rank)));
       var nm = finEl("span", "pod-row-nm");
