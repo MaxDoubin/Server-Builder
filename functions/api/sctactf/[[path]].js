@@ -2243,7 +2243,9 @@ export async function onRequest(context) {
       const refused = await needMaster(a.who, body.master);
       if (refused) return refused;
       const prev = await readConfig(db);
-      const next = { ...prev, freeze: 0, frozenAt: 0 };
+      // The clock goes back to the beginning too: no start or end time, no freeze, and the
+      // event waits on hold until someone presses START (the START menu, with its countdown).
+      const next = { ...prev, freeze: 0, frozenAt: 0, startsAt: 0, endsAt: 0, waiting: 1 };
       if (prev.ended) next.open = prev.endPrev && prev.endPrev.open === 0 ? 0 : 1;
       delete next.ended; delete next.endedAt; delete next.endedBy; delete next.endPrev;
       await db.batch([
@@ -2255,6 +2257,7 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM notes"),
         db.prepare("UPDATE teams SET wrong = 0"),
         db.prepare("DELETE FROM config WHERE k = 'endask'"),
+        db.prepare("DELETE FROM config WHERE k = 'startask'"),
         db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(next)),
       ]);
       return json({ ok: true, config: next });

@@ -1841,7 +1841,7 @@ armed($("resetBtn"), "Reset the event", "Really reset for everyone?", async func
   key = "";
   if(res && res.data.ok){
     $("resetType").value = "";
-    admSay(m, "ok", "The event is reset.");
+    admSay(m, "ok", "The event is reset and on hold. Set the end time if you want one, then press START.");
     setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 4000);
     await pull();
   } else admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not reset."));
