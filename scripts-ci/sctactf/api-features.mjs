@@ -1253,6 +1253,54 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
 }
 
+// ================= sign everyone out; the full game log =================
+{
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  const tK = (await admin("admin/team/add", { name: "Kick Team" })).d.team;
+  const ent = (await call("POST", "enter", { body: { code: tK.code } })).d;
+  ok("a token says when it was handed out", /^[0-9a-z]+\.\S+$/.test(ent.token), ent.token);
+  const pollK = (tok) => call("GET", "state", { headers: { "x-code": ent.code, "x-token": tok } });
+  ok("a signed-in team polls as before", (await pollK(ent.token)).status === 200);
+  const dashEnt = (await call("POST", "enter", { body: { code: dash.code } })).d;
+  const plain = (await admin("admin/admin/add", { name: "Plain" })).d.admin;
+  const plainEnt = (await call("POST", "enter", { body: { code: plain.code } })).d;
+  const kicker = (await admin("admin/admin/add", { name: "Kicker", super: true })).d.admin;
+  const kickEnt = (await call("POST", "enter", { body: { code: kicker.code } })).d;
+  const asKicker = (body) => call("POST", "admin/kick", { body, headers: { "x-admin-key": kickEnt.code, "x-token": kickEnt.token } });
+  ok("an ordinary admin cannot sign everyone out",
+    (await call("POST", "admin/kick", { body: { confirm: "LOGOUT" }, headers: { "x-admin-key": plainEnt.code, "x-token": plainEnt.token } })).status === 403);
+  ok("LOGOUT has to be typed", (await asKicker({ confirm: "bye" })).status === 400);
+  r = await asKicker({ confirm: "logout" });
+  ok("a super admin signs everyone out", r.d.ok && typeof r.d.token === "string" && r.d.token.length > 10, r.d);
+  const k = await pollK(ent.token);
+  ok("a team's device is signed out, and told thanks for playing", k.status === 401 && /Thanks for playing/.test(k.d.reason), k.d);
+  ok("so is a dashboard", (await call("GET", "state", { headers: { "x-code": dashEnt.code, "x-token": dashEnt.token } })).status === 401);
+  ok("and every other admin", (await call("GET", "admin/state", { headers: { "x-admin-key": plainEnt.code, "x-token": plainEnt.token } })).status === 401);
+  ok("the admin who did it stays in, on the token it was handed",
+    (await call("GET", "admin/state", { headers: { "x-admin-key": kickEnt.code, "x-token": r.d.token } })).status === 200);
+  const back = (await call("POST", "enter", { body: { code: tK.code } })).d;
+  ok("the same code gets straight back in", back.ok && (await pollK(back.token)).status === 200);
+  ok("the online counts start again from zero", (await sql("SELECT COUNT(*) AS n FROM presence"))[0].n === 0);
+
+  const cL = await addChal({ title: "Logged One", category: "Log", points: 9, flag: "sctf{log-answer}" });
+  await submit(tK.code, cL, "sctf{typo-one}");
+  await submit(tK.code, cL, "sctf{log-answer}");
+  await admin("admin/adjust/add", { teamId: tK.id, points: 3, reason: "Great teamwork" });
+  await admin("admin/note/add", { body: "LOGGED-NOTE" });
+  const lg = (await adminGet("admin/results")).d;
+  ok("the game log has the event, the standings, the challenges and a timeline",
+    lg.format === "sctactf-results" && lg.event && Array.isArray(lg.standings) && Array.isArray(lg.challenges) && Array.isArray(lg.timeline), Object.keys(lg || {}));
+  const row = lg.standings.find((x) => x.team === "Kick Team");
+  ok("it has each team's final points, rank, solves and wrong guesses", row && row.points === 12 && row.rank >= 1 && row.solves === 1 && row.wrongGuesses === 1, row);
+  const tl = JSON.stringify(lg.timeline);
+  ok("every wrong guess is in it, with what was typed", /"wrong guess"/.test(tl) && /sctf\{typo-one\}/.test(tl));
+  ok("every solve, point given by hand and announcement too", /"solve"/.test(tl) && /Great teamwork/.test(tl) && /LOGGED-NOTE/.test(tl));
+  ok("the timeline is in time order", lg.timeline.every((x, i, all) => !i || (all[i - 1].at || 0) <= (x.at || 0)));
+  const whole = JSON.stringify(lg);
+  ok("it holds no join codes and no answers", !whole.includes(tK.code) && !whole.includes(kicker.code) && !whole.includes("log-answer"));
+  ok("a team cannot get it", (await call("GET", "admin/results", { headers: { "x-admin-key": tK.code } })).status >= 400);
+}
+
 // ================= one more look for leaks, with everything in play =================
 const cSecret = await addChal({ title: "Leak check", flag: "sctf{NEVER-IN-A-REPLY}\nre:never-[0-9]+-pattern", hints: [{ body: "HINT-BODY-NEVER-FREE", cost: 9 }] });
 const everything = [

@@ -1848,6 +1848,62 @@ armed($("resetBtn"), "Reset the event", "Really reset for everyone?", async func
   setTimeout(admResetSync, 0);   // after armed() hands the button back: off again until a key is typed
 });
 
+/* Sign everyone out: a super admin, LOGOUT typed, then a second click. Every other device
+   goes to the thank-you screen; this one is handed a fresh token and stays in. */
+function admKickSync(){ $("kickBtn").disabled = $("kickType").value.trim().toUpperCase() !== "LOGOUT"; }
+["input", "change"].forEach(function(ev){ $("kickType").addEventListener(ev, admKickSync); });
+armed($("kickBtn"), "Sign everyone out", "Really sign everyone out?", async function(){
+  var m = $("kickMsg"), res = null;
+  try{ res = await adminPost("/admin/kick", {confirm: $("kickType").value.trim()}); }catch(e){ res = null; }
+  if(res && res.data.ok){
+    if(res.data.token){ S.token = String(res.data.token); saveSession(); }
+    $("kickType").value = "";
+    admSay(m, "ok", "Everyone else is signed out. They see the thank-you screen and can come back in with their code.");
+    setTimeout(function(){ if(m.className === "msg ok") m.textContent = ""; }, 8000);
+    await pull();
+  } else if(S.role === "admin") admSay(m, "err", !res ? NO_SERVER : (res.data.reason || "Could not sign everyone out."));
+  setTimeout(admKickSync, 0);
+});
+
+/* The full game log, as the server keeps it: one JSON file with everything, or the timeline
+   alone as a spreadsheet. Any admin. */
+async function admResults(){
+  var m = $("logMsg");
+  admSay(m, "", "Getting the log…");
+  try{ return await apiGet("/admin/results", admExportHeaders()); }
+  catch(e){
+    if(e.status === 401){ if(wasSignedOut(e.message)) thanksOut(); else signOut("The admin code was not accepted. Enter it again."); return null; }
+    admSay(m, "err", "Could not get the log: " + (e.message || NO_SERVER));
+    return null;
+  }
+}
+function admLogStem(){ return admFileStem() + "-game-log-" + admStamp(Date.now()).replace(/[: ]/g, "-"); }
+$("logJson").addEventListener("click", async function(){
+  var b = $("logJson"); b.disabled = true;
+  var d = await admResults();
+  b.disabled = false;
+  if(!d || S.role !== "admin") return;
+  admSave(admLogStem() + ".json", JSON.stringify(d, null, 2) + "\n", "application/json");
+  admSay($("logMsg"), "ok", "Saved: " + (d.standings || []).length + " teams, " + (d.timeline || []).length + " things that happened.");
+});
+$("logCsv").addEventListener("click", async function(){
+  var b = $("logCsv"); b.disabled = true;
+  var d = await admResults();
+  b.disabled = false;
+  if(!d || S.role !== "admin") return;
+  var lines = ["time,what,team,challenge,points,detail"];
+  (d.timeline || []).forEach(function(x){
+    lines.push([x.at ? admStamp(x.at) : "", admCsvCell(x.type), admCsvCell(x.team), admCsvCell(x.challenge), admCsvCell(x.points), admCsvCell(x.detail)].join(","));
+  });
+  lines.push("");
+  lines.push("final rank,team,points,solves,wrong guesses,hints opened,points by hand,last solve");
+  (d.standings || []).forEach(function(r){
+    lines.push([r.rank, admCsvCell(r.team), r.points, r.solves, r.wrongGuesses, r.hintsOpened, r.pointsByHand, r.lastSolveAt ? admStamp(r.lastSolveAt) : ""].join(","));
+  });
+  admSave(admLogStem() + ".csv", "\ufeff" + lines.join("\r\n") + "\r\n", "text/csv;charset=utf-8");
+  admSay($("logMsg"), "ok", "Saved: " + (d.timeline || []).length + " things that happened, then the final standings.");
+});
+
 /* ---------------- the clock ----------------
    Start now (only while everyone is still on the countdown), and move the end time by a few
    minutes either way. Each one is a single write; every screen's countdown picks it up on
@@ -2111,6 +2167,8 @@ function admEndCard(){
   $("endMaster").hidden = !canMaster || phase === "done";
   $("resetAct").hidden = !canMaster;
   $("resetOnlySuper").hidden = canMaster || !S.loaded;
+  $("kickAct").hidden = !canMaster;
+  $("kickOnlySuper").hidden = canMaster || !S.loaded;
   $("endSureLabel").textContent = phase === "confirm" ? "I am the second admin, and I am sure. Every team stops scoring." : "I am sure. Every team stops scoring.";
   $("endTypeLabel").textContent = phase === "confirm" ? "Type END to confirm" : "Type END to ask";
   if(!endHolding) $("endHoldText").textContent = phase === "confirm" ? "Hold to end the event" : "Hold to ask for the end";
@@ -2218,7 +2276,7 @@ function admWipe(){
   $("adm-answers").hidden = true; $("navAnswersLink").hidden = true; $("answerMarked").hidden = true;
   $("nMore").textContent = ""; admNew = null;
   admNoteCount(); admAdjSync();
-  ["clkMin","endType","undoType","endMasterKey","endMasterType","resetKey","resetType","stCustom","stHoldType"].forEach(function(id){ $(id).value = ""; });
+  ["clkMin","endType","undoType","endMasterKey","endMasterType","resetKey","resetType","stCustom","stHoldType","kickType"].forEach(function(id){ $(id).value = ""; });
   $("stSure").checked = false;
   $("endSure").checked = false;
   ["clkMsg","endMsg","undoMsg","endStatus"].forEach(function(id){ $(id).textContent = ""; });

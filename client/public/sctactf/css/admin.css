@@ -751,3 +751,6 @@ button.st-start:disabled .st-start-v{color:var(--ink-3)}
 .st-msgwrap .msg:not(:empty){display:block;padding-bottom:var(--s4)}
 .adm-nav #navStartLed:not([class*=" "]){display:none}
 @media (max-width:639px){ button.st-start{width:100%} }
+
+/* The game log sits beside the danger zone but is not dangerous: a plain hairline. */
+.adm-danger.adm-tool{border-color:var(--line)}

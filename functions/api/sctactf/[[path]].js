@@ -30,6 +30,8 @@ const FAIL_LIMIT = 100;
 // reset it. Wrong tries are counted per admin, so a leaked super admin code cannot be used to
 // guess it: this many per FAIL_WINDOW_MS, then it waits.
 const MASTER_TRIES = 5;       // wrong codes per network per window; a class shares one IP, so this is generous
+// What a device is told when an organizer signs everyone out. The page shows its thank-you screen.
+const SIGNED_OUT = "Signed out by the organizer. Thanks for playing!";
 const MAX_BODY = 16 * 1024;
 const MAX_BODY_CHALLENGE = 96 * 1024;   // a long description, its answers, hints and links
 const MAX_BODY_IMPORT = 1_450_000;      // a whole event's challenges in one file
@@ -1121,7 +1123,11 @@ export async function onRequest(context) {
     const wantTeam = lookup && kinds.includes("team");
     const wantDash = lookup && kinds.includes("dashboard");
     const wantAdmin = ADMIN_CODE.test(norm) && kinds.includes("admin") && Boolean(env.ADMIN_KEY);
-    const stmts = [db.prepare("SELECT v FROM config WHERE k = 'secret'"), db.prepare("SELECT v FROM config WHERE k = 'rev'")];
+    const stmts = [
+      db.prepare("SELECT v FROM config WHERE k = 'secret'"),
+      db.prepare("SELECT v FROM config WHERE k = 'rev'"),
+      db.prepare("SELECT v FROM config WHERE k = 'kick'"),
+    ];
     if (wantTeam) stmts.push(db.prepare("SELECT id, name, wrong FROM teams WHERE code = ?").bind(norm));
     if (wantDash) stmts.push(db.prepare("SELECT id, name FROM dashboards WHERE code = ?").bind(norm));
     if (wantAdmin) stmts.push(db.prepare("SELECT id, name, super FROM admins WHERE code = ?").bind(norm));
@@ -1135,9 +1141,22 @@ export async function onRequest(context) {
 
     const secret = String(out[0].results[0]?.v || "");
     const rev = Number(out[1].results[0]?.v) || 0;
-    const trusted = Boolean(secret && token && typed) && timingSafeEqual(token, await sign(secret, typed));
+    const kickAt = Number(out[2].results[0]?.v) || 0;
+    // A token says when it was handed out ("<when, base 36>.<HMAC of code|when>"), so that
+    // "sign out everyone" can refuse every token older than that moment. A token from before
+    // this existed is just the HMAC of the code, and counts as handed out at time zero.
+    let trusted = false, issued = 0;
+    if (secret && token && typed) {
+      const dot = token.indexOf(".");
+      if (dot > 0) {
+        issued = parseInt(token.slice(0, dot), 36) || 0;
+        trusted = timingSafeEqual(token.slice(dot + 1), await sign(secret, typed + "|" + issued));
+      } else {
+        trusted = timingSafeEqual(token, await sign(secret, typed));
+      }
+    }
 
-    let who = null, at = 2;
+    let who = null, at = 3;
     if (kinds.includes("admin") && env.ADMIN_KEY && timingSafeEqual(typed, env.ADMIN_KEY)) {
       who = { kind: "admin", code: typed, root: true, super: true };
     }
@@ -1157,7 +1176,12 @@ export async function onRequest(context) {
 
     // A device that already got in is not guessing. If its code has since been replaced it
     // is simply refused, and that refusal is not counted against the network.
-    if (trusted) return who ? { who, secret, rev } : { deny: invalid(kinds) };
+    if (trusted) {
+      if (!who) return { deny: invalid(kinds) };
+      // Everyone was signed out after this device got in: back to the start, code and all.
+      if (kickAt && issued < kickAt) return { deny: bad(SIGNED_OUT, 401) };
+      return { who, secret, rev };
+    }
 
     // Anything else is a guess until proven otherwise. It takes a slot in the network's
     // allowance FIRST, in a single statement, so a burst of parallel guesses cannot all
@@ -1204,6 +1228,12 @@ export async function onRequest(context) {
       return bad("That code is not valid. (Organisers: no ADMIN_KEY secret is set on this project, see README.md.)", 403);
     }
     return bad("That code is not valid.", 403);
+  }
+
+  /** A token for a code that just got in: when it was handed out, and an HMAC of both. */
+  async function issueToken(secret, code) {
+    const when = Date.now();
+    return when.toString(36) + "." + (await sign(secret, code + "|" + when));
   }
 
   const asAdmin = async () => {
@@ -1358,7 +1388,7 @@ export async function onRequest(context) {
       const who = r.who;
       // code is the exact string the device should keep and send back; the token is bound to it.
       const secret = r.secret || (await makeSecret());
-      const pass = { ok: true, kind: who.kind, code: who.code, token: secret ? await sign(secret, who.code) : "" };
+      const pass = { ok: true, kind: who.kind, code: who.code, token: secret ? await issueToken(secret, who.code) : "" };
       if (who.kind === "team") return json({ ...pass, teamId: who.id, teamName: who.name });
       if (who.kind === "dashboard") return json({ ...pass, name: who.name });
       return json({ ...pass, name: who.name || "" });
@@ -1974,6 +2004,100 @@ export async function onRequest(context) {
       await db.prepare("INSERT INTO config (k, v) VALUES ('event', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
         .bind(JSON.stringify(next)).run();
       return json({ ok: true, config: next });
+    }
+
+    /* Sign everyone out: every team, dashboard and admin device but the one asking goes
+     * back to the start (the page shows its thank-you screen). Codes do not change, so anyone
+     * can come back in with theirs. A super admin, LOGOUT typed. */
+    if (route === "admin/kick" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      if (!a.who.super) return bad("Only a super admin can sign everyone out.", 403);
+      if (str(body.confirm, 20).toUpperCase() !== "LOGOUT") return bad("Type LOGOUT to sign everyone out.");
+      const now = Date.now();
+      await db.batch([
+        db.prepare("INSERT INTO config (k, v) VALUES ('kick', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(now)),
+        db.prepare("DELETE FROM presence"),
+      ]);
+      // The one who asked stays in: a fresh token, handed out at the very moment of the sign-out.
+      const secret = String((await db.prepare("SELECT v FROM config WHERE k = 'secret'").first())?.v || "");
+      const code = a.who.code;
+      const token = secret ? now.toString(36) + "." + (await sign(secret, code + "|" + now)) : "";
+      return json({ ok: true, at: now, token });
+    }
+
+    /* The whole game as one record, for the organizer to keep: the event, the final
+     * standings, and every solve, wrong guess (what was typed), opened hint, written answer
+     * and its marking, point given by hand and announcement, each with its time. No join
+     * codes and no answers to the challenges. */
+    if (route === "admin/results" && method === "GET") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const [cfgR, teamsR, chalR, solvesR, attemptsR, unlocksR, answersR, adjR, notesR] = await db.batch([
+        db.prepare("SELECT v FROM config WHERE k = 'event'"),
+        db.prepare("SELECT id, name, created_at AS createdAt, wrong FROM teams ORDER BY created_at ASC"),
+        db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges`),
+        db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, points, bonus, at FROM solves ORDER BY at ASC"),
+        db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, value, at FROM attempts ORDER BY at ASC"),
+        db.prepare("SELECT team_id AS teamId, hint_id AS hintId, challenge_id AS chalId, cost, at FROM hint_unlocks ORDER BY at ASC"),
+        db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, body, at, status, comment, decided_at AS decidedAt FROM answers ORDER BY at ASC"),
+        db.prepare("SELECT team_id AS teamId, points, reason, at FROM adjustments ORDER BY at ASC"),
+        db.prepare("SELECT body, at FROM notes ORDER BY at ASC"),
+      ]);
+      const config = parseEvent(cfgR.results.length ? cfgR.results[0].v : "");
+      const chalById = new Map(chalR.results.map((c) => [c.id, c]));
+      const teamName = new Map(teamsR.results.map((t) => [t.id, t.name]));
+      const title = (id) => (chalById.get(id) ? chalById.get(id).title : "(deleted challenge)");
+      const tname = (id) => teamName.get(id) || "(deleted team)";
+      const solves = scoreSolves(solvesR.results, chalById, hintSpending(unlocksR.results));
+
+      // The final standings, ranked the way the board ranks them: points, then who got
+      // there first.
+      const rows = teamsR.results.map((t) => {
+        const mine = solves.filter((s) => s.teamId === t.id);
+        const adjust = adjR.results.filter((x) => x.teamId === t.id).reduce((n, x) => n + (Number(x.points) || 0), 0);
+        const points = mine.reduce((n, s) => n + (Number(s.points) || 0), 0) + adjust;
+        const last = mine.reduce((n, s) => Math.max(n, s.at || 0), 0);
+        const wrong = attemptsR.results.filter((x) => x.teamId === t.id).length;
+        return { team: t.name, points, solves: mine.length, wrongGuesses: wrong, hintsOpened: unlocksR.results.filter((u) => u.teamId === t.id).length, pointsByHand: adjust, lastSolveAt: last || null };
+      });
+      rows.sort((x, y) => y.points - x.points || (x.lastSolveAt || Infinity) - (y.lastSolveAt || Infinity) || x.team.localeCompare(y.team));
+      let rank = 0, prev = null;
+      rows.forEach((r, i) => {
+        const keyNow = r.points + ":" + (r.lastSolveAt || 0);
+        if (r.points === 0) r.rank = i + 1;
+        else { if (keyNow !== prev) rank = i + 1; r.rank = rank; prev = keyNow; }
+      });
+
+      const timeline = [];
+      if (config.startsAt) timeline.push({ at: config.startsAt, type: "event started", team: "", challenge: "", points: "", detail: "" });
+      for (const s of solves) timeline.push({ at: s.at, type: "solve", team: tname(s.teamId), challenge: title(s.chalId), points: s.points, detail: s.bonus ? `includes +${s.bonus} first solve` : "" });
+      for (const x of attemptsR.results) timeline.push({ at: x.at, type: "wrong guess", team: tname(x.teamId), challenge: title(x.chalId), points: "", detail: x.value });
+      for (const u of unlocksR.results) timeline.push({ at: u.at, type: "hint opened", team: tname(u.teamId), challenge: title(u.chalId), points: u.cost ? -Number(u.cost) : 0, detail: "" });
+      for (const w of answersR.results) {
+        timeline.push({ at: w.at, type: "answer sent", team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.body });
+        if (w.status !== "pending" && w.decidedAt) timeline.push({ at: w.decidedAt, type: "answer " + w.status, team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.comment || "" });
+      }
+      for (const x of adjR.results) timeline.push({ at: x.at, type: "points by hand", team: tname(x.teamId), challenge: "", points: Number(x.points) || 0, detail: x.reason || "" });
+      for (const n of notesR.results) timeline.push({ at: n.at, type: "announcement", team: "", challenge: "", points: "", detail: n.body });
+      if (config.ended && config.endedAt) timeline.push({ at: config.endedAt, type: "event ended", team: "", challenge: "", points: "", detail: (config.endedBy || []).join(" and ") });
+      else if (config.endsAt && config.endsAt <= Date.now()) timeline.push({ at: config.endsAt, type: "time ran out", team: "", challenge: "", points: "", detail: "" });
+      timeline.sort((x, y) => (x.at || 0) - (y.at || 0));
+
+      return json({
+        format: "sctactf-results", version: 1, exportedAt: Date.now(),
+        event: {
+          name: config.name, subtitle: config.subtitle, startsAt: config.startsAt || null, endsAt: config.endsAt || null,
+          ended: Boolean(config.ended), endedAt: config.endedAt || null, endedBy: config.endedBy || [], firstSolveBonus: config.firstBlood || 0,
+        },
+        standings: rows,
+        challenges: chalR.results.map((c) => ({
+          title: c.title, category: c.category, points: Number(c.points) || 0, visible: Number(c.visible) === 1,
+          solves: solves.filter((s) => s.chalId === c.id).length,
+          wrongGuesses: attemptsR.results.filter((x) => x.chalId === c.id).length,
+        })),
+        timeline,
+      });
     }
 
     /* Starting the event. Like the end, one admin cannot do it alone: one asks, a DIFFERENT
