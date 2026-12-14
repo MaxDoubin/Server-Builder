@@ -179,6 +179,9 @@ pull();
 var lastLively = Date.now();   // the last time the board changed or somebody used this screen
 function lively(){ lastLively = Date.now(); }
 function pollDelay(){
+  // On hold, the START can come any second, often with a short countdown: every screen
+  // checks often so the whole room sees the countdown from its first second.
+  if(S.config && S.config.waiting && (S.role === "team" || S.role === "dashboard")) return 3000;
   var base = S.role === "dashboard" ? 6000 : S.role === "team" ? 12000 : 8000;
   var quiet = Date.now() - lastLively;
   if(quiet > 30 * 60000) return Math.max(base, 45000);

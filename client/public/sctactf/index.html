@@ -163,6 +163,7 @@
     <div class="adm-bar" id="admBar">
       <nav class="adm-nav" id="admNav" aria-label="Admin sections">
         <a href="#adm-event" data-jump="adm-event"><span>Event</span></a>
+        <a href="#adm-start" data-jump="adm-start"><span class="led" id="navStartLed" aria-hidden="true"></span><span>Start</span></a>
         <a href="#adm-answers" data-jump="adm-answers" id="navAnswersLink" hidden><span class="led amber" aria-hidden="true"></span><span>To mark</span><span class="adm-n" id="navAnswers"></span></a>
         <a href="#adm-notes" data-jump="adm-notes"><span>Notes</span><span class="adm-n" id="navNotes"></span></a>
         <a href="#adm-teams" data-jump="adm-teams"><span>Teams</span><span class="adm-n" id="navTeams"></span></a>
@@ -217,10 +218,6 @@
           <span class="adm-note" id="clkNote">Set one with the buttons, or in Ends at above.</span>
         </div>
         <div class="clk-acts">
-          <div class="clk-start" id="clkStartWrap" hidden>
-            <button class="go" id="clkStart" type="button">Start now</button>
-            <span class="adm-note">Everyone waiting on the countdown gets the challenges right away.</span>
-          </div>
           <div class="clk-shift" role="group" aria-label="Move the end time">
             <button class="ghost clk-b is-minus" type="button" data-min="-10">&minus;10 min</button>
             <button class="ghost clk-b is-minus" type="button" data-min="-5">&minus;5</button>
@@ -238,6 +235,54 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="card adm-start" id="adm-start">
+      <div class="st-head">
+        <div class="st-title"><span class="led" id="stLed" aria-hidden="true"></span><h2 tabindex="-1">Start the event</h2><span class="pill" id="stPill"></span></div>
+        <p class="adm-note" id="stLead"></p>
+      </div>
+
+      <div class="st-setup" id="stSetup" hidden>
+        <div class="st-delays">
+          <span class="label">Countdown everyone sees, full screen</span>
+          <div class="st-chips" role="radiogroup" aria-label="Countdown before it starts">
+            <button type="button" class="st-chip" data-delay="0" role="radio">Now</button>
+            <button type="button" class="st-chip" data-delay="10" role="radio">10 s</button>
+            <button type="button" class="st-chip" data-delay="30" role="radio">30 s</button>
+            <button type="button" class="st-chip" data-delay="60" role="radio">1 min</button>
+            <button type="button" class="st-chip" data-delay="120" role="radio">2 min</button>
+            <button type="button" class="st-chip" data-delay="300" role="radio">5 min</button>
+            <span class="st-custom"><input type="number" id="stCustom" min="1" max="60" step="1" inputmode="numeric" placeholder="Other" aria-label="Other countdown, in minutes"><span class="adm-note">min</span></span>
+          </div>
+        </div>
+        <div class="checkline"><input type="checkbox" id="stSure"><label for="stSure" id="stSureLabel">I am sure. Every team gets the challenges when it starts.</label></div>
+        <div class="st-go">
+          <button class="st-start" id="stGo" type="button" disabled><span class="st-start-k">Start</span><span class="st-start-v" id="stGoSub"></span></button>
+          <span class="adm-note" id="stGoNote"></span>
+        </div>
+      </div>
+
+      <div class="end-status" id="stAsk" role="status" hidden></div>
+      <div class="st-ask-acts" id="stAskActs" hidden>
+        <button class="go" id="stConfirm" type="button">Confirm the start</button>
+        <button class="ghost" id="stCancelAsk" type="button">Turn it down</button>
+      </div>
+
+      <div class="st-counting" id="stCounting" hidden>
+        <span class="label">Starting for everyone in</span>
+        <span class="st-big" id="stBig">0:00</span>
+        <button class="ghost danger" id="stStop" type="button">Stop the countdown</button>
+      </div>
+
+      <div class="st-live" id="stLive" hidden>
+        <div class="st-hold">
+          <input type="text" id="stHoldType" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="HOLD" aria-label="Type HOLD to put the event on hold">
+          <button class="ghost danger" id="stHold" type="button" disabled>Put on hold until START</button>
+        </div>
+        <p class="adm-note">On hold, every team waits on a waiting screen and the challenges are put away until someone presses START again.</p>
+      </div>
+      <div class="st-msgwrap"><span class="msg" id="stMsg" role="alert"></span></div>
     </div>
 
     <div class="adm-live">
@@ -462,6 +507,16 @@
   </section>
 </main>
 
+<div id="startdown" class="startdown" hidden aria-live="polite">
+  <div class="sd-box">
+    <div class="sd-kicker">· Get ready</div>
+    <div class="sd-name" id="sdName">South CTA CTF</div>
+    <div class="sd-label" id="sdLabel">starts in</div>
+    <div class="sd-num" id="sdNum" role="timer"></div>
+    <div class="sd-bar" aria-hidden="true"><i id="sdBar"></i></div>
+  </div>
+</div>
+
 <div id="updating" class="updating" hidden role="alertdialog" aria-live="assertive" aria-labelledby="updTitle" aria-describedby="updSub">
   <div class="upd-box">
     <div class="upd-ring" aria-hidden="true">
@@ -490,6 +545,7 @@
 <script src="js/dash.js"></script>
 <script src="js/play.js"></script>
 <script src="js/final.js"></script>
+<script src="js/countdown.js"></script>
 <script src="js/update.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/main.js"></script>

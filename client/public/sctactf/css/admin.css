@@ -698,3 +698,56 @@ button.hold:focus-visible{outline:2px solid hsl(var(--danger));outline-offset:2p
 .adm-danger .dz-act[hidden]{display:none}
 .adm-danger .dz-only{color:var(--ink-2)}
 .adm-danger .dz-only[hidden]{display:none}
+
+/* ---------------- starting the event ----------------
+   Right under the event console. A pill says where things stand; on hold, a row of
+   countdown chips and one big Start button; counting down, the time in large figures. */
+.adm-start{overflow:hidden}
+.adm-start[data-phase="held"]{border-color:hsl(var(--amber) / .55);box-shadow:0 0 0 1px hsl(var(--amber) / .12),0 0 40px hsl(var(--amber) / .06)}
+.adm-start[data-phase="counting"]{border-color:hsl(var(--cyan) / .55);box-shadow:0 0 40px hsl(var(--cyan) / .08)}
+.st-head{padding:var(--s4) var(--pad) var(--s3)}
+.st-title{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3)}
+.st-title h2{font-size:var(--fs-title)}
+.st-title .led{width:8px;height:8px}
+.st-title .pill{margin-left:auto}
+.st-head .adm-note{margin-top:var(--s2);max-width:80ch}
+.st-setup{display:flex;flex-direction:column;gap:var(--s4);padding:0 var(--pad) var(--pad)}
+.st-setup[hidden],.st-counting[hidden],.st-live[hidden],.st-ask-acts[hidden]{display:none}
+.st-delays{display:flex;flex-direction:column;gap:var(--s2)}
+.st-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.st-chip{
+  height:36px;min-width:64px;padding:0 14px;cursor:pointer;
+  background:none;border:1px solid var(--line);border-radius:999px;color:var(--ink-2);
+  font:500 var(--fs-sm)/1 var(--font-mono);letter-spacing:.08em;
+  transition:border-color .15s,color .15s,background-color .15s;
+}
+.st-chip:hover{color:var(--ink);border-color:hsl(var(--bone) / .35)}
+.st-chip.on{color:var(--ink);border-color:hsl(var(--signal) / .7);background:hsl(var(--signal) / .1);box-shadow:0 0 0 1px hsl(var(--signal) / .15)}
+.st-custom{display:inline-flex;align-items:center;gap:6px}
+.st-custom input{width:84px;height:36px}
+.st-setup .checkline label{color:var(--ink)}
+.st-go{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4)}
+button.st-start{
+  display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;
+  min-width:260px;height:64px;padding:0 24px;cursor:pointer;
+  background:hsl(var(--signal) / .1);border:1px solid hsl(var(--signal) / .6);border-radius:var(--r);color:var(--ink);
+  box-shadow:0 0 0 1px hsl(var(--signal) / .1),0 0 30px hsl(var(--signal) / .1);
+  transition:background-color .15s,border-color .15s,box-shadow .15s;
+}
+button.st-start:hover:not(:disabled){background:hsl(var(--signal) / .18);box-shadow:0 0 0 1px hsl(var(--signal) / .3),0 0 40px hsl(var(--signal) / .18)}
+button.st-start[data-armed="1"]{background:hsl(var(--signal) / .26);border-color:hsl(var(--signal))}
+button.st-start:disabled{background:none;border-color:var(--line);box-shadow:none;color:var(--ink-3);cursor:not-allowed}
+.st-start-k{font:700 18px/1 var(--font-techno);letter-spacing:.24em;text-transform:uppercase}
+.st-start-v{font:400 var(--fs-sm)/1 var(--font-mono);color:var(--ink-2)}
+button.st-start:disabled .st-start-v{color:var(--ink-3)}
+.adm-start .end-status{margin:0 var(--pad) var(--s3)}
+.st-ask-acts{display:flex;flex-wrap:wrap;gap:var(--s2);padding:0 var(--pad) var(--pad)}
+.st-counting{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s5);padding:0 var(--pad) var(--pad)}
+.st-big{font:600 clamp(36px,4vw,52px)/1 var(--font-display);letter-spacing:-.03em;color:hsl(var(--cyan));font-variant-numeric:tabular-nums;text-shadow:0 0 24px hsl(var(--cyan) / .35)}
+.st-live{display:flex;flex-direction:column;gap:var(--s2);padding:0 var(--pad) var(--pad)}
+.st-hold{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+#stHoldType{width:120px;font-family:var(--font-mono);letter-spacing:.24em;text-transform:uppercase}
+.st-msgwrap{padding:0 var(--pad)}
+.st-msgwrap .msg:not(:empty){display:block;padding-bottom:var(--s4)}
+.adm-nav #navStartLed:not([class*=" "]){display:none}
+@media (max-width:639px){ button.st-start{width:100%} }

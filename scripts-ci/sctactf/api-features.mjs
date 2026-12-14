@@ -1211,6 +1211,48 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
 }
 
+// ================= START: on hold, two admins or a super admin, a countdown =================
+{
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  const tS = (await admin("admin/team/add", { name: "Starter Team" })).d.team;
+  const ann = (await admin("admin/admin/add", { name: "Ann" })).d.admin;
+  const ben = (await admin("admin/admin/add", { name: "Ben" })).d.admin;
+  const asAnn = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": ann.code } });
+  const asBen = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": ben.code } });
+  const anyChal = (await adminGet("admin/state")).d.challenges.find((c) => c.visible).id;
+  ok("HOLD has to be typed", (await asAnn("admin/start/hold", { confirm: "yes" })).status === 400);
+  r = await asAnn("admin/start/hold", { confirm: "hold" });
+  ok("any admin can put the event on hold until START", r.d.ok && r.d.config.waiting === 1, r.d);
+  let s = await state(tS.code);
+  ok("on hold, a team is sent no challenges", s.challenges.length === 0 && s.config.waiting === 1);
+  ok("on hold, flags are refused", (await submit(tS.code, anyChal, "x")).d.reason === "The event has not started yet.");
+  await admin("admin/config", { ...CONFIG, startsAt: Date.now() - 1000 });
+  ok("saving a start time in the settings does not lift the hold", (await state(tS.code)).challenges.length === 0 && (await adminGet("admin/state")).d.config.waiting === 1);
+  ok("an ordinary admin cannot start it alone", (await asAnn("admin/start/now", { delay: 0 })).status === 403);
+  ok("nor with the old start button", (await asAnn("admin/time", { op: "start" })).status === 403);
+  ok("a countdown longer than an hour is refused", (await asAnn("admin/start/request", { delay: 4000 })).status === 400);
+  r = await asAnn("admin/start/request", { delay: 60 });
+  ok("an admin can ask to start, with a countdown", r.d.ok && r.d.startReq.delay === 60 && r.d.startReq.mine === true, r.d);
+  const seen = (await call("GET", "admin/state", { headers: { "x-admin-key": ben.code } })).d.startReq;
+  ok("a second admin sees who asked and the countdown", seen && seen.mine === false && seen.name === "Ann" && seen.delay === 60, seen);
+  ok("the admin who asked cannot confirm it", (await asAnn("admin/start/confirm")).status === 403);
+  ok("a team is told nothing about the ask", !/startask|startReq/.test(JSON.stringify(await state(tS.code))));
+  const t0 = Date.now();
+  r = await asBen("admin/start/confirm");
+  ok("a different admin confirms, and the countdown starts", r.d.ok && !r.d.config.waiting && Math.abs(r.d.config.startsAt - (t0 + 60000)) < 3000, r.d.config);
+  s = await state(tS.code);
+  ok("every team gets the moment it starts, and no challenges yet", s.config.startsAt === r.d.config.startsAt && s.challenges.length === 0);
+  r = await asAnn("admin/start/cancel");
+  ok("any admin can stop a countdown, back on hold", r.d.ok && r.d.config.waiting === 1 && !r.d.config.startsAt, r.d.config);
+  r = await admin("admin/start/now", { delay: 1 });
+  ok("a super admin can start it alone, with a countdown", r.d.ok && !r.d.config.waiting && r.d.config.startsAt > Date.now() - 200, r.d.config);
+  ok("during the countdown there are still no challenges", (await state(tS.code)).challenges.length === 0);
+  await new Promise((done) => setTimeout(done, 1300));
+  ok("at zero every team has the challenges, with no write at all", (await state(tS.code)).challenges.length > 0);
+  ok("once it has started, START is refused", (await admin("admin/start/now", { delay: 0 })).status === 409);
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+}
+
 // ================= one more look for leaks, with everything in play =================
 const cSecret = await addChal({ title: "Leak check", flag: "sctf{NEVER-IN-A-REPLY}\nre:never-[0-9]+-pattern", hints: [{ body: "HINT-BODY-NEVER-FREE", cost: 9 }] });
 const everything = [
