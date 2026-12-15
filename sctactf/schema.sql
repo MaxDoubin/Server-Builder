@@ -194,6 +194,20 @@ CREATE TABLE IF NOT EXISTS presence (
   seen   INTEGER NOT NULL
 );
 
+-- Every written answer a team sends (kind sent, with its body) and every marking (kind
+-- marked, with its status and comment), kept for the game log. answers holds only the
+-- latest one per team and challenge.
+CREATE TABLE IF NOT EXISTS answer_log (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  team_id      TEXT NOT NULL,
+  challenge_id TEXT NOT NULL,
+  kind         TEXT NOT NULL,
+  body         TEXT NOT NULL DEFAULT '',
+  status       TEXT NOT NULL DEFAULT '',
+  comment      TEXT NOT NULL DEFAULT '',
+  at           INTEGER NOT NULL
+);
+
 INSERT OR IGNORE INTO config (k, v) VALUES ('event',
   '{"name":"The Final Cut","subtitle":"","open":1,"renames":1,"freeze":0,"frozenAt":0,"startsAt":0,"endsAt":0,"firstBlood":0}');
 

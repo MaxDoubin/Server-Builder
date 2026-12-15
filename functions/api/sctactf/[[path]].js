@@ -67,7 +67,7 @@ const LOOKUP_CODE = /^[A-Z0-9]{4,12}$/;
  * sctactf/schema.sql describes the same shape for people; scripts-ci/check-sctactf-api.mjs
  * keeps the two identical. To change the shape: add to SCHEMA or COLUMNS, raise
  * SCHEMA_VERSION, and mirror it in schema.sql. */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 // Tables as they first shipped. Later columns are in COLUMNS, so that a table made by an
 // older release and a table made today end up the same.
 const SCHEMA = [
@@ -91,6 +91,9 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS answers (team_id TEXT NOT NULL, challenge_id TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', comment TEXT NOT NULL DEFAULT '', decided_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (team_id, challenge_id))",
   "CREATE TABLE IF NOT EXISTS adjustments (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id TEXT NOT NULL, points INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS presence (device TEXT PRIMARY KEY, kind TEXT NOT NULL, owner TEXT NOT NULL, seen INTEGER NOT NULL)",
+  // Every written answer a team sends and every marking, kept for the game log. `answers`
+  // holds only the latest one per team and challenge.
+  "CREATE TABLE IF NOT EXISTS answer_log (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id TEXT NOT NULL, challenge_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', comment TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
 ];
 // Columns added after a table first shipped: [the version that added it, table, column, definition].
 const COLUMNS = [
@@ -1508,6 +1511,11 @@ export async function onRequest(context) {
             "WHERE answers.status <> 'accepted' OR NOT EXISTS (SELECT 1 FROM solves WHERE team_id = ? AND challenge_id = ?)"
           ).bind(team.id, chal.id, answer, now, team.id, chal.id),
           bump(),
+          // Kept for the game log, only if the answer above went in.
+          db.prepare(
+            "INSERT INTO answer_log (team_id, challenge_id, kind, body, at) SELECT ?, ?, 'sent', ?, ? " +
+            "WHERE EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND at = ? AND status = 'pending')"
+          ).bind(team.id, chal.id, answer, now, team.id, chal.id, now),
         ]);
         if (!saved.meta || !saved.meta.changes) return bad("Your team already has this one.");
         // Not `ok: true`: to a page that has never heard of marked answers, that would
@@ -1718,6 +1726,7 @@ export async function onRequest(context) {
           stmts.push(db.prepare("DELETE FROM attempts WHERE team_id = ?").bind(id));
           stmts.push(db.prepare("DELETE FROM hint_unlocks WHERE team_id = ?").bind(id));
           stmts.push(db.prepare("DELETE FROM answers WHERE team_id = ?").bind(id));
+          stmts.push(db.prepare("DELETE FROM answer_log WHERE team_id = ?").bind(id));
           stmts.push(db.prepare("DELETE FROM adjustments WHERE team_id = ?").bind(id));
         }
         if (kind !== "admin") stmts.push(db.prepare("DELETE FROM presence WHERE owner = ?").bind(id));
@@ -1813,6 +1822,7 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM hints WHERE challenge_id = ?").bind(id),
         db.prepare("DELETE FROM files WHERE challenge_id = ?").bind(id),
         db.prepare("DELETE FROM answers WHERE challenge_id = ?").bind(id),
+        db.prepare("DELETE FROM answer_log WHERE challenge_id = ?").bind(id),
         // Anything that sat behind it is simply open now.
         db.prepare("UPDATE challenges SET requires = '' WHERE requires = ?").bind(id),
         db.prepare("DELETE FROM challenges WHERE id = ?").bind(id),
@@ -2071,7 +2081,7 @@ export async function onRequest(context) {
     if (route === "admin/results" && method === "GET") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
-      const [cfgR, teamsR, chalR, solvesR, attemptsR, unlocksR, answersR, adjR, notesR] = await db.batch([
+      const [cfgR, teamsR, chalR, solvesR, attemptsR, unlocksR, answersR, adjR, notesR, alogR] = await db.batch([
         db.prepare("SELECT v FROM config WHERE k = 'event'"),
         db.prepare("SELECT id, name, created_at AS createdAt, wrong FROM teams ORDER BY created_at ASC"),
         db.prepare(`SELECT ${CHALLENGE_COLUMNS} FROM challenges`),
@@ -2081,6 +2091,7 @@ export async function onRequest(context) {
         db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, body, at, status, comment, decided_at AS decidedAt FROM answers ORDER BY at ASC"),
         db.prepare("SELECT team_id AS teamId, points, reason, at FROM adjustments ORDER BY at ASC"),
         db.prepare("SELECT body, at FROM notes ORDER BY at ASC"),
+        db.prepare("SELECT team_id AS teamId, challenge_id AS chalId, kind, body, status, comment, at FROM answer_log ORDER BY id ASC"),
       ]);
       const config = parseEvent(cfgR.results.length ? cfgR.results[0].v : "");
       const chalById = new Map(chalR.results.map((c) => [c.id, c]));
@@ -2112,9 +2123,26 @@ export async function onRequest(context) {
       for (const s of solves) timeline.push({ at: s.at, type: "solve", team: tname(s.teamId), challenge: title(s.chalId), points: s.points, detail: s.bonus ? `includes +${s.bonus} first solve` : "" });
       for (const x of attemptsR.results) timeline.push({ at: x.at, type: "wrong guess", team: tname(x.teamId), challenge: title(x.chalId), points: "", detail: x.value });
       for (const u of unlocksR.results) timeline.push({ at: u.at, type: "hint opened", team: tname(u.teamId), challenge: title(u.chalId), points: u.cost ? -Number(u.cost) : 0, detail: "" });
+      // Every answer sent and every marking, from the log. An answer from before the log
+      // existed is only in `answers`: it is taken from there, with its latest marking.
+      // (A marking is matched by team, challenge and time on its own: an answer sent before
+      // the log existed can still be marked after, and must not show that marking twice.)
+      const logged = new Set(), markedAt = new Set();
+      for (const x of alogR.results) {
+        const key = x.teamId + "|" + x.chalId + "|" + x.at;
+        if (x.kind === "sent") {
+          logged.add(key);
+          timeline.push({ at: x.at, type: "answer sent", team: tname(x.teamId), challenge: title(x.chalId), points: "", detail: x.body });
+        } else {
+          markedAt.add(key);
+          timeline.push({ at: x.at, type: "answer " + x.status, team: tname(x.teamId), challenge: title(x.chalId), points: "", detail: x.comment || "" });
+        }
+      }
       for (const w of answersR.results) {
+        if (logged.has(w.teamId + "|" + w.chalId + "|" + w.at)) continue;
         timeline.push({ at: w.at, type: "answer sent", team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.body });
-        if (w.status !== "pending" && w.decidedAt) timeline.push({ at: w.decidedAt, type: "answer " + w.status, team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.comment || "" });
+        if (w.status !== "pending" && w.decidedAt && !markedAt.has(w.teamId + "|" + w.chalId + "|" + w.decidedAt))
+          timeline.push({ at: w.decidedAt, type: "answer " + w.status, team: tname(w.teamId), challenge: title(w.chalId), points: "", detail: w.comment || "" });
       }
       for (const x of adjR.results) timeline.push({ at: x.at, type: "points by hand", team: tname(x.teamId), challenge: "", points: Number(x.points) || 0, detail: x.reason || "" });
       for (const n of notesR.results) timeline.push({ at: n.at, type: "announcement", team: "", challenge: "", points: "", detail: n.body });
@@ -2326,10 +2354,15 @@ export async function onRequest(context) {
       if (route === "admin/solve/delete") {
         // A solve that came from an accepted written answer takes that acceptance with it, in
         // the same transaction, so the team can write again rather than being told it waits.
+        const when = Date.now();
         await db.batch([
+          db.prepare(
+            "INSERT INTO answer_log (team_id, challenge_id, kind, status, comment, at) SELECT ?, ?, 'marked', 'rejected', 'The organiser took this solve back.', ? " +
+            "WHERE EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND status = 'accepted')"
+          ).bind(teamId, chalId, when, teamId, chalId),
           db.prepare("DELETE FROM solves WHERE team_id = ? AND challenge_id = ?").bind(teamId, chalId),
           db.prepare("UPDATE answers SET status = 'rejected', comment = 'The organiser took this solve back.', decided_at = ? WHERE team_id = ? AND challenge_id = ? AND status = 'accepted'")
-            .bind(Date.now(), teamId, chalId),
+            .bind(when, teamId, chalId),
         ]);
         return json({ ok: true });
       }
@@ -2390,6 +2423,11 @@ export async function onRequest(context) {
               "DELETE FROM solves WHERE team_id = ? AND challenge_id = ? " +
               "AND EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND status = 'rejected' AND at = ?)"
             ).bind(teamId, chalId, teamId, chalId, seenAt),
+        // Kept for the game log, only if the marking above went in.
+        db.prepare(
+          "INSERT INTO answer_log (team_id, challenge_id, kind, status, comment, at) SELECT ?, ?, 'marked', ?, ?, ? " +
+          "WHERE EXISTS (SELECT 1 FROM answers WHERE team_id = ? AND challenge_id = ? AND at = ? AND decided_at = ? AND status = ?)"
+        ).bind(teamId, chalId, body.accept ? "accepted" : "rejected", comment, now, teamId, chalId, seenAt, now, body.accept ? "accepted" : "rejected"),
       ]);
       if (!marked.meta || !marked.meta.changes) return stale();
       return json({ ok: true, status: body.accept ? "accepted" : "rejected" });
@@ -2450,6 +2488,7 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM attempts"),
         db.prepare("DELETE FROM hint_unlocks"),
         db.prepare("DELETE FROM answers"),
+        db.prepare("DELETE FROM answer_log"),
         db.prepare("DELETE FROM adjustments"),
         db.prepare("DELETE FROM notes"),
         db.prepare("UPDATE teams SET wrong = 0"),

@@ -36,7 +36,7 @@ const b64 = (buf) => Buffer.from(buf).toString("base64");
 let r = await call("POST", "enter", { body: { code: ADMIN } });
 ok("an empty database works on the first request", r.status === 200 && r.d.kind === "admin", r.d);
 let t = await sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,admins,answers,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,presence,solves,teams", t.map((x) => x.name).join(","));
+ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,admins,answer_log,answers,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,presence,solves,teams", t.map((x) => x.name).join(","));
 t = await sql("SELECT v FROM config WHERE k = 'schema'");
 ok("the schema version is recorded", t.length === 1 && Number(t[0].v) >= 5, t);
 t = await sql("SELECT v FROM config WHERE k = 'event'");
@@ -1386,6 +1386,27 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   const whole = JSON.stringify(lg);
   ok("it holds no join codes and no answers", !whole.includes(tK.code) && !whole.includes(kicker.code) && !whole.includes("log-answer"));
   ok("a team cannot get it", (await call("GET", "admin/results", { headers: { "x-admin-key": tK.code } })).status >= 400);
+
+  // A written answer turned down and sent again: both answers and the marking are in the log.
+  const tW = (await admin("admin/team/add", { name: "Rewriter" })).d.team;
+  const cW = await addChal({ title: "Essay Twice", category: "Essays", points: 6, flag: "", review: 1, description: "write" });
+  await submit(tW.code, cW, "FIRST-DRAFT");
+  const at1 = ((await adminGet("admin/state")).d.answers.find((x) => x.teamId === tW.id && x.chalId === cW) || {}).at;
+  await admin("admin/answer/decide", { teamId: tW.id, challengeId: cW, accept: false, comment: "Too short", at: at1 });
+  await sql(`UPDATE answers SET at = at - 60000 WHERE team_id = '${tW.id}'`);   // past the few-second wait between answers
+  await submit(tW.code, cW, "SECOND-DRAFT");
+  const lw = (await adminGet("admin/results")).d.timeline.filter((x) => x.team === "Rewriter");
+  const kinds = lw.map((x) => x.type + ":" + x.detail).join(" | ");
+  ok("the log keeps a turned-down answer, its marking and the one sent after it", /answer sent:FIRST-DRAFT/.test(kinds) && /answer rejected:Too short/.test(kinds) && /answer sent:SECOND-DRAFT/.test(kinds), kinds);
+  // An answer sent before the log existed, marked after: its marking shows once.
+  await sql(`DELETE FROM answer_log WHERE team_id = '${tW.id}'`);
+  await sql(`UPDATE answers SET status = 'pending', comment = '', decided_at = 0 WHERE team_id = '${tW.id}'`);
+  const at2 = ((await adminGet("admin/state")).d.answers.find((x) => x.teamId === tW.id && x.chalId === cW) || {}).at;
+  await admin("admin/answer/decide", { teamId: tW.id, challengeId: cW, accept: false, comment: "Still short", at: at2 });
+  const lw2 = (await adminGet("admin/results")).d.timeline.filter((x) => x.team === "Rewriter" && x.type === "answer rejected" && x.detail === "Still short");
+  ok("an answer from before the log, marked after it, shows its marking once", lw2.length === 1, lw2.length);
+  await admin("admin/team/delete", { id: tW.id });
+  ok("deleting a team takes its answer history with it", (await sql(`SELECT COUNT(*) AS n FROM answer_log WHERE team_id = '${tW.id}'`))[0].n === 0);
 }
 
 // ================= one more look for leaks, with everything in play =================
