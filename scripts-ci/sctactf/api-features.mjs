@@ -1409,6 +1409,26 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("deleting a team takes its answer history with it", (await sql(`SELECT COUNT(*) AS n FROM answer_log WHERE team_id = '${tW.id}'`))[0].n === 0);
 }
 
+// ================= a flag given only as its SHA-256 =================
+{
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  if ((await adminGet("admin/state")).d.config.waiting) await admin("admin/start/now", { delay: 0 });
+  const hex = (await import("node:crypto")).createHash("sha256").update("CTF{only-a-hash}").digest("hex");
+  r = await admin("admin/challenge/add", { title: "Hashed", category: "Hash", points: 9, flag: "sha256:" + hex.slice(0, 60), ignoreCase: false });
+  ok("a sha256: line that is not 64 hex characters is refused", !r.d.ok && /64-character/.test(r.d.reason || ""), r.d);
+  const cH = await addChal({ title: "Hashed", category: "Hash", points: 9, flag: "sha256:" + hex.toUpperCase(), ignoreCase: false });
+  const tH = (await admin("admin/team/add", { name: "Hash Team" })).d.team;
+  r = await submit(tH.code, cH, "sha256:" + hex);
+  ok("typing the stored hash itself is not the flag", r.d.ok !== true && r.d.wrong === true, r.d);
+  r = await submit(tH.code, cH, "ctf{only-a-hash}");
+  ok("case counts for a hashed flag", r.d.ok !== true && r.d.wrong === true, r.d);
+  r = await submit(tH.code, cH, "  CTF{only-a-hash}\n");
+  ok("the flag, trimmed at the two ends, scores", r.d.ok === true, r.d);
+  const leftover = await sql(`SELECT COUNT(*) AS n FROM attempts WHERE team_id = '${tH.id}' AND value LIKE '%only-a-hash%' AND value NOT LIKE 'ctf{%'`);
+  ok("the right flag is not kept in the guess log", leftover[0].n === 0, leftover);
+  ok("the flag text is in no reply to the team", !JSON.stringify(await state(tH.code)).includes("CTF{only-a-hash}"));
+}
+
 // ================= one more look for leaks, with everything in play =================
 const cSecret = await addChal({ title: "Leak check", flag: "sctf{NEVER-IN-A-REPLY}\nre:never-[0-9]+-pattern", hints: [{ body: "HINT-BODY-NEVER-FREE", cost: 9 }] });
 const everything = [

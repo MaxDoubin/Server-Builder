@@ -217,6 +217,14 @@ async function hashIp(ip, pepper) {
   return hex;
 }
 
+/** The SHA-256 of some text, as 64 lowercase hex characters. */
+async function sha256Hex(text) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  let hex = "";
+  for (const b of digest) hex += b.toString(16).padStart(2, "0");
+  return hex;
+}
+
 async function hmacHex(secret, message) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -591,9 +599,17 @@ function patternFor(source) {
 
 /* ---------- answers ----------
  * A challenge's `flag` holds every accepted answer, one per line. A line that starts with
- * "re:" is a pattern the whole answer must match. With `lenient` on, the inside of a
+ * "re:" is a pattern the whole answer must match. A line that starts with "sha256:" holds
+ * only the SHA-256 (hex) of the answer, for a flag the organizer was given as a hash and
+ * never in plain text: it matches when the hash of exactly what was typed, trimmed at the
+ * two ends, is that one (case always counts). With `lenient` on, the inside of a
  * wrapper such as flag{...} is accepted on its own, and so is a wrapped answer when the
  * stored one is bare, because students forget the wrapper far more often than they guess. */
+const SHA256_LINE = /^sha256:/i;
+/** Whether any accepted answer is stored as a hash, so the guess has to be hashed first. */
+function hasHashedFlag(flag) {
+  return String(flag || "").split("\n").some((line) => SHA256_LINE.test(line.trim()));
+}
 function unwrap(s) {
   const t = String(s).trim();
   const open = t.indexOf("{");
@@ -605,7 +621,7 @@ function unwrap(s) {
   }
   return t.slice(open + 1, -1).trim();
 }
-function flagMatches(chal, guess) {
+function flagMatches(chal, guess, guessSha = "") {
   const ic = Number(chal.ignoreCase) === 1;
   const lenient = Number(chal.lenient) === 1;
   const norm = (s) => (ic ? String(s).trim().toLowerCase() : String(s).trim());
@@ -619,6 +635,10 @@ function flagMatches(chal, guess) {
     if (/^re:/i.test(want)) {
       try { if (patternMatches(patternFor(want.slice(3).trim()), typed, ic)) hit = true; }
       catch { /* a pattern that does not compile accepts nothing */ }
+      continue;
+    }
+    if (SHA256_LINE.test(want)) {
+      if (guessSha && timingSafeEqual(guessSha, want.slice(7).trim().toLowerCase())) hit = true;
       continue;
     }
     const w = norm(want);
@@ -635,6 +655,9 @@ function flagMatches(chal, guess) {
 function flagProblem(flag) {
   for (const line of String(flag).split("\n")) {
     const want = line.trim();
+    if (SHA256_LINE.test(want) && !/^[0-9a-f]{64}$/i.test(want.slice(7).trim())) {
+      return "After sha256: put the 64-character hex SHA-256 of the flag, and nothing else.";
+    }
     if (!/^re:/i.test(want)) continue;
     const src = want.slice(3).trim();
     if (!src) return "A pattern needs something after re:";
@@ -1552,8 +1575,10 @@ export async function onRequest(context) {
       if (!slot.meta || !slot.meta.changes) {
         return bad("Too many wrong guesses on this one. Wait a minute and think it through.", 429);
       }
-      // The flag never leaves the server; only a yes or no does.
-      if (!flagMatches(chal, guess)) {
+      // The flag never leaves the server; only a yes or no does. An answer stored only as a
+      // hash is checked against the hash of exactly what was typed, trimmed at the ends.
+      const guessSha = hasHashedFlag(chal.flag) ? await sha256Hex(String(guess).trim()) : "";
+      if (!flagMatches(chal, guess, guessSha)) {
         const reply = { ok: false, reason: "Not the flag. Try again.", wrong: true };
         if (cap > 0) {
           const used = await db.prepare("SELECT COUNT(*) AS n FROM attempts WHERE team_id = ? AND challenge_id = ?").bind(team.id, chal.id).first();
