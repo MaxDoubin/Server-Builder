@@ -70,7 +70,7 @@ const LOOKUP_CODE = /^[A-Z0-9]{4,12}$/;
  * sctactf/schema.sql describes the same shape for people; scripts-ci/check-sctactf-api.mjs
  * keeps the two identical. To change the shape: add to SCHEMA or COLUMNS, raise
  * SCHEMA_VERSION, and mirror it in schema.sql. */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 // Tables as they first shipped. Later columns are in COLUMNS, so that a table made by an
 // older release and a table made today end up the same.
 const SCHEMA = [
@@ -96,6 +96,11 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS presence (device TEXT PRIMARY KEY, kind TEXT NOT NULL, owner TEXT NOT NULL, seen INTEGER NOT NULL)",
   // Every written answer a team sends and every marking, kept for the game log. `answers`
   // holds only the latest one per team and challenge.
+  // Walkthroughs for the organizers: how each challenge is solved, step by step, with a
+  // screenshot per step. Only ever sent to admins.
+  "CREATE TABLE IF NOT EXISTS guides (challenge_id TEXT PRIMARY KEY, online INTEGER NOT NULL DEFAULT 1, tools TEXT NOT NULL DEFAULT '[]', summary TEXT NOT NULL DEFAULT '', stuck TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS guide_steps (id TEXT PRIMARY KEY, challenge_id TEXT NOT NULL, sort INTEGER NOT NULL, body TEXT NOT NULL DEFAULT '', image_type TEXT NOT NULL DEFAULT '', image_size INTEGER NOT NULL DEFAULT 0, image TEXT NOT NULL DEFAULT '')",
+  "CREATE INDEX IF NOT EXISTS idx_guide_steps ON guide_steps(challenge_id, sort)",
   "CREATE TABLE IF NOT EXISTS answer_log (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id TEXT NOT NULL, challenge_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', comment TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
 ];
 // Columns added after a table first shipped: [the version that added it, table, column, definition].
@@ -947,7 +952,7 @@ function endedConfig(prev, now, endedBy) {
 
 async function adminState(db, who) {
   const now = Date.now();
-  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR, onlineR, askR, startAskR] = await db.batch([
+  const [cfgR, teamsR, dashR, chalR, solvesR, attemptsR, adminsR, hintsR, unlocksR, filesR, notesR, answersR, adjR, onlineR, askR, startAskR, guidesR] = await db.batch([
     db.prepare("SELECT v FROM config WHERE k = 'event'"),
     db.prepare("SELECT id, name, code FROM teams ORDER BY created_at ASC"),
     db.prepare("SELECT id, name, code FROM dashboards ORDER BY created_at ASC"),
@@ -965,6 +970,7 @@ async function adminState(db, who) {
     db.prepare("SELECT kind, owner, COUNT(*) AS n FROM presence WHERE seen > ? GROUP BY kind, owner").bind(now - ONLINE_MS),
     db.prepare("SELECT v FROM config WHERE k = 'endask'"),
     db.prepare("SELECT v FROM config WHERE k = 'startask'"),
+    db.prepare("SELECT g.challenge_id AS chalId, g.online, (SELECT COUNT(*) FROM guide_steps s WHERE s.challenge_id = g.challenge_id) AS steps FROM guides g"),
   ]);
 
   // How many browsers have each team's and each dashboard's code open right now.
@@ -997,6 +1003,8 @@ async function adminState(db, who) {
     adjustments: adjR.results,
     attempts: attemptsR.results,
     notes: notesR.results,
+    // Which challenges have a walkthrough (the text and pictures come from admin/guide/<id>).
+    guides: guidesR.results.map((g) => ({ chalId: g.chalId, online: Number(g.online) === 1 ? 1 : 0, steps: Number(g.steps) || 0 })),
     online,
     endReq,
     startReq,
@@ -1109,7 +1117,7 @@ function hintStatements(db, chalId, hints, existingIds) {
 }
 
 function bodyLimit(route) {
-  if (route === "admin/file/add") return MAX_BODY_FILE;
+  if (route === "admin/file/add" || route === "admin/guide/step") return MAX_BODY_FILE;
   if (route === "admin/import") return MAX_BODY_IMPORT;
   if (route === "admin/challenge/add" || route === "admin/challenge/update") return MAX_BODY_CHALLENGE;
   return MAX_BODY;
@@ -1696,6 +1704,73 @@ export async function onRequest(context) {
 
     /* ---------- admin ---------- */
 
+    /* Walkthroughs: how each challenge is solved, for the organizers answering questions.
+     * Any admin can read them; only a super admin can write them. Nothing here is ever part
+     * of what a team or dashboard is sent. */
+    if (route.startsWith("admin/guide/image/") && method === "GET") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const row = await db.prepare("SELECT image_type AS type, image FROM guide_steps WHERE id = ?").bind(str(segs[3], 40)).first();
+      if (!row || !row.image) return bad("That picture is not there.", 404);
+      return raw(`{"ok":true,"type":${JSON.stringify(row.type)},"data":"${row.image}"}`);
+    }
+    if (route.startsWith("admin/guide/") && segs.length === 3 && method === "GET") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      const chalId = str(segs[2], 40);
+      const [gR, sR] = await db.batch([
+        db.prepare("SELECT online, tools, summary, stuck, updated_at AS updatedAt FROM guides WHERE challenge_id = ?").bind(chalId),
+        db.prepare("SELECT id, body, image_type AS imageType, image_size AS imageSize FROM guide_steps WHERE challenge_id = ? ORDER BY sort ASC").bind(chalId),
+      ]);
+      if (!gR.results.length) return json({ ok: true, guide: null });
+      const g = gR.results[0];
+      return json({ ok: true, guide: { online: Number(g.online) === 1 ? 1 : 0, tools: parseJson(g.tools, []), summary: g.summary, stuck: g.stuck, updatedAt: g.updatedAt, steps: sR.results } });
+    }
+    if (route === "admin/guide/set" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      if (!a.who.super) return bad("Only a super admin can change a walkthrough.", 403);
+      const chalId = str(body.challengeId, 40);
+      if (!(await db.prepare("SELECT 1 AS x FROM challenges WHERE id = ?").bind(chalId).first())) return bad("That challenge no longer exists.", 404);
+      const tools = (Array.isArray(body.tools) ? body.tools : []).map((t) => str(t, 200)).filter(Boolean).slice(0, 12);
+      // Setting a walkthrough starts it over: its steps are added one by one after this.
+      await db.batch([
+        db.prepare("DELETE FROM guide_steps WHERE challenge_id = ?").bind(chalId),
+        db.prepare("INSERT INTO guides (challenge_id, online, tools, summary, stuck, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +
+          "ON CONFLICT(challenge_id) DO UPDATE SET online = excluded.online, tools = excluded.tools, summary = excluded.summary, stuck = excluded.stuck, updated_at = excluded.updated_at")
+          .bind(chalId, body.online === false ? 0 : 1, JSON.stringify(tools), text(body.summary).slice(0, 4000), text(body.stuck).slice(0, 4000), Date.now()),
+      ]);
+      return json({ ok: true });
+    }
+    if (route === "admin/guide/step" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      if (!a.who.super) return bad("Only a super admin can change a walkthrough.", 403);
+      const chalId = str(body.challengeId, 40);
+      const data = typeof body.image === "string" ? body.image : "";
+      const type = ["image/jpeg", "image/png", "image/webp"].includes(body.imageType) ? body.imageType : "";
+      if (data && (!type || data.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(data))) return bad("That picture did not arrive intact. Send a JPEG, PNG or WebP as base64.");
+      const size = data ? Math.floor(data.length * 3 / 4) - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0) : 0;
+      if (size > MAX_FILE_BYTES) return bad("That picture is larger than 1 MB.", 413);
+      if (!(await db.prepare("SELECT 1 AS x FROM guides WHERE challenge_id = ?").bind(chalId).first())) return bad("Set the walkthrough first.", 404);
+      const id = newId();
+      await db.prepare("INSERT INTO guide_steps (id, challenge_id, sort, body, image_type, image_size, image) " +
+        "SELECT ?, ?, COALESCE((SELECT MAX(sort) FROM guide_steps WHERE challenge_id = ?), 0) + 1, ?, ?, ?, ?")
+        .bind(id, chalId, chalId, text(body.body).slice(0, 4000), data ? type : "", size, data).run();
+      return json({ ok: true, id });
+    }
+    if (route === "admin/guide/delete" && method === "POST") {
+      const a = await asAdmin();
+      if (a.deny) return a.deny;
+      if (!a.who.super) return bad("Only a super admin can change a walkthrough.", 403);
+      const chalId = str(body.challengeId, 40);
+      await db.batch([
+        db.prepare("DELETE FROM guide_steps WHERE challenge_id = ?").bind(chalId),
+        db.prepare("DELETE FROM guides WHERE challenge_id = ?").bind(chalId),
+      ]);
+      return json({ ok: true });
+    }
+
     if (route === "admin/state" && method === "GET") {
       const a = await asAdmin();
       if (a.deny) return a.deny;
@@ -1876,6 +1951,8 @@ export async function onRequest(context) {
         db.prepare("DELETE FROM files WHERE challenge_id = ?").bind(id),
         db.prepare("DELETE FROM answers WHERE challenge_id = ?").bind(id),
         db.prepare("DELETE FROM answer_log WHERE challenge_id = ?").bind(id),
+        db.prepare("DELETE FROM guide_steps WHERE challenge_id = ?").bind(id),
+        db.prepare("DELETE FROM guides WHERE challenge_id = ?").bind(id),
         // Anything that sat behind it is simply open now.
         db.prepare("UPDATE challenges SET requires = '' WHERE requires = ?").bind(id),
         db.prepare("DELETE FROM challenges WHERE id = ?").bind(id),
