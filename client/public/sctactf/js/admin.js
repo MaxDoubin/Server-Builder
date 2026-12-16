@@ -78,6 +78,21 @@ function admWorthNow(ch, solves){
    answering a team's question. Fetched only when opened, and only ever from admin routes:
    no team or dashboard is sent any of it. */
 var admGuides = {};   // "wt:<challenge id>" -> the open panel, kept while it stays open
+var admGuideGen = 0;  // goes up on leaving: a walkthrough still loading then is thrown away
+/* Close a panel for good: empty it and let go of its screenshots. */
+function admGuideDrop(box){
+  Array.prototype.forEach.call(box.querySelectorAll("img"), function(img){
+    if(String(img.src).indexOf("blob:") === 0){ try{ URL.revokeObjectURL(img.src); }catch(e){} }
+  });
+  box.textContent = "";
+  if(box.parentNode) box.parentNode.removeChild(box);
+}
+/* Leaving: no walkthrough text or screenshot may stay in the page or in memory. */
+function admGuidesWipe(){
+  admGuideGen++;
+  Object.keys(admGuides).forEach(function(k){ admGuideDrop(admGuides[k]); });
+  admGuides = {};
+}
 function admGuideFor(id){
   var list = S.guides || [];
   for(var i = 0; i < list.length; i++) if(list[i].chalId === id) return list[i];
@@ -87,9 +102,11 @@ function admGuidePanel(ch){
   var box = admEl("div", "adm-guide");
   box.setAttribute("aria-label", "Walkthrough for " + ch.title);
   box.appendChild(admEl("p", "adm-note", "Loading the walkthrough…"));
+  var gen = admGuideGen;
   (async function(){
     var d = null;
     try{ d = await apiGet("/admin/guide/" + encodeURIComponent(ch.id), admExportHeaders()); }catch(e){ d = null; }
+    if(gen !== admGuideGen || S.role !== "admin") return;   // left while it was on its way
     box.textContent = "";
     var g = d && d.guide;
     if(!g){ box.appendChild(admEl("p", "adm-note", d ? "No walkthrough for this challenge yet." : "Could not load the walkthrough. Close it and try again.")); return; }
@@ -122,8 +139,10 @@ function admGuidePanel(ch){
   return box;
 }
 async function admGuideImage(stepId, img){
+  var gen = admGuideGen;
   try{
     var d = await apiGet("/admin/guide/image/" + encodeURIComponent(stepId), admExportHeaders());
+    if(gen !== admGuideGen || S.role !== "admin" || !img.isConnected) return;   // left, or closed, meanwhile
     var bin = atob(d.data), bytes = new Uint8Array(bin.length);
     for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     img.src = URL.createObjectURL(new Blob([bytes], {type: d.type}));
@@ -1382,7 +1401,7 @@ function renderAdmin(){
     }
   });
   Object.keys(admEds).forEach(function(k){ if(!live[k]) delete admEds[k]; });
-  Object.keys(admGuides).forEach(function(k){ if(!live[k]) delete admGuides[k]; });
+  Object.keys(admGuides).forEach(function(k){ if(!live[k]){ admGuideDrop(admGuides[k]); delete admGuides[k]; } });
   if(loaded && !order.length) want.push(admEl("div", "adm-none", "No challenges yet. Fill in the form above to add the first one."));
   // Everything is made new except an open editor, which stays where it is: taking it out
   // of the page and putting it back would close a date picker and drop the cursor.
@@ -2340,6 +2359,7 @@ armed($("undoBtn"), "Undo the end", "Reopen for everyone?", async function(){
    a part of it that is merely hidden. signOut() in core.js empties the parts it knows
    about. The parts this file has added since are emptied here, just before it runs. */
 function admWipe(){
+  admGuidesWipe();
   admEds = {}; admParts = []; admImport = null;
   admSeenSolves = admSeenTries = admSeenHints = admSeenAdj = admAnsSeen = null; admNextOpen = 0; admMoreOpen = false;
   admAnsMsg = {}; admAnsFull = {}; admAnsOpen = {}; admAnsBusy = {}; admAnsNewer = {};
