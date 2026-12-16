@@ -135,11 +135,11 @@ function dashNotice(){
 }
 
 /* ---------------- challenges as lights ---------------- */
-/* One fixed order for every row, so the lights line up in columns: by category, and
-   inside a category the cheapest challenge first. */
+/* One fixed order for every row, so the lights line up in columns: by category (the
+   introduction first, like the tabs), and inside a category the cheapest challenge first. */
 function dashChallenges(){
   return visibleChallenges().slice().sort(function(a, b){
-    return String(a.category || "").localeCompare(String(b.category || ""))
+    return categoryCompare(a.category, b.category)
       || (Number(a.points) || 0) - (Number(b.points) || 0)
       || String(a.title || "").localeCompare(String(b.title || ""))
       || (String(a.id) < String(b.id) ? -1 : 1);
