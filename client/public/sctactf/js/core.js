@@ -608,10 +608,20 @@ function guessesLeft(c){
   var cap = Number(c.maxAttempts) || 0;
   return cap > 0 ? Math.max(0, cap - (Number(S.myAttempts[c.id]) || 0)) : Infinity;
 }
+/* Categories in A to Z order, except that an introduction (or warm-up) category always
+   comes first: it is where a team starts, so it is the first tab and the first lights. */
+var FIRST_CATEGORIES = ["introduction", "intro", "warm-up", "warm up", "warmup"];
+function categoryCompare(a, b){
+  var x = String(a || ""), y = String(b || "");
+  var fx = FIRST_CATEGORIES.indexOf(x.trim().toLowerCase()), fy = FIRST_CATEGORIES.indexOf(y.trim().toLowerCase());
+  if(fx < 0) fx = FIRST_CATEGORIES.length;
+  if(fy < 0) fy = FIRST_CATEGORIES.length;
+  return (fx - fy) || x.localeCompare(y);
+}
 /* Category by category, then the organiser's order, then cheapest first. */
 function sortChallenges(list){
   return list.slice().sort(function(a,b){
-    return String(a.category||"").localeCompare(String(b.category||""))
+    return categoryCompare(a.category, b.category)
       || (Number(a.sort)||0) - (Number(b.sort)||0)
       || (Number(a.points)||0) - (Number(b.points)||0)
       || String(a.title||"").localeCompare(String(b.title||""));
