@@ -158,6 +158,7 @@ still a complete challenge.
 |---|---|---|
 | Several answers | `flag`, one per line | any line is accepted |
 | A pattern | a `flag` line starting `re:` | the whole answer must match the pattern. Follows the ignore-case setting. See below for what a pattern may contain |
+| A hashed flag | a `flag` line `sha256:` and the 64-character hex SHA-256 of the flag | for a flag you were given only as a hash. Matches when the SHA-256 of exactly what was typed, trimmed at the two ends, is that hash. Case always counts. The flag itself is never stored |
 | Forgiving wrapper | `lenient` | `sctf{abc}` also accepts `abc`, and a bare `abc` also accepts `flag{abc}` |
 | One click | `click` | no flag: pressing the button scores it |
 | Hints | `hints` | up to six, each with a cost. Opening one costs the team that many points once. Free after the team has solved the challenge |
