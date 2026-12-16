@@ -1560,6 +1560,12 @@ export async function onRequest(context) {
         if ((used?.n || 0) >= cap) return bad(`No guesses left on this one. Your team has used all ${cap}.`, 429);
       }
 
+      // A challenge whose flag is stored only as a hash must never have that flag written
+      // down, even for a moment: its slot is taken with a placeholder, and the text typed is
+      // filled in only once it has turned out to be wrong.
+      const hashed = hasHashedFlag(chal.flag);
+      const guessSha = hashed ? await sha256Hex(String(guess).trim()) : "";
+
       // Take a slot in this team's allowance for this challenge BEFORE looking at the
       // guess, in a single statement. Counting first and inserting afterwards would let a
       // burst of parallel guesses all read the same count and all get checked. The same
@@ -1570,14 +1576,13 @@ export async function onRequest(context) {
           "WHERE (SELECT COUNT(*) FROM attempts WHERE team_id = ? AND challenge_id = ? AND at > ?) < ? " +
           "AND (? = 0 OR (SELECT COUNT(*) FROM attempts WHERE team_id = ? AND challenge_id = ?) < ?)"
         )
-        .bind(team.id, chal.id, guess, now, team.id, chal.id, now - 60_000, WRONG_PER_MINUTE, cap, team.id, chal.id, cap)
+        .bind(team.id, chal.id, hashed ? "(being checked)" : guess, now, team.id, chal.id, now - 60_000, WRONG_PER_MINUTE, cap, team.id, chal.id, cap)
         .run();
       if (!slot.meta || !slot.meta.changes) {
         return bad("Too many wrong guesses on this one. Wait a minute and think it through.", 429);
       }
       // The flag never leaves the server; only a yes or no does. An answer stored only as a
       // hash is checked against the hash of exactly what was typed, trimmed at the ends.
-      const guessSha = hasHashedFlag(chal.flag) ? await sha256Hex(String(guess).trim()) : "";
       if (!flagMatches(chal, guess, guessSha)) {
         const reply = { ok: false, reason: "Not the flag. Try again.", wrong: true };
         if (cap > 0) {
@@ -1590,6 +1595,7 @@ export async function onRequest(context) {
         // cache stays warm. Where guesses are limited, the attempts count on its screen also
         // changed, so there we do raise the revision, as before.
         const writes = [db.prepare("UPDATE teams SET wrong = wrong + 1 WHERE id = ?").bind(team.id)];
+        if (hashed) writes.push(db.prepare("UPDATE attempts SET value = ? WHERE id = ?").bind(guess, slot.meta.last_row_id));
         if (cap > 0) writes.push(bump());
         await db.batch(writes);
         return json(reply);

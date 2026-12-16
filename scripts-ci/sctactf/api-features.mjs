@@ -1422,6 +1422,8 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("typing the stored hash itself is not the flag", r.d.ok !== true && r.d.wrong === true, r.d);
   r = await submit(tH.code, cH, "ctf{only-a-hash}");
   ok("case counts for a hashed flag", r.d.ok !== true && r.d.wrong === true, r.d);
+  const wrongs = (await sql(`SELECT value FROM attempts WHERE team_id = '${tH.id}' ORDER BY id`)).map((x) => x.value);
+  ok("a wrong guess on a hashed flag is still logged as typed", wrongs.includes("ctf{only-a-hash}") && !wrongs.includes("(being checked)"), wrongs);
   r = await submit(tH.code, cH, "  CTF{only-a-hash}\n");
   ok("the flag, trimmed at the two ends, scores", r.d.ok === true, r.d);
   const leftover = await sql(`SELECT COUNT(*) AS n FROM attempts WHERE team_id = '${tH.id}' AND value LIKE '%only-a-hash%' AND value NOT LIKE 'ctf{%'`);
