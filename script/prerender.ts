@@ -12,6 +12,7 @@
 
 import { readFile, writeFile, mkdir } from "fs/promises";
 import { existsSync, readFileSync } from "fs";
+
 import { createHash } from "crypto";
 import path from "path";
 import { Marked } from "marked";
@@ -77,6 +78,16 @@ import { CASES as SPACE_CASES, CAUSE_LABEL as SPACE_CAUSE, availableTo as spaceA
 import { TABLES as ROUTE_TABLES, lookup as routeLookup, prefixOf } from "../client/src/lib/route/index";
 import { SCENARIOS as RESTORES, domains as failureDomains } from "../client/src/lib/restore/index";
 import { GROUPS, GROUP_BLURB, GROUP_HEADING, PRACTICE_SURFACES } from "../client/src/lib/practiceSurfaces";
+
+/*
+  The comments in client/index.html are notes for whoever edits it (why the favicon
+  sizes are what they are, why fonts load the way they do), not for visitors. Every page
+  is built from that file, so they are dropped here, once, and View Source shows none of
+  them. Script and style bodies are kept exactly as they are.
+*/
+function dropHtmlComments(html: string): string {
+  return html.replace(/(<(script|style)\b[\s\S]*?<\/\2\s*>)|\n?[ \t]*<!--[\s\S]*?-->/gi, (match, kept) => kept ?? "");
+}
 
 // ─── import blog data (tsx handles .ts extensions at runtime) ────────────────
 // postIndex is plain data with no Vite-only syntax in it, so it imports
@@ -951,7 +962,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const base = await readFile(path.join(DIST, "index.html"), "utf-8");
+  const base = dropHtmlComments(await readFile(path.join(DIST, "index.html"), "utf-8"));
   const posts = postIndex.filter((p) => !p.draft);
 
   /*
