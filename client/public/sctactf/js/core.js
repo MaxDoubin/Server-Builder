@@ -155,7 +155,7 @@ function signOut(why){
   S.notes = []; S.upcoming = {count:0, nextAt:0}; S.myHints = {}; S.mySpent = {}; S.myAttempts = {}; S.unlocks = [];
   S.adjustments = []; S.myAnswers = {}; S.answers = [];
   S.skew = 0; S.dueAt = 0;
-  S.admins = []; S.level = "admin";
+  S.admins = []; S.level = "admin"; S.guides = [];
   S.loaded = false; S.lastError = null; S.msgs = {}; S.open = {}; S.focusNext = null;
   S.enterMsg = why || "";
   S.thanks = null;
@@ -301,6 +301,7 @@ function applyState(d){
   S.teams = d.teams || [];
   S.dashboards = d.dashboards || [];
   S.admins = d.admins || [];
+  S.guides = d.guides || [];
   S.level = d.level || "admin";
   S.challenges = d.challenges || [];
   S.solves = d.solves || [];

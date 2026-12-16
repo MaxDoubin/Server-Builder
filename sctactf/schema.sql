@@ -194,6 +194,29 @@ CREATE TABLE IF NOT EXISTS presence (
   seen   INTEGER NOT NULL
 );
 
+-- Walkthroughs for the organizers: how each challenge is solved. online says whether it can
+-- be solved with free online tools alone; tools is a JSON list. Only ever sent to admins.
+CREATE TABLE IF NOT EXISTS guides (
+  challenge_id TEXT PRIMARY KEY,
+  online       INTEGER NOT NULL DEFAULT 1,
+  tools        TEXT NOT NULL DEFAULT '[]',
+  summary      TEXT NOT NULL DEFAULT '',
+  stuck        TEXT NOT NULL DEFAULT '',
+  updated_at   INTEGER NOT NULL
+);
+
+-- The steps of a walkthrough, in order, each with an optional screenshot (base64).
+CREATE TABLE IF NOT EXISTS guide_steps (
+  id           TEXT PRIMARY KEY,
+  challenge_id TEXT NOT NULL,
+  sort         INTEGER NOT NULL,
+  body         TEXT NOT NULL DEFAULT '',
+  image_type   TEXT NOT NULL DEFAULT '',
+  image_size   INTEGER NOT NULL DEFAULT 0,
+  image        TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_guide_steps ON guide_steps(challenge_id, sort);
+
 -- Every written answer a team sends (kind sent, with its body) and every marking (kind
 -- marked, with its status and comment), kept for the game log. answers holds only the
 -- latest one per team and challenge.

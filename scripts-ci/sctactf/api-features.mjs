@@ -36,7 +36,7 @@ const b64 = (buf) => Buffer.from(buf).toString("base64");
 let r = await call("POST", "enter", { body: { code: ADMIN } });
 ok("an empty database works on the first request", r.status === 200 && r.d.kind === "admin", r.d);
 let t = await sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,admins,answer_log,answers,attempts,challenges,config,dashboards,entry_failures,files,hint_unlocks,hints,notes,presence,solves,teams", t.map((x) => x.name).join(","));
+ok("every table was created", t.map((x) => x.name).join(",") === "adjustments,admins,answer_log,answers,attempts,challenges,config,dashboards,entry_failures,files,guide_steps,guides,hint_unlocks,hints,notes,presence,solves,teams", t.map((x) => x.name).join(","));
 t = await sql("SELECT v FROM config WHERE k = 'schema'");
 ok("the schema version is recorded", t.length === 1 && Number(t[0].v) >= 5, t);
 t = await sql("SELECT v FROM config WHERE k = 'event'");
@@ -1467,6 +1467,46 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
     if (r.status === 429) { sawLimit = true; break; }
   }
   ok("typed-in codes are rate limited per admin", sawLimit, lastStatus);
+}
+
+// ================= walkthroughs, for organizers only =================
+{
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  if ((await adminGet("admin/state")).d.config.waiting) await admin("admin/start/now", { delay: 0 });
+  const cG = await addChal({ title: "Guided", category: "Guide", points: 3, flag: "sctf{guided}", description: "q" });
+  const tG = (await admin("admin/team/add", { name: "Guide Team" })).d.team;
+  const dG = (await admin("admin/dashboard/add", { name: "Guide Wall" })).d.dashboard;
+  const helperG = (await admin("admin/admin/add", { name: "Guide Helper" })).d.admin;
+  const asHelperG = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": helperG.code } });
+  const helperGet = (route) => call("GET", route, { headers: { "x-admin-key": helperG.code } });
+  r = await admin("admin/guide/step", { challengeId: cG, body: "too soon" });
+  ok("a step needs the walkthrough set first", r.status === 404, r.d);
+  r = await asHelperG("admin/guide/set", { challengeId: cG, summary: "nope" });
+  ok("an ordinary admin cannot write a walkthrough", r.status === 403, r.d);
+  r = await admin("admin/guide/set", { challengeId: cG, online: true, tools: ["CyberChef"], summary: "GUIDE-SUMMARY-TEXT", stuck: "GUIDE-STUCK-TEXT" });
+  ok("a super admin sets a walkthrough", r.d.ok, r.d);
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const s1 = await admin("admin/guide/step", { challengeId: cG, body: "GUIDE-STEP-ONE", image: png, imageType: "image/png" });
+  const s2 = await admin("admin/guide/step", { challengeId: cG, body: "GUIDE-STEP-TWO" });
+  ok("steps are added, with and without a screenshot", s1.d.ok && s2.d.ok, [s1.d, s2.d]);
+  r = await admin("admin/guide/step", { challengeId: cG, body: "x", image: "not base64!", imageType: "image/png" });
+  ok("a broken picture is refused", r.status === 400, r.d);
+  r = await helperGet("admin/guide/" + cG);
+  ok("any admin reads it, steps in order, no picture data in the list", r.d.ok && r.d.guide.summary === "GUIDE-SUMMARY-TEXT" && r.d.guide.steps.map((x) => x.body).join(",") === "GUIDE-STEP-ONE,GUIDE-STEP-TWO" && !JSON.stringify(r.d).includes(png), r.d);
+  r = await helperGet("admin/guide/image/" + s1.d.id);
+  ok("and gets a step's screenshot", r.d.ok && r.d.type === "image/png" && r.d.data === png, r.status);
+  const stG = (await adminGet("admin/state")).d.guides.find((g) => g.chalId === cG);
+  ok("admin state says which challenges have one, and how many steps", stG && stG.steps === 2 && stG.online === 1, stG);
+  r = await call("GET", "admin/guide/" + cG, { headers: { "x-admin-key": tG.code } });
+  ok("a team code cannot read a walkthrough", r.status === 401 || r.status === 403, r.status);
+  r = await call("GET", "admin/guide/image/" + s1.d.id, { headers: { "x-admin-key": dG.code } });
+  ok("a dashboard code cannot fetch a screenshot", r.status === 401 || r.status === 403, r.status);
+  const seen = JSON.stringify(await state(tG.code)) + JSON.stringify(await state(dG.code));
+  ok("no walkthrough text reaches a team or a dashboard", !/GUIDE-SUMMARY|GUIDE-STEP|GUIDE-STUCK/.test(seen) && !seen.includes(png));
+  await admin("admin/guide/set", { challengeId: cG, online: false, tools: [], summary: "again" });
+  ok("setting it again starts the steps over", (await adminGet("admin/guide/" + cG)).d.guide.steps.length === 0);
+  await admin("admin/challenge/delete", { id: cG });
+  ok("deleting the challenge deletes its walkthrough", (await sql(`SELECT (SELECT COUNT(*) FROM guides WHERE challenge_id = '${cG}') + (SELECT COUNT(*) FROM guide_steps WHERE challenge_id = '${cG}') AS n`))[0].n === 0);
 }
 
 // ================= one more look for leaks, with everything in play =================

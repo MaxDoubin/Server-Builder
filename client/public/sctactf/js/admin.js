@@ -73,6 +73,63 @@ function admWorthNow(ch, solves){
   var n = Math.min(span, Math.max(0, solves));
   return Math.max(min, Math.ceil(((min - initial) / (span * span)) * (n * n) + initial));
 }
+/* ---- walkthroughs ----
+   How each challenge is solved, step by step with a screenshot per step, for organizers
+   answering a team's question. Fetched only when opened, and only ever from admin routes:
+   no team or dashboard is sent any of it. */
+var admGuides = {};   // "wt:<challenge id>" -> the open panel, kept while it stays open
+function admGuideFor(id){
+  var list = S.guides || [];
+  for(var i = 0; i < list.length; i++) if(list[i].chalId === id) return list[i];
+  return null;
+}
+function admGuidePanel(ch){
+  var box = admEl("div", "adm-guide");
+  box.setAttribute("aria-label", "Walkthrough for " + ch.title);
+  box.appendChild(admEl("p", "adm-note", "Loading the walkthrough…"));
+  (async function(){
+    var d = null;
+    try{ d = await apiGet("/admin/guide/" + encodeURIComponent(ch.id), admExportHeaders()); }catch(e){ d = null; }
+    box.textContent = "";
+    var g = d && d.guide;
+    if(!g){ box.appendChild(admEl("p", "adm-note", d ? "No walkthrough for this challenge yet." : "Could not load the walkthrough. Close it and try again.")); return; }
+    var head = admEl("div", "adm-guide-head");
+    head.appendChild(admEl("span", "pill " + (g.online ? "live" : "frozen"), g.online ? "Free online tools only" : "Needs a free download"));
+    if(g.tools && g.tools.length) head.appendChild(admEl("span", "adm-guide-tools", g.tools.join("  ·  ")));
+    box.appendChild(head);
+    if(g.summary) box.appendChild(admEl("p", "adm-guide-sum", g.summary));
+    var ol = admEl("ol", "adm-guide-steps");
+    (g.steps || []).forEach(function(st){
+      var li = admEl("li", "adm-guide-step");
+      li.appendChild(admEl("p", "adm-guide-text", st.body));
+      if(st.imageType){
+        var img = document.createElement("img");
+        img.className = "adm-guide-img"; img.alt = "Screenshot for this step"; img.title = "Click to enlarge";
+        img.addEventListener("click", function(){ img.classList.toggle("is-big"); });
+        li.appendChild(img);
+        admGuideImage(st.id, img);
+      }
+      ol.appendChild(li);
+    });
+    box.appendChild(ol);
+    if(g.stuck){
+      var hint = admEl("div", "adm-guide-stuck");
+      hint.appendChild(admEl("b", "", "If a team is stuck: "));
+      hint.appendChild(document.createTextNode(g.stuck));
+      box.appendChild(hint);
+    }
+  })();
+  return box;
+}
+async function admGuideImage(stepId, img){
+  try{
+    var d = await apiGet("/admin/guide/image/" + encodeURIComponent(stepId), admExportHeaders());
+    var bin = atob(d.data), bytes = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    img.src = URL.createObjectURL(new Blob([bytes], {type: d.type}));
+  }catch(e){ img.alt = "Could not load this screenshot."; }
+}
+
 /* Hand the browser some text as a file to save. */
 function admSave(name, text, type){
   var url = URL.createObjectURL(new Blob([text], {type: type}));
@@ -1302,6 +1359,14 @@ function renderAdmin(){
       await pull();
     });
     var acts = admEl("div", "inline-actions");
+    // The walkthrough: how this one is solved, for whoever is answering a team's question.
+    var guide = admGuideFor(ch.id), gkey = "wt:" + ch.id;
+    if(guide){
+      var wt = mkBtn("ghost", S.open[gkey] ? "Hide walkthrough" : "Walkthrough");
+      wt.setAttribute("aria-expanded", S.open[gkey] ? "true" : "false");
+      wt.addEventListener("click", function(){ S.open[gkey] = !S.open[gkey]; render(); });
+      acts.appendChild(admGroup("Walkthrough for " + ch.title, [wt]));
+    }
     acts.appendChild(admGroup("Change " + ch.title, [vis, edit, del]));
     row.appendChild(acts);
     want.push(row);
@@ -1310,8 +1375,14 @@ function renderAdmin(){
       live[key] = true;
       want.push(admEds[key].node);
     }
+    if(guide && S.open[gkey]){
+      if(!admGuides[gkey]) admGuides[gkey] = admGuidePanel(ch);
+      live[gkey] = true;
+      want.push(admGuides[gkey]);
+    }
   });
   Object.keys(admEds).forEach(function(k){ if(!live[k]) delete admEds[k]; });
+  Object.keys(admGuides).forEach(function(k){ if(!live[k]) delete admGuides[k]; });
   if(loaded && !order.length) want.push(admEl("div", "adm-none", "No challenges yet. Fill in the form above to add the first one."));
   // Everything is made new except an open editor, which stays where it is: taking it out
   // of the page and putting it back would close a date picker and drop the cursor.
