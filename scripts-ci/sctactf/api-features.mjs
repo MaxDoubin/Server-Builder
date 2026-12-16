@@ -1431,6 +1431,44 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("the flag text is in no reply to the team", !JSON.stringify(await state(tH.code)).includes("CTF{only-a-hash}"));
 }
 
+// ================= what a team and a dashboard are sent (site audit) =================
+{
+  await admin("admin/config", { ...CONFIG, startsAt: 0, endsAt: 0 });
+  if ((await adminGet("admin/state")).d.config.waiting) await admin("admin/start/now", { delay: 0 });
+  const tA = (await admin("admin/team/add", { name: "Audit Team" })).d.team;
+  const dA = (await admin("admin/dashboard/add", { name: "Audit Wall" })).d.dashboard;
+  const cA = await addChal({ title: "Audit One", category: "Audit", points: 4, flag: "sctf{audit}", description: "AUDIT-DESCRIPTION", author: "AUDIT-AUTHOR", hints: [{ body: "AUDIT-HINT-TEXT", cost: 0 }] });
+  const cW = await addChal({ title: "Audit Essay", category: "Audit", points: 4, flag: "", review: 1, description: "write" });
+  const hA = (await adminGet("admin/state")).d.challenges.find((c) => c.id === cA).hints[0].id;
+  await call("POST", "hint", { body: { code: tA.code, hintId: hA } });
+  await submit(tA.code, cW, "AUDIT-WRITTEN-ANSWER");
+  let s = JSON.stringify(await state(tA.code));
+  ok("(while it runs, the team has its opened hint and its written answer)", /AUDIT-HINT-TEXT/.test(s) && /AUDIT-WRITTEN-ANSWER/.test(s));
+  const sd = JSON.stringify(await state(dA.code));
+  ok("a dashboard is sent no challenge description, author or hint list", !/AUDIT-DESCRIPTION|AUDIT-AUTHOR/.test(sd) && /Audit One/.test(sd) && !(await state(dA.code)).challenges.some((c) => (c.hints || []).length || (c.files || []).length), sd.slice(0, 200));
+  await admin("admin/start/hold", { confirm: "HOLD" });
+  s = JSON.stringify(await state(tA.code));
+  ok("on hold, the team's opened hint text and written answer are put away too", !/AUDIT-HINT-TEXT|AUDIT-WRITTEN-ANSWER/.test(s), s.slice(0, 200));
+  await admin("admin/start/now", { delay: 0 });
+  await admin("admin/end/force", { confirm: "END", master: ADMIN });
+  const st = await state(tA.code), sdd = await state(dA.code);
+  ok("after the end, a team and a dashboard are not sent who ended it or the settings before", st.config.ended && !("endedBy" in st.config) && !("endPrev" in st.config) && !("endedBy" in sdd.config) && !("endPrev" in sdd.config), st.config);
+  ok("an admin still sees who ended it", (((await adminGet("admin/state")).d.config.endedBy) || []).length > 0);
+  await admin("admin/end/undo", { confirm: "REOPEN" });
+
+  // Typing a code by hand says nothing about the ADMIN_KEY, and is rate limited.
+  const helper = (await admin("admin/admin/add", { name: "Code Helper" })).d.admin;
+  const asHelper = (route, body) => call("POST", route, { body: body || {}, headers: { "x-admin-key": helper.code } });
+  const tC = (await admin("admin/team/add", { name: "Code Team" })).d.team;
+  let lastStatus = 0, sawLimit = false;
+  for (let i = 0; i < 22; i++) {
+    r = await asHelper("admin/team/code", { id: tC.id, code: "TRY" + String(i).padStart(4, "0") });
+    lastStatus = r.status;
+    if (r.status === 429) { sawLimit = true; break; }
+  }
+  ok("typed-in codes are rate limited per admin", sawLimit, lastStatus);
+}
+
 // ================= one more look for leaks, with everything in play =================
 const cSecret = await addChal({ title: "Leak check", flag: "sctf{NEVER-IN-A-REPLY}\nre:never-[0-9]+-pattern", hints: [{ body: "HINT-BODY-NEVER-FREE", cost: 9 }] });
 const everything = [

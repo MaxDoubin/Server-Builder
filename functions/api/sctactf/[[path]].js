@@ -29,6 +29,9 @@ const FAIL_LIMIT = 100;
 // The master key (the owner's ADMIN_KEY), typed by a super admin to end the event alone or to
 // reset it. Wrong tries are counted per admin, so a leaked super admin code cannot be used to
 // guess it: this many per FAIL_WINDOW_MS, then it waits.
+// Codes an admin may type in by hand per FAIL_WINDOW_MS. Plenty for setting up an event,
+// far too few to use "is this code free?" as a way to guess the ADMIN_KEY.
+const CUSTOM_CODE_TRIES = 20;
 const MASTER_TRIES = 5;       // wrong codes per network per window; a class shares one IP, so this is generous
 // What a device is told when an organizer signs everyone out. The page shows its thank-you screen.
 const SIGNED_OUT = "Signed out by the organizer. Thanks for playing!";
@@ -1328,7 +1331,9 @@ export async function onRequest(context) {
     } else if (!CUSTOM_CODE.test(code)) {
       return "A code is 5 to 12 letters and digits, with no spaces.";
     }
-    if (env.ADMIN_KEY && String(env.ADMIN_KEY).toUpperCase() === code) return "That is the admin code. Pick something else.";
+    // Refused in the same words as any code already in use, so the answer says nothing about
+    // the ADMIN_KEY in particular (and typed-in codes are rate limited, below).
+    if (env.ADMIN_KEY && String(env.ADMIN_KEY).toUpperCase() === code) return "Something else already uses that code.";
     const clash = await db
       .prepare("SELECT 1 FROM teams WHERE code = ? UNION ALL SELECT 1 FROM dashboards WHERE code = ? UNION ALL SELECT 1 FROM admins WHERE code = ? LIMIT 1")
       .bind(code, code, code)
@@ -1397,8 +1402,17 @@ export async function onRequest(context) {
   async function viewFor(who, known, fresh) {
     const secret = known.secret || (await makeSecret());
     const state = await sharedState(known.rev, secret, fresh);
-    const pub = { ...state.pub, now: Date.now() };
-    if (who.kind !== "team") return { me: { kind: "dashboard", name: who.name }, ...pub };
+    // Who ended the event, and what the settings were before, are for the organizers' own
+    // screen (admin/state): a team or dashboard is never sent them.
+    const config = { ...state.pub.config };
+    delete config.endedBy; delete config.endPrev;
+    const pub = { ...state.pub, config, now: Date.now() };
+    // A dashboard shows names, points and solves, never the challenges themselves, so it is
+    // sent no description, links, hints, files or author either.
+    if (who.kind !== "team") {
+      const bare = pub.challenges.map((c) => ({ ...c, description: "", links: [], hints: [], files: [], author: "" }));
+      return { me: { kind: "dashboard", name: who.name }, ...pub, challenges: bare };
+    }
     const priv = await privateFor(state, secret, who.id, fresh);
     // A challenge behind another one opens for a team once it has solved the one in front.
     const have = new Set(priv.mine.map((s) => s.chalId));
@@ -1408,11 +1422,13 @@ export async function onRequest(context) {
     // The team's wrong-guess count, for its accuracy, comes from the code check, not from the
     // cached per-team part, so it is always current without a wrong guess rebuilding anything.
     const view = { me: { kind: "team", id: who.id, name: who.name }, ...pub, challenges, mine: priv.mine, myWrong: Number(who.wrong) || 0 };
-    // Once it is over, the opened hints' text and the written answers are put away too. What
-    // hints cost stays, because it is part of the score.
-    if (priv.hints) { if (!over) view.myHints = priv.hints; view.mySpent = priv.spent; }
+    // Once it is over, and while it has not started (on hold, or counting down), the opened
+    // hints' text and the written answers are put away too, like the challenges. What hints
+    // cost stays, because it is part of the score.
+    const away = over || notStarted(pub.config, Date.now());
+    if (priv.hints) { if (!away) view.myHints = priv.hints; view.mySpent = priv.spent; }
     if (priv.attempts) view.myAttempts = priv.attempts;
-    if (priv.answers && !over) view.myAnswers = priv.answers;
+    if (priv.answers && !away) view.myAnswers = priv.answers;
     return view;
   }
 
@@ -1781,6 +1797,12 @@ export async function onRequest(context) {
       if (str(body.code, 40) !== "") {
         code = str(body.code, 40).toUpperCase();
         if (code !== exists.code) {
+          const tryKey = "custom:" + adminKey(a.who), at = Date.now();
+          const slot = await db
+            .prepare("INSERT INTO entry_failures (ip, at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM entry_failures WHERE ip = ? AND at > ?) < ?")
+            .bind(tryKey, at, tryKey, at - FAIL_WINDOW_MS, CUSTOM_CODE_TRIES)
+            .run();
+          if (!slot.meta || !slot.meta.changes) return bad("That is a lot of codes typed in at once. Wait ten minutes, or leave the box empty for a random code.", 429);
           const why = await checkCustomCode(code, kind);
           if (why) return bad(why);
         }

@@ -61,6 +61,9 @@ function render(){
         $("thxTeam").textContent = S.thanks.team ? "Great work, " + S.thanks.team + "." : "";
       }
     } else if(showsFinal()){
+      // The podium covers everything, but a page that was open when the event ended still
+      // held the last challenge list in hidden elements. Empty it, so Inspect shows nothing.
+      ["challengeList","catlist","playBanner"].forEach(function(id){ var e = $(id); if(e && e.firstChild) e.textContent = ""; });
       renderFinal();
     } else if(S.role === "dashboard"){
       renderDash();

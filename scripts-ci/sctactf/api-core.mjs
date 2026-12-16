@@ -434,7 +434,9 @@ ok("the signing secret never appears in admin state", !JSON.stringify((await cal
 r = await call("GET", "admin/state", { headers: { "x-admin-key": ADMIN }, ip: "192.0.2.51" });
 t1.code = r.d.teams.find((t) => t.id === t1.id).code;
 const rows = await sql("SELECT ip, COUNT(*) AS n FROM entry_failures GROUP BY ip ORDER BY n DESC");
-ok("failures are stored as a hash, never the address", rows.every((x) => /^[0-9a-f]{24}$/.test(x.ip)) && !JSON.stringify(rows).includes("192.0.2"), JSON.stringify(rows.slice(0, 2)));
+// (Per-admin limits, on master keys and codes typed in by hand, are kept under the admin's
+// own key, "master:..." or "custom:...", never an address.)
+ok("failures are stored as a hash, never the address", rows.every((x) => /^[0-9a-f]{24}$/.test(x.ip) || /^(master|custom):/.test(x.ip)) && !JSON.stringify(rows).includes("192.0.2"), JSON.stringify(rows.slice(0, 2)));
 ok("right answers were never counted", rows[0].n === 100, JSON.stringify(rows[0]));
 await sql("UPDATE entry_failures SET at = at - 11 * 60 * 1000");
 r = await call("POST", "enter", { body: { code: "STILLWRONG" }, ip: ipA });
