@@ -614,3 +614,19 @@ code.codechip{
   .startdown,.sd-bar i{transition:none}
   .sd-num.beat,.startdown.go .sd-num{animation:none}
 }
+
+/* The rules (a PDF), one tap away in the bottom corner of every screen a player reads.
+   Not on the wall display, the podium or in projector mode. main.wrap already keeps 96px
+   clear at the bottom, so it never covers the last card. */
+.rules-btn{
+  position:fixed;left:var(--gutter);bottom:var(--s4);z-index:45;
+  display:inline-flex;align-items:center;gap:var(--s2);min-height:36px;padding:0 var(--s3);
+  border:1px solid var(--line);border-radius:999px;background:hsl(var(--graphite) / .92);
+  color:var(--ink-2);font:500 var(--fs-sm)/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition:color .2s var(--ease),border-color .2s var(--ease);
+}
+.rules-btn:hover,.rules-btn:focus-visible{color:hsl(var(--signal));border-color:hsl(var(--signal) / .6)}
+.rules-btn svg{width:14px;height:14px;flex:none}
+body.dash .rules-btn,body.final .rules-btn,body.projector .rules-btn{display:none}
+@media (prefers-reduced-motion:reduce){ .rules-btn{transition:none} }
