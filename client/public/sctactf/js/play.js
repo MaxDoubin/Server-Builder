@@ -622,6 +622,9 @@ async function sendFlag(c, flag){
       + (opened.length ? " " + listOf(opened) + (opened.length === 1 ? " is" : " are") + " now open." : ""));
     if(res.data.state){ lastSig = stateSig(); render(); }
     else pull();
+    var won = null;
+    mySolves().forEach(function(s){ if(s.chalId === c.id) won = s; });
+    solveFx(c, p, opened, won ? Number(won.bonus) || 0 : 0);
     return;
   } else {
     // Too many guesses is a wait, not a wrong answer: it gets the warning colour.
@@ -649,6 +652,156 @@ async function sendFlag(c, flag){
     field.classList.remove("refused"); void field.offsetWidth; field.classList.add("refused");
     if(document.activeElement === field) field.select();
   }
+}
+
+/* ---------------- the moment a flag lands ---------------- */
+/* A short terminal types out the check, then ACCESS GRANTED and the points. It is decoration only:
+   hidden from screen readers (the card's own message already says "Correct. +N points"), it never
+   takes the focus, and any click or key puts it away. Under reduced motion it shows still and
+   leaves sooner. Only the device that sent the flag sees it. */
+var fxRun = 0;
+var FX_TAGS = ["PRINT IT.", "CHECK THE GATE. CLEAN.", "CUT. PERFECT TAKE.", "THAT'S A WRAP ON THIS ONE.", "MOVING ON TO THE NEXT SETUP."];
+var FX_GLYPHS = "0123456789ABCDEF#$%&*+=<>/\\|";
+function fxEl(tag, cls, text){
+  var e = document.createElement(tag);
+  if(cls) e.className = cls;
+  if(text != null) e.textContent = text;
+  return e;
+}
+function fxHex(n){
+  var s = "";
+  for(var i = 0; i < n; i++) s += FX_GLYPHS.charAt(Math.floor(Math.random() * 16));
+  return s;
+}
+function solveFx(c, points, opened, firstBonus){
+  var old = $("solveFx");
+  if(old) old.remove();
+  var run = ++fxRun;
+  var calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var alive = function(){ return run === fxRun && box.isConnected; };
+  var later = function(ms, fn){ setTimeout(function(){ if(alive()) fn(); }, calm ? 0 : ms); };
+
+  var box = fxEl("div", "sfx"); box.id = "solveFx"; box.setAttribute("aria-hidden", "true");
+  var rain = fxEl("canvas", "sfx-rain");
+  var term = fxEl("div", "sfx-term");
+  var bar = fxEl("div", "sfx-bar");
+  bar.appendChild(fxEl("i")); bar.appendChild(fxEl("i")); bar.appendChild(fxEl("i"));
+  bar.appendChild(fxEl("span", null, "crew@silverreel: ~/final-cut"));
+  var body = fxEl("div", "sfx-body");
+  term.appendChild(bar); term.appendChild(body);
+  box.appendChild(rain); box.appendChild(term);
+  document.body.appendChild(box);
+
+  // The lines it types. A status of "" is a prompt line; anything else is a check with its result.
+  var lines = [
+    {text: "./submit --target \"" + c.title + "\"", prompt: true},
+    {text: "uplink to the scoreboard", st: "OK"},
+    {text: "flag checked", st: "MATCH"},
+    {text: "solve logged \u00b7 ticket " + fxHex(8), st: "OK"},
+    {text: (c.category || "challenge") + (c.difficulty ? " \u00b7 " + c.difficulty : ""), st: "CLEARED"}
+  ];
+  (opened || []).forEach(function(t){ lines.push({text: "unlocked: " + t, st: "OPEN", tone: "cyan"}); });
+  if(firstBonus > 0) lines.push({text: "first team to solve it", st: "+" + firstBonus, tone: "amber"});
+
+  var t = 140;
+  lines.forEach(function(ln){
+    var row = fxEl("div", "sfx-line" + (ln.prompt ? " prompt" : "") + (ln.tone ? " " + ln.tone : ""));
+    if(ln.prompt) row.appendChild(fxEl("span", "sfx-ps", "$"));
+    var label = fxEl("span", "sfx-txt");
+    row.appendChild(label);
+    var lead = null, st = null;
+    if(!ln.prompt){
+      lead = fxEl("span", "sfx-lead"); st = fxEl("span", "sfx-st", "[ " + ln.st + " ]");
+      row.appendChild(lead); row.appendChild(st);
+    }
+    var at = t;
+    later(at, function(){
+      body.appendChild(row);
+      if(calm){ label.textContent = ln.text; row.classList.add("done"); return; }
+      var n = 0, step = Math.max(1, Math.ceil(ln.text.length / 14));
+      (function type(){
+        if(!alive()) return;
+        n = Math.min(ln.text.length, n + step);
+        label.textContent = ln.text.slice(0, n);
+        if(n < ln.text.length) setTimeout(type, 12);
+        else setTimeout(function(){ if(alive()) row.classList.add("done"); }, 70);
+      })();
+    });
+    t += ln.prompt ? 260 : 170;
+  });
+
+  // Then the big line, which decodes out of noise, and the points, which count up.
+  var head = fxEl("div", "sfx-head");
+  var big = fxEl("div", "sfx-big");
+  var pts = fxEl("div", "sfx-pts");
+  var tag = fxEl("div", "sfx-tag", FX_TAGS[Math.floor(Math.random() * FX_TAGS.length)]);
+  head.appendChild(big); head.appendChild(pts); head.appendChild(tag);
+  var word = "ACCESS GRANTED", total = Number(points) || 0;
+  later(t + 120, function(){
+    term.appendChild(head);
+    box.classList.add("granted");
+    if(calm){ big.textContent = word; pts.textContent = "+" + total + (total === 1 ? " POINT" : " POINTS"); head.classList.add("done"); return; }
+    var start = performance.now(), dur = 560;
+    (function decode(now){
+      if(!alive()) return;
+      var k = Math.min(1, (now - start) / dur), out = "";
+      for(var i = 0; i < word.length; i++){
+        var ch = word.charAt(i);
+        out += (ch === " " || i < Math.floor(k * word.length)) ? ch : FX_GLYPHS.charAt(Math.floor(Math.random() * FX_GLYPHS.length));
+      }
+      big.textContent = out;
+      var shown = Math.round(total * Math.min(1, k * 1.2));
+      pts.textContent = "+" + shown + (total === 1 ? " POINT" : " POINTS");
+      if(k < 1) requestAnimationFrame(decode);
+      else { big.textContent = word; pts.textContent = "+" + total + (total === 1 ? " POINT" : " POINTS"); head.classList.add("done"); }
+    })(start);
+  });
+
+  // Code falling behind the terminal. Stops itself when the effect goes.
+  if(!calm && rain.getContext){
+    var ctx = rain.getContext("2d");
+    var dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    var W = window.innerWidth, H = window.innerHeight, size = 15;
+    rain.width = Math.round(W * dpr); rain.height = Math.round(H * dpr);
+    ctx.scale(dpr, dpr);
+    var cols = Math.ceil(W / size), drops = [];
+    for(var i = 0; i < cols; i++) drops.push(Math.random() * -H / size);
+    ctx.font = "600 " + (size - 2) + "px " + "JetBrains Mono, ui-monospace, monospace";
+    var last = 0;
+    (function fall(now){
+      if(!alive()) return;
+      if(now - last > 45){
+        last = now;
+        ctx.fillStyle = "rgba(4,5,6,.16)";
+        ctx.fillRect(0, 0, W, H);
+        for(var j = 0; j < cols; j++){
+          var y = drops[j] * size;
+          if(y > 0){
+            ctx.fillStyle = Math.random() < .08 ? "rgba(236,255,180,.95)" : "rgba(204,255,0,.55)";
+            ctx.fillText(FX_GLYPHS.charAt(Math.floor(Math.random() * FX_GLYPHS.length)), j * size, y);
+          }
+          drops[j] += 1;
+          if(y > H && Math.random() > .96) drops[j] = 0;
+        }
+      }
+      requestAnimationFrame(fall);
+    })(0);
+  }
+
+  // Away again: on its own after a few seconds, or at once on any click or key.
+  var gone = false;
+  function away(fast){
+    if(gone || !box.isConnected) return;
+    gone = true;
+    document.removeEventListener("keydown", onKey, true);
+    box.classList.add("off");
+    setTimeout(function(){ box.remove(); }, calm ? 0 : (fast ? 180 : 380));
+  }
+  function onKey(){ away(true); }
+  box.addEventListener("click", function(){ away(true); });
+  document.addEventListener("keydown", onKey, true);
+  requestAnimationFrame(function(){ box.classList.add("on"); });
+  setTimeout(function(){ if(run === fxRun) away(false); }, calm ? 1800 : t + 2700);
 }
 
 /* ---------------- what a challenge can carry: links, files, hints ---------------- */

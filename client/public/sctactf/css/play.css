@@ -372,3 +372,70 @@ button.file-get[aria-busy="true"]{opacity:1;border-color:hsl(var(--cyan) / .5);c
 .ch.over:not(.solved) .ch-title{color:var(--ink-2)}
 .ch.over .solvedbar{padding-top:0;color:var(--ink-3)}
 .ch.over.solved .solvedbar{color:var(--ink-2)}
+
+/* The moment a flag lands (play.js solveFx): a terminal types out the check over falling code,
+   then ACCESS GRANTED and the points. Decoration only; any click or key puts it away. */
+.sfx{
+  position:fixed;inset:0;z-index:270;display:grid;place-items:center;padding:var(--gutter);
+  background:radial-gradient(ellipse at center,hsl(var(--obsidian) / .72),hsl(var(--void) / .94));
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  opacity:0;transition:opacity .18s var(--ease);cursor:pointer;
+}
+.sfx.on{opacity:1}
+.sfx.off{opacity:0;transition-duration:.35s}
+.sfx::before{content:"";position:absolute;inset:0;pointer-events:none;background:hsl(var(--signal) / .14);opacity:0}
+.sfx.granted::before{animation:sfx-flash .7s var(--ease)}
+@keyframes sfx-flash{0%{opacity:1}100%{opacity:0}}
+.sfx-rain{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
+.sfx-term{
+  position:relative;width:min(640px,100%);overflow:hidden;border-radius:10px;
+  background:hsl(var(--void) / .95);border:1px solid hsl(var(--signal) / .45);
+  box-shadow:0 0 0 1px hsl(var(--signal) / .08),0 0 60px hsl(var(--signal) / .16),0 30px 80px rgb(0 0 0 / .6);
+  font-family:var(--font-mono);transform:translateY(10px) scale(.96);
+  transition:transform .45s var(--ease),border-color .4s var(--ease),box-shadow .4s var(--ease);
+  animation:sfx-flicker 2.4s steps(1) infinite;
+}
+.sfx.on .sfx-term{transform:none}
+.sfx.granted .sfx-term{border-color:hsl(var(--signal) / .95);box-shadow:0 0 0 1px hsl(var(--signal) / .2),0 0 90px hsl(var(--signal) / .3),0 30px 80px rgb(0 0 0 / .6)}
+.sfx-term::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgb(255 255 255 / .035) 0 1px,transparent 1px 3px);
+}
+@keyframes sfx-flicker{0%,100%{opacity:1}47%{opacity:.94}48%{opacity:1}83%{opacity:.97}}
+.sfx-bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid hsl(var(--signal) / .2);color:var(--ink-3);font-size:var(--fs-sm)}
+.sfx-bar i{width:9px;height:9px;border-radius:50%;background:hsl(var(--danger) / .8)}
+.sfx-bar i:nth-child(2){background:hsl(var(--amber) / .8)}
+.sfx-bar i:nth-child(3){background:hsl(var(--signal) / .8)}
+.sfx-bar span{margin-left:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sfx-body{padding:14px 16px 4px;font-size:13px;color:hsl(var(--signal));min-height:40px}
+.sfx-line{display:flex;align-items:baseline;gap:8px;white-space:nowrap;line-height:1.8}
+.sfx-line.prompt{color:var(--ink)}
+.sfx-ps{color:hsl(var(--signal));font-weight:600}
+.sfx-txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sfx-line:not(.done):last-child .sfx-txt::after{content:"\258C";margin-left:1px;animation:sfx-caret .5s steps(1) infinite}
+@keyframes sfx-caret{50%{opacity:0}}
+.sfx-lead{flex:1 1 auto;min-width:12px;border-bottom:1px dotted hsl(var(--signal) / .35);transform:translateY(-4px);opacity:0}
+.sfx-st{flex:none;font-weight:600;opacity:0}
+.sfx-line.done .sfx-lead,.sfx-line.done .sfx-st{opacity:1;transition:opacity .15s}
+.sfx-line.cyan{color:hsl(var(--cyan))}
+.sfx-line.amber{color:hsl(var(--amber))}
+.sfx-head{margin-top:8px;padding:14px 16px 20px;text-align:center;border-top:1px solid hsl(var(--signal) / .2)}
+.sfx-big{
+  font-family:var(--font-techno);font-weight:700;font-size:clamp(26px,6.4vw,46px);letter-spacing:.08em;line-height:1.1;
+  color:hsl(var(--signal));text-shadow:0 0 18px hsl(var(--signal) / .7),0 0 2px hsl(var(--signal));
+}
+.sfx-head.done .sfx-big{animation:sfx-glitch .45s steps(2) 1}
+@keyframes sfx-glitch{
+  0%{text-shadow:-3px 0 hsl(var(--cyan) / .9),3px 0 hsl(var(--danger) / .9);transform:translateX(2px)}
+  50%{text-shadow:3px 0 hsl(var(--cyan) / .9),-3px 0 hsl(var(--danger) / .9);transform:translateX(-2px)}
+  100%{text-shadow:0 0 18px hsl(var(--signal) / .7),0 0 2px hsl(var(--signal));transform:none}
+}
+.sfx-pts{margin-top:6px;font-family:var(--font-mono);font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.sfx-tag{margin-top:10px;font-size:var(--fs-sm);letter-spacing:.22em;color:var(--ink-3);opacity:0}
+.sfx-head.done .sfx-tag{opacity:1;transition:opacity .4s .15s}
+@media (max-width:480px){ .sfx-body{font-size:12px;padding:12px 12px 4px} .sfx-pts{font-size:18px} }
+@media (prefers-reduced-motion:reduce){
+  .sfx,.sfx.off,.sfx-term{transition:none}
+  .sfx-term{animation:none;transform:none}
+  .sfx.granted::before,.sfx-head.done .sfx-big,.sfx-line:not(.done):last-child .sfx-txt::after{animation:none}
+}
