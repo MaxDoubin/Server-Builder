@@ -1519,7 +1519,7 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   const saved = {
     archive: "Test Game", event: { name: "The Final Cut", subtitle: "Period 1", started: "2026-12-17 09:00:00 AM PST", ended: "2026-12-17 09:45:00 AM PST" },
     standings: [{ team: "Alpha", points: 50, code: "TEAMCODE-NEVER" }, { team: "Beta", points: 15, adjust: 15 }],
-    challenges: [{ challenge: "Intro", category: "Introduction", difficulty: "", points: 0, flag: "CTF{FLAG-NEVER}" }, { challenge: "Easy One", category: "Crypto", difficulty: "Easy", points: 50 }],
+    challenges: [{ challenge: "Intro", category: "Introduction", difficulty: "", points: 0, flag: "CTF{FLAG-NEVER}" }, { challenge: "Easy One", category: "Crypto", difficulty: "Easy", points: 50, flag: "re:FLAG-PATTERN-NEVER", shownFlag: "CTF{shown}" }],
     solves: [{ team: "Alpha", challenge: "Intro", points: 0, at: "2026-12-17 09:00:05 AM PST" }, { team: "Alpha", challenge: "Easy One", points: 50, at: "2026-12-17 10:01:40 AM PST" }, { team: "Ghost", challenge: "Easy One", points: 50, at: "2026-12-17 09:10:00 AM PST" }],
     wrongGuesses: [{ team: "Beta", challenge: "Easy One", value: "CTF{a-wrong-guess}", at: "2026-12-17 09:20:00 AM PST" }, { team: "Beta", challenge: "Easy One", value: " plain\tguess ", at: "2026-12-17 09:21:00 AM PST" }],
     hintsOpened: [{ team: "Beta", challenge: "Easy One", cost: 5, hint: "HINT-WORDS-NEVER", at: "2026-12-17 09:22:00 AM PST" }],
@@ -1533,6 +1533,7 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("solves are seconds after the start, and a solve by an unknown team is dropped", JSON.stringify(r.d.solves) === "[[5,0,0,0],[3700,0,1,50]]", r.d.solves);
   ok("a wrong guess comes through as typed, trimmed, with control characters made spaces", r.d.wrong.length === 2 && r.d.wrong[0][3] === "CTF{a-wrong-guess}" && r.d.wrong[1][3] === "plain guess", r.d.wrong);
   ok("points given by hand come along, so the podium matches the standings", JSON.stringify(r.d.adjust) === "[0,15]", r.d.adjust);
+  ok("a challenge's flag shows only when the saved game sets shownFlag, never its answer pattern", r.d.challenges[0].flag === "" && r.d.challenges[1].flag === "CTF{shown}", r.d.challenges);
   ok("a hint is a cost, never its words", JSON.stringify(r.d.hints) === "[[1320,1,1,5]]", r.d.hints);
   ok("no code, flag, hint text or note reaches the replay", !/NEVER/.test(raw), raw);
   await sql("UPDATE archives SET data = 'not json'");
