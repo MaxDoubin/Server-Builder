@@ -908,9 +908,26 @@ function demoTick(now){
 }
 
 /* ---------------- start, stop, and staying awake ---------------- */
+/* The replay comes from the server. If the server cannot answer (a network that blocks it, a
+   database hiccup), a saved copy shipped with the page plays instead, so a showcase screen
+   never sits on "Loading". */
+async function demoFetchJson(){
+  try{
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = ctl ? setTimeout(function(){ ctl.abort(); }, 6000) : 0;
+    var r = await fetch(API + "/demo", {cache: "no-store", credentials: "same-origin", signal: ctl ? ctl.signal : undefined});
+    clearTimeout(t);
+    if(r.ok){ var j = await r.json(); if(j && j.ok) return j; }
+  }catch(e){}
+  try{
+    var s = await fetch("/sctactf/demo-replay.json", {cache: "no-cache"});
+    if(s.ok) return await s.json();
+  }catch(e){}
+  return null;
+}
 async function demoLoad(){
   try{
-    var d = await apiGet("/demo");
+    var d = await demoFetchJson();
     if(!d || !d.ok || !Array.isArray(d.teams) || !d.teams.length || !Array.isArray(d.challenges) || !Array.isArray(d.solves) || !(d.seconds > 0)) return null;
     d.wrong = Array.isArray(d.wrong) ? d.wrong : [];
     d.hints = Array.isArray(d.hints) ? d.hints : [];
@@ -952,7 +969,7 @@ async function startDemo(){
   demo.raf = requestAnimationFrame(demoTick);
   var mine = demo, data = null;
   // A showcase screen can start before the network is up. Keep trying, quietly.
-  while(mine === demo && !(data = await demoLoad())) await new Promise(function(r){ setTimeout(r, 15000); });
+  while(mine === demo && !(data = await demoLoad())) await new Promise(function(r){ setTimeout(r, 4000); });
   if(mine !== demo) return;
   demo.model = demoPrepare(data);
   demo.data = data;
