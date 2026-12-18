@@ -1521,7 +1521,7 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
     standings: [{ team: "Alpha", points: 50, code: "TEAMCODE-NEVER" }, { team: "Beta", points: 15, adjust: 15 }],
     challenges: [{ challenge: "Intro", category: "Introduction", difficulty: "", points: 0, flag: "CTF{FLAG-NEVER}" }, { challenge: "Easy One", category: "Crypto", difficulty: "Easy", points: 50 }],
     solves: [{ team: "Alpha", challenge: "Intro", points: 0, at: "2026-12-17 09:00:05 AM PST" }, { team: "Alpha", challenge: "Easy One", points: 50, at: "2026-12-17 10:01:40 AM PST" }, { team: "Ghost", challenge: "Easy One", points: 50, at: "2026-12-17 09:10:00 AM PST" }],
-    wrongGuesses: [{ team: "Beta", challenge: "Easy One", value: "CTF{GUESS-NEVER}", at: "2026-12-17 09:20:00 AM PST" }, { team: "Beta", challenge: "Easy One", value: "plain guess never", at: "2026-12-17 09:21:00 AM PST" }],
+    wrongGuesses: [{ team: "Beta", challenge: "Easy One", value: "CTF{a-wrong-guess}", at: "2026-12-17 09:20:00 AM PST" }, { team: "Beta", challenge: "Easy One", value: " plain\tguess ", at: "2026-12-17 09:21:00 AM PST" }],
     hintsOpened: [{ team: "Beta", challenge: "Easy One", cost: 5, hint: "HINT-WORDS-NEVER", at: "2026-12-17 09:22:00 AM PST" }],
     announcements: [{ at: "2026-12-17 09:30:00 AM PST", text: "NOTE-NEVER" }],
   };
@@ -1531,10 +1531,10 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("the replay is open to anyone, no code", r.status === 200 && r.d.ok === true, r.d);
   ok("it carries teams, challenges and times", r.d.teams.join() === "Alpha,Beta" && r.d.challenges.length === 2 && r.d.startsAt === 9 * 3600 && r.d.seconds === 2700, r.d);
   ok("solves are seconds after the start, and a solve by an unknown team is dropped", JSON.stringify(r.d.solves) === "[[5,0,0,0],[3700,0,1,50]]", r.d.solves);
-  ok("a wrong guess keeps only its wrapper and length", r.d.wrong.length === 2 && /^CTF\{\u2022+\}$/.test(r.d.wrong[0][3]) && /^\u2022+$/.test(r.d.wrong[1][3]), r.d.wrong);
+  ok("a wrong guess comes through as typed, trimmed, with control characters made spaces", r.d.wrong.length === 2 && r.d.wrong[0][3] === "CTF{a-wrong-guess}" && r.d.wrong[1][3] === "plain guess", r.d.wrong);
   ok("points given by hand come along, so the podium matches the standings", JSON.stringify(r.d.adjust) === "[0,15]", r.d.adjust);
   ok("a hint is a cost, never its words", JSON.stringify(r.d.hints) === "[[1320,1,1,5]]", r.d.hints);
-  ok("no code, flag, guess, hint text or note reaches the replay", !/NEVER/.test(raw), raw);
+  ok("no code, flag, hint text or note reaches the replay", !/NEVER/.test(raw), raw);
   await sql("UPDATE archives SET data = 'not json'");
   r = await call("GET", "demo");
   ok("a damaged saved game is a 404, not a crash", r.status === 404, r.status);
