@@ -13,7 +13,9 @@
 var demo = null;   // while the demo is on: its elements, the replay, and where it is
 
 var DEMO_CODE = "SOUTHCTADEMO18";             // typed in the code box (main.js)
-var DEMO_HASH = "#" + DEMO_CODE.toLowerCase();  // the same, as a link: /sctactf/#southctademo18
+var DEMO_HASH = "#" + DEMO_CODE.toLowerCase();
+var DEMO_LOW_CODE = "LOWMOTIONDEMO";
+var DEMO_LOW_HASH = "#" + DEMO_LOW_CODE.toLowerCase();  // the same, as a link: /sctactf/#southctademo18
 var DEMO_INTRO_MS = 6000;
 var DEMO_PLAY_MS = 160000;
 var DEMO_FINAL_MS = 14000;
@@ -46,7 +48,12 @@ function dEl(tag, cls, txt){
   if(txt != null) e.textContent = txt;
   return e;
 }
-function demoReduced(){ return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+/* LOWMOTIONDEMO: the same replay for a smart board. Nothing moves across the screen (no
+   typing, code rain, sliding, shaking or spotlight), but the glows, color flashes and
+   fades all stay. */
+var demoLow = false;
+function demoOsReduced(){ return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+function demoReduced(){ return demoLow || demoOsReduced(); }
 function demoNarrow(){ return window.innerWidth < 760; }
 function demo2(n){ return (n < 10 ? "0" : "") + n; }
 function demoClock(sec, short){
@@ -64,7 +71,12 @@ function demoDate(iso){
 }
 function demoCode(cat){ return DEMO_CODES[cat] || String(cat || "").replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase(); }
 function demoAnim(el, frames, opts){
-  if(!el || !el.animate || demoReduced()) return null;
+  if(!el || !el.animate || demoOsReduced()) return null;
+  if(demoLow){
+    // Keep the light (glow, color, fade), drop the movement.
+    frames = frames.map(function(f){ var g = {}; for(var k in f){ if(k !== "transform") g[k] = f[k]; } return g; });
+    if(!frames.some(function(f){ return Object.keys(f).some(function(k){ return k !== "offset" && k !== "easing"; }); })) return null;
+  }
   try{ return el.animate(frames, opts); }catch(e){ return null; }
 }
 
@@ -948,14 +960,16 @@ function demoStir(){
   demoIdleT = setTimeout(function(){ document.body.classList.add("demo-idle"); }, 2500);
 }
 
-async function startDemo(){
+async function startDemo(low){
   if(demo) return;
+  demoLow = !!low;
   var a = document.activeElement;
   if(a && a.blur) a.blur();
   demo = {ui: demoBuild(), data: null, phase: "intro", phaseAt: performance.now(), open: null, calls: [], touchAt: 0};
   document.body.classList.add("demo");
   if(demoReduced()) document.body.classList.add("demo-still");
-  try{ history.replaceState(null, "", DEMO_HASH); }catch(e){}
+  if(demoLow) document.body.classList.add("demo-low");
+  try{ history.replaceState(null, "", demoLow ? DEMO_LOW_HASH : DEMO_HASH); }catch(e){}
   demoWake();
   demoStir();
   var card = demo.ui.card;
@@ -995,7 +1009,8 @@ function stopDemo(){
   demo.ui.root.remove();
   demo = null;
   clearTimeout(demoIdleT);
-  document.body.classList.remove("demo", "demo-idle", "demo-still");
+  document.body.classList.remove("demo", "demo-idle", "demo-still", "demo-low");
+  demoLow = false;
   try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
   if(document.fullscreenElement){ try{ document.exitFullscreen(); }catch(e){} }
   setTimeout(function(){ var c = document.getElementById("codeInput"); if(c && !c.closest("[hidden]")) c.focus(); }, 60);
@@ -1008,5 +1023,10 @@ document.addEventListener("keydown", function(e){
 });
 ["pointermove", "pointerdown", "keydown"].forEach(function(ev){ document.addEventListener(ev, demoStir, {passive: true}); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) demoWake(); });
-window.addEventListener("hashchange", function(){ if(location.hash.toLowerCase() === DEMO_HASH) startDemo(); });
-if(location.hash.toLowerCase() === DEMO_HASH) startDemo();
+function demoFromHash(){
+  var h = location.hash.toLowerCase();
+  if(h === DEMO_HASH) startDemo(false);
+  else if(h === DEMO_LOW_HASH) startDemo(true);
+}
+window.addEventListener("hashchange", demoFromHash);
+demoFromHash();

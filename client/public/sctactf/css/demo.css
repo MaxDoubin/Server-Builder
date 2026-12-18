@@ -382,3 +382,10 @@ body.demo-still .dm-boot-ln{opacity:1;transform:none}
 .demo.narrow.zoom .dm-lb-wrap,.demo.narrow.zoom .dm-call{display:none}
 .demo.narrow.zoom .dm-stage{z-index:48}
 .demo.narrow .dm-ws b{font-size:1.05em;white-space:nowrap}
+
+/* LOWMOTIONDEMO (smart board): nothing travels across the screen; light does the work. */
+body.demo-low .dm-mon::before{display:none}
+body.demo-low .dm-mon-now.live:not(.done) .dm-now-bar::after{left:0;width:100%;opacity:.7;animation:dmBlink 1.6s steps(2) infinite}
+body.demo-low .dm-win,body.demo-low .dm-pod-block{animation:dmFade .5s ease both}
+body.demo-low .dm-mon{box-shadow:0 0 1.4em hsl(var(--cyan) / .10),inset 0 0 2.2em hsl(var(--signal) / .04)}
+body.demo-low .dm-call{transition:opacity .35s ease}

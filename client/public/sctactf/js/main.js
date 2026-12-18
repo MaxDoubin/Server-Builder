@@ -131,7 +131,9 @@ async function doEnter(){
   var typed = inp.value.trim();
   if(!typed){ S.enterMsg = "Type your code first."; msg.textContent = S.enterMsg; inp.focus(); return; }
   // The demo code is not one the server knows. It plays the last game back on its own (demo.js).
-  if(typed.replace(/[\s_.-]/g, "").toUpperCase() === DEMO_CODE){ inp.value = ""; S.enterMsg = ""; msg.textContent = ""; startDemo(); return; }
+  var demoTyped = typed.replace(/[\s_.-]/g, "").toUpperCase();
+  if(demoTyped === DEMO_LOW_CODE){ inp.value = ""; S.enterMsg = ""; msg.textContent = ""; startDemo(true); return; }
+  if(demoTyped === DEMO_CODE){ inp.value = ""; S.enterMsg = ""; msg.textContent = ""; startDemo(); return; }
   btn.disabled = true; btn.textContent = "Checking…";
   document.body.classList.add("checking");   // the stylesheet shows the wait: see enter.css
   S.enterMsg = ""; msg.textContent = "";
