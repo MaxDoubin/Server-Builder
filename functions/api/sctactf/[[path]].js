@@ -1163,17 +1163,16 @@ function replayFrom(a) {
     solves.push([Math.max(0, at - t0), team, chal, Math.max(0, Math.round(Number(s.points) || 0))]);
   }
   solves.sort((x, y) => x[0] - y[0]);
-  // Wrong guesses, with the guess itself hidden: some came within a letter of a real flag,
-  // and the same challenges may run again for another class. Only the wrapper and the
-  // length show, for example CTF{•••••••}. Hints: which team, which challenge, the cost.
-  // Never the hint's words.
+  // Wrong guesses, exactly as typed (the owner's call: the showcase shows what teams tried).
+  // A right answer is never stored, so no flag can come out here. Hints: which team, which
+  // challenge, the cost. Never the hint's words.
   const wrong = [];
   for (const g of Array.isArray(a.wrongGuesses) ? a.wrongGuesses : []) {
     const at = clockSeconds(g && g.at);
     const team = teams.indexOf(text(g && g.team));
     const chal = challenges.findIndex((c) => c.title === text(g && g.challenge));
     if (at === null || team < 0 || chal < 0) continue;
-    wrong.push([Math.max(0, at - t0), team, chal, maskGuess(g.value)]);
+    wrong.push([Math.max(0, at - t0), team, chal, text(g.value).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80)]);
   }
   wrong.sort((x, y) => x[0] - y[0]);
   const hints = [];
@@ -1200,14 +1199,6 @@ function replayFrom(a) {
     hints,
     adjust,
   };
-}
-
-/** A wrong guess as the DEMO shows it: the wrapper kept, every character inside hidden. */
-function maskGuess(v) {
-  const s = text(v).trim().slice(0, 80);
-  const m = /^([A-Za-z]{1,8}\{)(.*?)(\}?)$/.exec(s);
-  const dots = (n) => "\u2022".repeat(Math.min(20, Math.max(3, n)));
-  return m ? m[1] + dots(m[2].length) + m[3] : dots(s.length);
 }
 
 export async function onRequest(context) {

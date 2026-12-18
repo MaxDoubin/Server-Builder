@@ -6,8 +6,8 @@
    showcase. The screen is an ops room: the live leaderboard pinned across the top and a
    wall of the seven team computers, each typing out its own submissions as they happened.
    Click a computer to open that team's view of the challenge page.
-   Everything it shows comes from /api/sctactf/demo. Guesses arrive already masked and no
-   flag, hint text or solution ever reaches this file. Esc or Exit goes back to the code box. */
+   Everything it shows comes from /api/sctactf/demo. Wrong guesses arrive as typed; no
+   correct flag, hint text or solution ever reaches this file. Esc or Exit goes back to the code box. */
 
 var demo = null;   // while the demo is on: its elements, the replay, and where it is
 
@@ -354,7 +354,7 @@ function demoBegin(t, e, now, fast){
   demoFocusChal(t, e);
   var text, verdict, cls;
   if(e.k === "checkin"){ text = "check-in " + t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"); verdict = "✓ ONLINE"; cls = "in"; }
-  else if(e.k === "solve"){ text = "submit CTF{" + "••••••••••••••••".slice(0, 8 + (e.chal * 3 + e.team) % 7) + "}"; verdict = "✓ ACCEPTED +" + e.pts; cls = "ok"; }
+  else if(e.k === "solve"){ text = "submit [flag redacted]"; verdict = "✓ ACCEPTED +" + e.pts; cls = "ok"; }
   else if(e.k === "wrong"){ text = "submit " + e.guess; verdict = "✗ WRONG"; cls = "bad"; }
   else{ text = "hint --open"; verdict = "hint opened (−" + e.cost + ")"; cls = "hnt"; }
   var spec = {k: cls, t: e.t, text: "", verdict: ""};
@@ -616,7 +616,7 @@ function demoDetailRender(){
   var idle = dEl("div", "dm-line dm-idle");
   idle.append(dEl("span", "dm-pr", ">"), dEl("span", "dm-cur"));
   term.append(lines, idle);
-  right.append(term, dEl("div", "dm-private", "Guesses are masked. Flags, hints and solutions stay private."));
+  right.append(term, dEl("div", "dm-private", "Wrong guesses are shown as typed. Correct flags, hints and solutions stay private."));
   body.append(left, mid, right);
 
   win.append(bar, stats, tabs, body);
@@ -698,7 +698,7 @@ function demoDetailSync(){
   });
   if(cur.points) dv.mid.appendChild(meta);
   var box = dEl("div", "dm-flagbox");
-  box.append(dEl("span", "dm-pr", ">"), dEl("span", "dm-flag-ph", solvedCur ? "CTF{••••••••••••}" : "CTF{...}"), dEl("span", solvedCur ? "dm-flag-ok" : "dm-cur"));
+  box.append(dEl("span", "dm-pr", ">"), dEl("span", "dm-flag-ph", solvedCur ? "[flag redacted]" : "CTF{...}"), dEl("span", solvedCur ? "dm-flag-ok" : "dm-cur"));
   if(solvedCur) box.lastChild.textContent = "✓ accepted";
   dv.mid.appendChild(box);
 }
