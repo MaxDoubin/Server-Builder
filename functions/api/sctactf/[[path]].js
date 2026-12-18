@@ -1153,6 +1153,10 @@ function replayFrom(a) {
     category: text(c && c.category).slice(0, 40),
     difficulty: text(c && c.difficulty).slice(0, 20),
     points: Math.max(0, Math.round(Number(c && c.points) || 0)),
+    // The flag to show on a team's accepted line. Only a saved game that sets shownFlag on
+    // a challenge has one (the right answer a team typed is never stored), and the live
+    // challenges table, with its answer patterns, is never read here.
+    flag: text(c && c.shownFlag).slice(0, 120),
   })).filter((c) => c.title);
   const solves = [];
   for (const s of Array.isArray(a.solves) ? a.solves : []) {

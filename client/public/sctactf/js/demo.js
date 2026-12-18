@@ -1,16 +1,19 @@
 "use strict";
 
-/* SCTA CTF · DEMO. Typing DEMO in the code box (or opening the page at #demo) plays back
+/* SCTA CTF · DEMO. Typing SOUTHCTADEMO18 in the code box (or opening the page at
+   #southctademo18) plays back
    the last saved game on a loop with nobody touching anything: a title card, the whole
    game squeezed into under three minutes, then the podium. Made for a big screen at a
    showcase. The screen is an ops room: the live leaderboard pinned across the top and a
    wall of the seven team computers, each typing out its own submissions as they happened.
    Click a computer to open that team's view of the challenge page.
-   Everything it shows comes from /api/sctactf/demo. Wrong guesses arrive as typed; no
-   correct flag, hint text or solution ever reaches this file. Esc or Exit goes back to the code box. */
+   Everything it shows comes from /api/sctactf/demo. Wrong guesses arrive as typed, and a solved
+   challenge brings its official flag when the saved game includes it. Never hint text. Esc or Exit goes back to the code box. */
 
 var demo = null;   // while the demo is on: its elements, the replay, and where it is
 
+var DEMO_CODE = "SOUTHCTADEMO18";             // typed in the code box (main.js)
+var DEMO_HASH = "#" + DEMO_CODE.toLowerCase();  // the same, as a link: /sctactf/#southctademo18
 var DEMO_INTRO_MS = 6000;
 var DEMO_PLAY_MS = 160000;
 var DEMO_FINAL_MS = 14000;
@@ -354,7 +357,7 @@ function demoBegin(t, e, now, fast){
   demoFocusChal(t, e);
   var text, verdict, cls;
   if(e.k === "checkin"){ text = "check-in " + t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"); verdict = "✓ ONLINE"; cls = "in"; }
-  else if(e.k === "solve"){ text = "submit [flag redacted]"; verdict = "✓ ACCEPTED +" + e.pts; cls = "ok"; }
+  else if(e.k === "solve"){ text = "submit " + (demo.data.challenges[e.chal].flag || "[flag redacted]"); verdict = "✓ ACCEPTED +" + e.pts; cls = "ok"; }
   else if(e.k === "wrong"){ text = "submit " + e.guess; verdict = "✗ WRONG"; cls = "bad"; }
   else{ text = "hint --open"; verdict = "hint opened (−" + e.cost + ")"; cls = "hnt"; }
   var spec = {k: cls, t: e.t, text: "", verdict: ""};
@@ -616,7 +619,7 @@ function demoDetailRender(){
   var idle = dEl("div", "dm-line dm-idle");
   idle.append(dEl("span", "dm-pr", ">"), dEl("span", "dm-cur"));
   term.append(lines, idle);
-  right.append(term, dEl("div", "dm-private", "Wrong guesses are shown as typed. Correct flags, hints and solutions stay private."));
+  right.append(term, dEl("div", "dm-private", "Wrong guesses are shown as typed. Accepted lines show the challenge's official flag."));
   body.append(left, mid, right);
 
   win.append(bar, stats, tabs, body);
@@ -698,7 +701,7 @@ function demoDetailSync(){
   });
   if(cur.points) dv.mid.appendChild(meta);
   var box = dEl("div", "dm-flagbox");
-  box.append(dEl("span", "dm-pr", ">"), dEl("span", "dm-flag-ph", solvedCur ? "[flag redacted]" : "CTF{...}"), dEl("span", solvedCur ? "dm-flag-ok" : "dm-cur"));
+  box.append(dEl("span", "dm-pr", ">"), dEl("span", "dm-flag-ph", solvedCur ? (cur.flag || "[flag redacted]") : "CTF{...}"), dEl("span", solvedCur ? "dm-flag-ok" : "dm-cur"));
   if(solvedCur) box.lastChild.textContent = "✓ accepted";
   dv.mid.appendChild(box);
 }
@@ -935,7 +938,7 @@ async function startDemo(){
   demo = {ui: demoBuild(), data: null, phase: "intro", phaseAt: performance.now(), open: null, calls: [], touchAt: 0};
   document.body.classList.add("demo");
   if(demoReduced()) document.body.classList.add("demo-still");
-  try{ history.replaceState(null, "", "#demo"); }catch(e){}
+  try{ history.replaceState(null, "", DEMO_HASH); }catch(e){}
   demoWake();
   demoStir();
   var card = demo.ui.card;
@@ -988,5 +991,5 @@ document.addEventListener("keydown", function(e){
 });
 ["pointermove", "pointerdown", "keydown"].forEach(function(ev){ document.addEventListener(ev, demoStir, {passive: true}); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) demoWake(); });
-window.addEventListener("hashchange", function(){ if(location.hash === "#demo") startDemo(); });
-if(location.hash === "#demo") startDemo();
+window.addEventListener("hashchange", function(){ if(location.hash.toLowerCase() === DEMO_HASH) startDemo(); });
+if(location.hash.toLowerCase() === DEMO_HASH) startDemo();
