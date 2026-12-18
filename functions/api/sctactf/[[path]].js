@@ -1143,7 +1143,11 @@ function replayFrom(a) {
   const t0 = clockSeconds(ev.started);
   const t1 = clockSeconds(ev.ended);
   if (t0 === null || t1 === null || t1 <= t0) return null;
-  const teams = (Array.isArray(a.standings) ? a.standings : []).map((r) => text(r && r.team).slice(0, 60)).filter(Boolean);
+  const rows = (Array.isArray(a.standings) ? a.standings : []).filter((r) => r && text(r.team));
+  const teams = rows.map((r) => text(r.team).slice(0, 60));
+  // Points given or taken by hand, per team: the replay adds them at the end, so its
+  // podium matches the saved standings.
+  const adjust = rows.map((r) => Math.round(Number(r.adjust) || 0));
   const challenges = (Array.isArray(a.challenges) ? a.challenges : []).map((c) => ({
     title: text(c && c.challenge).slice(0, 80),
     category: text(c && c.category).slice(0, 40),
@@ -1194,6 +1198,7 @@ function replayFrom(a) {
     solves,
     wrong,
     hints,
+    adjust,
   };
 }
 

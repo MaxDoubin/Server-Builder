@@ -1518,7 +1518,7 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   await sql("CREATE TABLE archives (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)");
   const saved = {
     archive: "Test Game", event: { name: "The Final Cut", subtitle: "Period 1", started: "2026-12-17 09:00:00 AM PST", ended: "2026-12-17 09:45:00 AM PST" },
-    standings: [{ team: "Alpha", points: 50, code: "TEAMCODE-NEVER" }, { team: "Beta", points: 0 }],
+    standings: [{ team: "Alpha", points: 50, code: "TEAMCODE-NEVER" }, { team: "Beta", points: 15, adjust: 15 }],
     challenges: [{ challenge: "Intro", category: "Introduction", difficulty: "", points: 0, flag: "CTF{FLAG-NEVER}" }, { challenge: "Easy One", category: "Crypto", difficulty: "Easy", points: 50 }],
     solves: [{ team: "Alpha", challenge: "Intro", points: 0, at: "2026-12-17 09:00:05 AM PST" }, { team: "Alpha", challenge: "Easy One", points: 50, at: "2026-12-17 10:01:40 AM PST" }, { team: "Ghost", challenge: "Easy One", points: 50, at: "2026-12-17 09:10:00 AM PST" }],
     wrongGuesses: [{ team: "Beta", challenge: "Easy One", value: "CTF{GUESS-NEVER}", at: "2026-12-17 09:20:00 AM PST" }, { team: "Beta", challenge: "Easy One", value: "plain guess never", at: "2026-12-17 09:21:00 AM PST" }],
@@ -1532,6 +1532,7 @@ ok("a reset clears solves, guesses and hint unlocks, and keeps challenges, hints
   ok("it carries teams, challenges and times", r.d.teams.join() === "Alpha,Beta" && r.d.challenges.length === 2 && r.d.startsAt === 9 * 3600 && r.d.seconds === 2700, r.d);
   ok("solves are seconds after the start, and a solve by an unknown team is dropped", JSON.stringify(r.d.solves) === "[[5,0,0,0],[3700,0,1,50]]", r.d.solves);
   ok("a wrong guess keeps only its wrapper and length", r.d.wrong.length === 2 && /^CTF\{\u2022+\}$/.test(r.d.wrong[0][3]) && /^\u2022+$/.test(r.d.wrong[1][3]), r.d.wrong);
+  ok("points given by hand come along, so the podium matches the standings", JSON.stringify(r.d.adjust) === "[0,15]", r.d.adjust);
   ok("a hint is a cost, never its words", JSON.stringify(r.d.hints) === "[[1320,1,1,5]]", r.d.hints);
   ok("no code, flag, guess, hint text or note reaches the replay", !/NEVER/.test(raw), raw);
   await sql("UPDATE archives SET data = 'not json'");

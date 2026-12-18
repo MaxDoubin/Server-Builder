@@ -878,6 +878,12 @@ function demoTick(now){
     }
     if(el >= DEMO_PLAY_MS){
       demoType(now, true);
+      // Points the organizer gave or took by hand land at the final whistle, so the
+      // podium matches the saved standings.
+      (Array.isArray(d.adjust) ? d.adjust : []).forEach(function(a, i){
+        if(demo.teams[i] && Number(a)) demo.teams[i].score += Number(a);
+      });
+      demoRankTeams();
       demo.phase = "final";
       demo.phaseAt = now;
       demoFinalCard();
