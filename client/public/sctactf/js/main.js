@@ -130,6 +130,8 @@ async function doEnter(){
   var inp = $("codeInput"), btn = $("enterBtn"), msg = $("enterMsg");
   var typed = inp.value.trim();
   if(!typed){ S.enterMsg = "Type your code first."; msg.textContent = S.enterMsg; inp.focus(); return; }
+  // DEMO is not a code the server knows. It plays the last game back on its own (demo.js).
+  if(typed.toUpperCase() === "DEMO"){ inp.value = ""; S.enterMsg = ""; msg.textContent = ""; startDemo(); return; }
   btn.disabled = true; btn.textContent = "Checking…";
   document.body.classList.add("checking");   // the stylesheet shows the wait: see enter.css
   S.enterMsg = ""; msg.textContent = "";

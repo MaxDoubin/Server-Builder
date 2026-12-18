@@ -1129,6 +1129,82 @@ function safeFileName(v) {
   return name || "file";
 }
 
+/** "2026-12-17 09:41:17 AM PST" to seconds after midnight, or null. */
+function clockSeconds(v) {
+  const m = /(\d{1,2}):(\d{2}):(\d{2}) (AM|PM)/.exec(text(v));
+  if (!m) return null;
+  return ((Number(m[1]) % 12) + (m[4] === "PM" ? 12 : 0)) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/** A saved game cut down to what the DEMO replay shows. Solves are [seconds in, team, challenge, points]. */
+function replayFrom(a) {
+  if (!a || typeof a !== "object") return null;
+  const ev = a.event && typeof a.event === "object" ? a.event : {};
+  const t0 = clockSeconds(ev.started);
+  const t1 = clockSeconds(ev.ended);
+  if (t0 === null || t1 === null || t1 <= t0) return null;
+  const teams = (Array.isArray(a.standings) ? a.standings : []).map((r) => text(r && r.team).slice(0, 60)).filter(Boolean);
+  const challenges = (Array.isArray(a.challenges) ? a.challenges : []).map((c) => ({
+    title: text(c && c.challenge).slice(0, 80),
+    category: text(c && c.category).slice(0, 40),
+    difficulty: text(c && c.difficulty).slice(0, 20),
+    points: Math.max(0, Math.round(Number(c && c.points) || 0)),
+  })).filter((c) => c.title);
+  const solves = [];
+  for (const s of Array.isArray(a.solves) ? a.solves : []) {
+    const at = clockSeconds(s && s.at);
+    const team = teams.indexOf(text(s && s.team));
+    const chal = challenges.findIndex((c) => c.title === text(s && s.challenge));
+    if (at === null || team < 0 || chal < 0) continue;
+    solves.push([Math.max(0, at - t0), team, chal, Math.max(0, Math.round(Number(s.points) || 0))]);
+  }
+  solves.sort((x, y) => x[0] - y[0]);
+  // Wrong guesses, with the guess itself hidden: some came within a letter of a real flag,
+  // and the same challenges may run again for another class. Only the wrapper and the
+  // length show, for example CTF{•••••••}. Hints: which team, which challenge, the cost.
+  // Never the hint's words.
+  const wrong = [];
+  for (const g of Array.isArray(a.wrongGuesses) ? a.wrongGuesses : []) {
+    const at = clockSeconds(g && g.at);
+    const team = teams.indexOf(text(g && g.team));
+    const chal = challenges.findIndex((c) => c.title === text(g && g.challenge));
+    if (at === null || team < 0 || chal < 0) continue;
+    wrong.push([Math.max(0, at - t0), team, chal, maskGuess(g.value)]);
+  }
+  wrong.sort((x, y) => x[0] - y[0]);
+  const hints = [];
+  for (const h of Array.isArray(a.hintsOpened) ? a.hintsOpened : []) {
+    const at = clockSeconds(h && h.at);
+    const team = teams.indexOf(text(h && h.team));
+    const chal = challenges.findIndex((c) => c.title === text(h && h.challenge));
+    if (at === null || team < 0 || chal < 0) continue;
+    hints.push([Math.max(0, at - t0), team, chal, Math.max(0, Math.round(Number(h.cost) || 0))]);
+  }
+  hints.sort((x, y) => x[0] - y[0]);
+  return {
+    ok: true,
+    name: text(ev.name).slice(0, 80),
+    subtitle: text(ev.subtitle).slice(0, 80),
+    title: text(a.archive).slice(0, 80),
+    date: text(ev.started).slice(0, 10),
+    startsAt: t0,
+    seconds: t1 - t0,
+    teams,
+    challenges,
+    solves,
+    wrong,
+    hints,
+  };
+}
+
+/** A wrong guess as the DEMO shows it: the wrapper kept, every character inside hidden. */
+function maskGuess(v) {
+  const s = text(v).trim().slice(0, 80);
+  const m = /^([A-Za-z]{1,8}\{)(.*?)(\}?)$/.exec(s);
+  const dots = (n) => "\u2022".repeat(Math.min(20, Math.max(3, n)));
+  return m ? m[1] + dots(m[2].length) + m[3] : dots(s.length);
+}
+
 export async function onRequest(context) {
   const { request, env, params, waitUntil } = context;
 
@@ -1461,6 +1537,22 @@ export async function onRequest(context) {
   }
 
   const respond = async () => {
+
+    /* ---------- anyone: the showcase replay ----------
+     * Typing DEMO in the code box plays back the most recent saved game on its own, for a
+     * screen at a showcase. It needs no code, so it sends only what the projector showed:
+     * team names, challenge titles and points, and when each solve landed. Never a code,
+     * a flag, a wrong guess or a hint. Saved games live in their own table, which a reset
+     * does not touch. */
+    if (route === "demo" && method === "GET") {
+      let replay = null;
+      try {
+        const row = await db.prepare("SELECT data FROM archives ORDER BY created_at DESC LIMIT 1").first();
+        if (row) replay = replayFrom(JSON.parse(row.data));
+      } catch { replay = null; }
+      if (!replay) return bad("There is no saved game to replay yet.", 404);
+      return json(replay);
+    }
 
     /* ---------- anyone with a code ---------- */
 
