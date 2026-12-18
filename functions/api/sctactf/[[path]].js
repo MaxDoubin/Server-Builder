@@ -154,12 +154,24 @@ function ensureSchema(db) {
   if (!schemaReady) schemaReady = migrate(db).catch((e) => { schemaReady = null; throw e; });
   return schemaReady;
 }
+/** The schema version, read with one retry: a database call can fail for a moment. */
+async function schemaVersion(db) {
+  for (let i = 0; ; i++) {
+    try {
+      const row = await db.prepare("SELECT v FROM config WHERE k = 'schema'").first();
+      return row ? Number(row.v) || 0 : 0;
+    } catch (e) {
+      // Only a missing config table means a brand-new database. Anything else (a moment
+      // when D1 cannot answer) used to be read the same way, which set off a full rebuild
+      // that failed too and turned every request into a "Server error" until it passed.
+      if (/no such table/i.test(String(e && e.message))) return 0;
+      if (i >= 1) throw e;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+}
 async function migrate(db) {
-  let have = 0;
-  try {
-    const row = await db.prepare("SELECT v FROM config WHERE k = 'schema'").first();
-    have = row ? Number(row.v) || 0 : 0;
-  } catch { have = 0; }   // no config table yet: a brand-new database
+  const have = await schemaVersion(db);
   if (have >= SCHEMA_VERSION) return;
   // The free plan allows 50 database calls per request and a batch counts as one, so the
   // tables go in a single batch. One at a time is only the fallback.
