@@ -74,7 +74,7 @@ That last point is the one that determines whether any given application benefit
 
 ## In practice
 
-How much Afterburner helps depends on the codec. In the white paper's tests on a 28-core Mac Pro, adding one card took 4K ProRes RAW playback from 7 streams to 23, but 4K ProRes 422 only from 15 streams to 16, since the CPU alone already managed 15.
+In my setup, Afterburner makes a noticeable difference when working with ProRes footage in Final Cut Pro. Timeline scrubbing stays smooth, even with multiple 4K streams and effects applied. How much of that is the card depends on the codec. In the white paper's tests on a 28-core Mac Pro, adding one card took 4K ProRes RAW playback from 7 streams to 23, but 4K ProRes 422 only from 15 streams to 16, since the CPU alone already managed 15.
 
 So the card earns its place on a Mac Pro that plays ProRes RAW, or more streams of ProRes than the CPU can decode on its own. For a few streams of ProRes 422 on a many-core Xeon, it adds little to the stream count, though it still takes the decode work off the CPU.
 

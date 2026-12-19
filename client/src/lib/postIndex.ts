@@ -2341,7 +2341,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A deep dive into the PowerEdge R740 and why it is still one of the best platforms for a serious home lab environment.",
     coverImage: "/images/blog/dell-poweredge-r740-deep-dive.jpg",
     coverCredit: {"author":"Dell Inc.","license":"CC BY-SA 2.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Dell_PowerEdge_R720xd_(1).jpg"},
-    wordCount: 1975,
+    wordCount: 1991,
   },
   {
     slug: "apple-silicon-server-future",
@@ -2507,7 +2507,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How I use Nmap for network discovery and security assessment, with practical examples from my lab environment.",
     coverImage: "/images/blog/nmap-scanning-techniques.jpg",
     coverCredit: {"author":"Barnacl437","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:Kali-screenshot-20221021.png"},
-    wordCount: 1888,
+    wordCount: 1883,
   },
   {
     slug: "mac-pro-2019-teardown-analysis",
@@ -2698,7 +2698,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "What Apple's Afterburner accelerator card does, how it works, and why hardware-accelerated ProRes decoding matters.",
     coverImage: "/images/blog/mac-pro-afterburner-card.jpg",
     coverCredit: {"author":"Gavin Lckg","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Mac_Pro_2019_on_wheels.jpg"},
-    wordCount: 2193,
+    wordCount: 2225,
   },
   {
     slug: "firewall-policy-design",
@@ -2771,7 +2771,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How the Mac Pro's dual Vega II GPUs handle compute workloads and where they fit in the GPU computing landscape.",
     coverImage: "/images/blog/mac-pro-gpu-compute.jpg",
     coverCredit: {"author":"FritzchensFritz","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:AMD@14nm@GCN_5th_gen@Vega10@Radeon_RX_Vega_64@ES-Sample@_DSC01129.jpg"},
-    wordCount: 1568,
+    wordCount: 1592,
   },
   {
     slug: "ssl-tls-certificates-explained",
