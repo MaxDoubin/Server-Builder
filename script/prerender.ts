@@ -112,7 +112,6 @@ const ACCOMPLISHMENTS = await import("../client/src/lib/accomplishmentsConfig.ts
 const { DECKS } = await import("../client/src/lib/flashcardDecks.ts");
 const { LINK_GROUPS } = await import("../client/src/lib/linksConfig.ts");
 const { ANSWERED } = await import("../client/src/lib/askConfig.ts");
-const { COVERS, TAKEAWAYS } = await import("../client/src/lib/campsConfig.ts");
 const { DAY_CHECKLIST, MISTAKES } = await import("../client/src/lib/nclHubConfig.ts");
 const { TOOL_NOTES } = await import("../client/src/lib/toolNotes.ts");
 const { SCENARIOS } = await import("../client/src/lib/scenarios/index.ts");
@@ -273,7 +272,6 @@ const SITE_NAV = `
   <a href="${SITE_URL}/data">Open data</a>
   <a href="${SITE_URL}/game">Simulator</a>
   <a href="${SITE_URL}/ncl">National Cyber League</a>
-  <a href="${SITE_URL}/coding-camps">Coding camps</a>
   <a href="${SITE_URL}/certifications">Certifications</a>
   <a href="${SITE_URL}/paths">Paths</a>
   <a href="${SITE_URL}/resume">Resume</a>
@@ -1145,13 +1143,6 @@ ${ldJson({
       canonical: `${SITE_URL}/timeline`,
     },
     {
-      dir: "coding-camps",
-      title: "Youth Coding Camps | Max Doubin",
-      description:
-        "What Max Doubin taught as a volunteer at Code Central's youth coding camps in 2022: what the camps covered, how a session ran, and what beginners took home.",
-      canonical: `${SITE_URL}/coding-camps`,
-    },
-    {
       dir: "racks/build",
       title: "Rack builder | Max Doubin",
       description:
@@ -1733,21 +1724,6 @@ ${ldJson({
   ${backLinks([["/contact", "Contact"], ["/faq", "FAQ"], ["/blog", "Field Notes"]])}
 </main>`;
 
-  const campsContent = `
-<main>
-  <h1>Youth coding camps</h1>
-  <p>In 2022 ${esc(siteConfig.name)} volunteered as an instructor at Code Central's youth coding camps, teaching coding to beginners. Students wrote real code from the first session; nothing was dragged into place on their behalf.</p>
-  <section>
-    <h2>What the camps covered</h2>
-    <dl>${dl(COVERS)}</dl>
-  </section>
-  <section>
-    <h2>What a beginner took home</h2>
-    <dl>${dl(TAKEAWAYS)}</dl>
-  </section>
-  ${backLinks([["/contact", "Contact"], ["/projects", "Projects"]])}
-</main>`;
-
   const contactContent = `
 <main>
   <h1>Contact</h1>
@@ -2008,7 +1984,6 @@ const teardownContent = `
     uses: usesContent,
     resume: resumeContent,
     timeline: timelineContent,
-    "coding-camps": campsContent,
     links: linksContent,
     "study-timer": studyTimerContent,
     ask: askContent,
@@ -10802,7 +10777,6 @@ async function writeSitemap(
     { loc: `${SITE_URL}/now`, changefreq: "monthly", priority: "0.6" },
     { loc: `${SITE_URL}/uses`, changefreq: "monthly", priority: "0.6" },
     { loc: `${SITE_URL}/timeline`, changefreq: "monthly", priority: "0.6" },
-    { loc: `${SITE_URL}/coding-camps`, changefreq: "monthly", priority: "0.7" },
     { loc: `${SITE_URL}/certifications`, changefreq: "monthly", priority: "0.6" },
     { loc: `${SITE_URL}/accomplishments`, changefreq: "monthly", priority: "0.6" },
     { loc: `${SITE_URL}/links`, changefreq: "monthly", priority: "0.5" },

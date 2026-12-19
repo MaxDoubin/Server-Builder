@@ -334,7 +334,6 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         title: "Volunteer instructor, Code Central coding camps",
         when: "2022",
         description: "Taught coding to beginners as a volunteer camp instructor.",
-        href: "/coding-camps",
       },
     ],
   },

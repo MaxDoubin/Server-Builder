@@ -376,9 +376,6 @@ const CinematicResume = lazyWithRetry(() =>
 const CinematicTimeline = lazyWithRetry(() =>
   import("@/pages/cinematic/CinematicTimeline").then((m) => ({ default: m.CinematicTimeline })),
 );
-const CinematicCamps = lazyWithRetry(() =>
-  import("@/pages/cinematic/CinematicCamps").then((m) => ({ default: m.CinematicCamps })),
-);
 const CinematicTeardown = lazyWithRetry(() =>
   import("@/pages/cinematic/CinematicTeardown").then((m) => ({ default: m.CinematicTeardown })),
 );
@@ -1299,11 +1296,6 @@ function AnimatedRoutes() {
           <Route path="/timeline">
             <Suspense fallback={<RouteLoading />}>
               <CinematicTimeline />
-            </Suspense>
-          </Route>
-          <Route path="/coding-camps">
-            <Suspense fallback={<RouteLoading />}>
-              <CinematicCamps />
             </Suspense>
           </Route>
           <Route path="/teardown">

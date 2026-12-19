@@ -220,3 +220,7 @@
 # Short alias, easier to say out loud in a classroom.
 /ctf /sctactf/ 301
 /ctf/ /sctactf/ 301
+
+# The youth coding camps page was taken down in December 2026: it described sessions
+# nobody had documented. The 2022 volunteering itself is on the timeline.
+/coding-camps   /timeline   301
