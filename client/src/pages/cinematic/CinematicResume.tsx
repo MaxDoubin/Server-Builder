@@ -79,14 +79,24 @@ export function CinematicResume() {
             <div className="font-techno text-[0.625rem] uppercase tracking-[0.48em] text-[hsl(var(--brand-signal))]">
               · Resume
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              data-testid="button-print-resume"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[hsl(var(--brand-signal))] px-6 font-mono-tight text-[0.6875rem] uppercase tracking-[0.24em] text-[hsl(var(--brand-obsidian))] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]"
-            >
-              Print or save as PDF
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="/Max-Doubin-Resume.pdf"
+                download
+                data-testid="link-download-resume"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[hsl(var(--brand-signal))] px-6 font-mono-tight text-[0.6875rem] uppercase tracking-[0.24em] text-[hsl(var(--brand-obsidian))] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]"
+              >
+                Download resume (PDF)
+              </a>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                data-testid="button-print-resume"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[hsl(var(--brand-iron))] px-6 font-mono-tight text-[0.6875rem] uppercase tracking-[0.24em] text-[hsl(var(--brand-bone))] transition-colors hover:border-[hsl(var(--brand-signal))] hover:text-[hsl(var(--brand-signal))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--brand-signal))]"
+              >
+                Print this page
+              </button>
+            </div>
           </div>
 
           <header className="border-b border-[hsl(var(--brand-iron))] pb-6">

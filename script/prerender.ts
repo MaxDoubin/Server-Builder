@@ -1387,6 +1387,7 @@ ${ldJson({
 <main>
   <h1>Resume: ${esc(siteConfig.name)}</h1>
   <p>${esc(siteConfig.tagline)}</p>
+  <p><a href="/Max-Doubin-Resume.pdf" download>Download resume (PDF)</a></p>
   ${siteConfig.fullBio.map((para) => `<p>${esc(para)}</p>`).join("\n  ")}
   <section>
     <h2>Currently</h2>

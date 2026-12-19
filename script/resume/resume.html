@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Max Doubin Resume</title>
+<meta name="author" content="Max Doubin">
+<!--
+  Source for client/public/Max-Doubin-Resume.pdf. Render it with:
+    node script/resume/build-resume.mjs
+  Every line here comes from client/src/lib/siteConfig.ts (dates from
+  client/src/lib/timelineConfig.ts). When those change, edit this file to
+  match and rebuild. Do not add a claim here that is not in siteConfig.
+  Fonts: Times New Roman, or its metric twin Liberation Serif. Nothing is loaded from
+  the network.
+-->
+<style>
+  @page { size: Letter; margin: 0.55in 0.7in 0.5in; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    font-family: "Times New Roman", "Liberation Serif", Times, serif;
+    font-size: 10.5pt;
+    line-height: 1.24;
+    color: #000;
+  }
+  a { color: inherit; text-decoration: none; }
+
+  /* Header: centered name over a single contact line */
+  header { text-align: center; }
+  h1 {
+    font-size: 23pt;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.09em;
+    margin-right: -0.09em;
+    text-transform: uppercase;
+  }
+  .tagline { margin-top: 6pt; font-style: italic; }
+  .contact { margin-top: 2pt; }
+  .contact span { padding: 0 5pt; }
+  .profile { margin-top: 8pt; text-align: center; }
+
+  /* Sections: bold small caps over a full-width rule */
+  section { margin-top: 10pt; }
+  h2 {
+    margin-bottom: 4.5pt;
+    padding-bottom: 1.5pt;
+    border-bottom: 0.75pt solid #000;
+    font-size: 11pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    break-after: avoid;
+  }
+  h2 .aside { font-size: 10.5pt; font-weight: 400; font-style: italic; letter-spacing: 0; text-transform: none; }
+
+  .entry { margin-top: 4.5pt; break-inside: avoid; }
+  .entry:first-of-type { margin-top: 0; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 14pt; }
+  .what { font-weight: 700; }
+  .what .org { font-weight: 400; font-style: italic; }
+  .when { flex: none; white-space: nowrap; }
+  p, li { text-wrap: pretty; }
+  ul { list-style: none; }
+  li { position: relative; padding-left: 12pt; }
+  li::before { content: "\2022"; position: absolute; left: 2pt; top: 0; }
+  ul.flush { margin-top: 0; }
+
+  .compact { margin-top: 4.5pt; }
+  .compact .entry { margin-top: 1pt; }
+
+  dl { display: grid; grid-template-columns: 0.95in 1fr; column-gap: 8pt; row-gap: 2.5pt; }
+  dt { font-weight: 700; }
+  .page-break { break-before: page; margin-top: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Max Doubin</h1>
+  <div class="tagline">Cybersecurity, Enterprise Networking, Systems Infrastructure, and Community Leadership</div>
+  <div class="contact">Las Vegas, Nevada<span>|</span><a href="mailto:max@maxdoubin.com">max@maxdoubin.com</a><span>|</span><a href="https://maxdoubin.com">maxdoubin.com</a></div>
+</header>
+
+<p class="profile">10th-grade cybersecurity student at South Career and Technical Academy, Class of 2029, with hands-on experience in networking, server infrastructure, and cybersecurity competition.</p>
+
+<section>
+  <h2>Competition Results</h2>
+
+  <div class="entry">
+    <div class="row"><div class="what">1st Place, National Cyber League Fall 2026 Gymnasium <span class="org">(preseason practice round)</span></div><div class="when">Fall 2026</div></div>
+    <p>Ranked 1 of 6,518 and the first student to reach 100 percent completion with 100 percent accuracy.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">1st Place, Clark County School District Capture the Flag at CyberWeek@UNLV</div><div class="when">2026</div></div>
+    <p>District tournament covering cryptography, forensics, log analysis, OSINT and reverse engineering.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">3rd Among U.S. High Schools, Cyber Power Rankings</div><div class="when">Fall 2026</div></div>
+    <p>Led South Career and Technical Academy to 3rd nationally among high schools, up from 7th in Fall 2025 with an all-freshman team. The school's top team ranked 2nd and the school ranked 1st in participation.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">3rd Among High School Teams, National Cyber League Fall 2026 Team Game</div><div class="when">Fall 2026</div></div>
+    <p>1st in Scanning and Reconnaissance and 2nd in Enumeration and Exploitation, Forensics, and Password Cracking.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">3rd Place, Congressional App Challenge, Nevada's 3rd Congressional District</div><div class="when">December 2026</div></div>
+    <p>Placed with Home Radar, a free, open-source home network security appliance.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Top 1 Percent, National Cyber League Fall 2025 Individual Game</div><div class="when">Fall 2025</div></div>
+    <p>Across OSINT, cryptography, log analysis, password cracking, network forensics and web exploitation.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Leadership</h2>
+
+  <div class="entry">
+    <div class="row"><div class="what">Co-President, <span class="org">Saber Scholar Institute, South CTA</span></div><div class="when">Since December 2026</div></div>
+    <p>Representing the Leadership Academy and its five programs: Biomedical Science, Sports Medicine, Finance &amp; Business, Cyber Defense &amp; Advanced Computing, and Education &amp; Leadership.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">President, <span class="org">South CTA Cyber Club</span></div><div class="when">2025 to present</div></div>
+    <p>Leads cybersecurity preparation, training, and student engagement.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Teaching Assistant, <span class="org">Cybersecurity I, South CTA</span></div><div class="when">2026 to present</div></div>
+    <p>Guides freshmen through the course's hands-on labs and helps students prepare for the National Cyber League.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Team Lead, <span class="org">Network Security Risk Assessment, South CTA</span></div><div class="when">May 2026</div></div>
+    <p>Proposed the assessment as a project-based learning project, led the student team that carried it out, and presented the findings to school administration and the Clark County School District networking team.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Commissioner, <span class="org">City of Henderson Blue Ribbon Commission</span></div><div class="when">2025 to present</div></div>
+    <p>Serves on the Commission on Educational Excellence and Youth Opportunity, contributing student perspective to civic and community discussions.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Youth Advisory Council Member, <span class="org">Nevada Office of Workforce Innovation (OWINN)</span></div><div class="when">2025 to present</div></div>
+    <p>Serves on the state's youth advisory council, supporting discussion around workforce readiness and opportunity.</p>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Keynote Panelist, <span class="org">A4LE Southwest Region Conference</span></div><div class="when">April 30, 2026</div></div>
+    <p>The student on the keynote panel at the Association for Learning Environments' 2026 conference in Las Vegas.</p>
+  </div>
+
+  <div class="compact">
+    <div class="entry"><div class="row"><div class="what">Cybersecurity Committee Chair and Chief of Information Technology, <span class="org">SkillsUSA</span></div><div class="when">2026 to present</div></div></div>
+    <div class="entry"><div class="row"><div class="what">President, <span class="org">South CTA Music Club</span></div><div class="when">2025 to present</div></div></div>
+    <div class="entry"><div class="row"><div class="what">Interclub Council Member, <span class="org">South CTA</span></div><div class="when">2026 to present</div></div></div>
+    <div class="entry"><div class="row"><div class="what">Big Future Ambassador, <span class="org">College Board</span></div><div class="when">2025 to 2026</div></div></div>
+    <div class="entry"><div class="row"><div class="what">Chapter President, <span class="org">NJHS at Pinecrest Inspirada. Outstanding Achievement Award scholarship</span></div><div class="when">2025</div></div></div>
+    <div class="entry"><div class="row"><div class="what">Volunteer Instructor, <span class="org">Code Central Coding Camps</span></div><div class="when">2022</div></div></div>
+  </div>
+</section>
+
+<section class="page-break">
+  <h2>Technical Experience</h2>
+
+  <div class="entry">
+    <div class="row"><div class="what">Server Lab Architect, <span class="org">South CTA Cybersecurity Program</span></div><div class="when">2025 to present</div></div>
+    <ul>
+      <li>Independently designing and deploying the program's server lab to support hands-on student training.</li>
+      <li>Wrote a 16-page equipment-gap report for district administration; received authority and funding to equip the lab.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Home Data Center, <span class="org">designed, built, and operated end to end</span></div><div class="when"></div></div>
+    <ul>
+      <li>About 1 PB of raw storage across 32 Dell PowerVault MD1200 and MD1220 disk shelves in RAID 6.</li>
+      <li>Dell PowerEdge servers and Cisco switching, with VLAN segmentation and application delivery.</li>
+      <li>Virtualization and backup strategy, plus power, cooling, and structured cabling planning.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Student Technology Aide, <span class="org">Pinecrest Academy of Nevada, Inspirada</span></div><div class="when">2022 to 2025</div></div>
+    <ul>
+      <li>Worked alongside the school's on-site technician, handling technology help around campus independently.</li>
+      <li>Assisted with installing Ruckus access points and switches during the summer 2025 migration away from Ubiquiti.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="row"><div class="what">Projects</div><div class="when"></div></div>
+    <ul>
+      <li><strong>Three Apple Afterburner Cards.</strong> ProRes decode benchmarks on three cards in a Mac Pro 7,1, and an investigation into whether each card's Xilinx FPGA could be reprogrammed.</li>
+      <li><strong>Hyperscale: Data Center Architect.</strong> An interactive 3D data center experience in React, Three.js, and TypeScript.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Certifications <span class="aside">All earned in 2026</span></h2>
+  <dl>
+    <dt>Cloud</dt>
+    <dd>Oracle Cloud Infrastructure Architect Associate; Oracle Multicloud Foundations Associate; Oracle Data Center Operations Foundations Associate; Databricks Academy Platform Administrator accreditation</dd>
+    <dt>Security</dt>
+    <dd>Fortinet NSE 1, NSE 2 and NSE 3 Certified in Cybersecurity; FortiGate 7.6 Operator; TOSA CyberCitizen, a perfect 1000 out of 1000 at the Expert level; Qualys Vulnerability Management, Detection and Response (VMDR) and 17 more Qualys certifications; Barracuda CGF02 CloudGen Firewall Large-Scale Management; Netskope Academy SASE Accreditation</dd>
+    <dt>Systems</dt>
+    <dd>CompTIA Tech+; cPanel &amp; WHM System Administrator I and II; Plesk Obsidian Associate, Professional, Linux Expert and Windows Expert; New Relic Verified APM Practitioner; Neo4j Certified Professional</dd>
+    <dt>Courses</dt>
+    <dd>Cisco Networking Academy Ethical Hacker, Cybersecurity Defense Analyst and Network Technician; CISA ICS Cybersecurity (300) and (401); Anthropic Claude Academy, 23 badges</dd>
+    <dt>In progress</dt>
+    <dd>CompTIA Security+, CompTIA Network+, and Cisco CCNA</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>Skills</h2>
+  <dl>
+    <dt>Security</dt>
+    <dd>OSINT, cryptography, log analysis, hash cracking, network forensics, web exploitation, Fortinet FortiGate, Cisco ASA, firewall rules and ACLs, VPNs, Wireshark</dd>
+    <dt>Networking</dt>
+    <dd>Cisco Catalyst, HPE Aruba, Ruckus Wireless, Ubiquiti UniFi, VLAN segmentation, 10G SFP+ and fiber, cabling and patch fields</dd>
+    <dt>Systems</dt>
+    <dd>Dell PowerEdge (12th to 14th Gen), Dell PowerVault disk shelves, RAID 6, iDRAC, BIOS and firmware, virtualization, rack design</dd>
+    <dt>Development</dt>
+    <dd>Python, JavaScript, TypeScript, GitHub, technical documentation</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>Music and Performance</h2>
+  <ul class="flush">
+    <li>Ranked #1 percussionist in the state of Nevada in 2024. Pinecrest Conservatory Outstanding Percussionist Award (2023 and 2024).</li>
+    <li>Three-time Nevada All-State Band selection (2023, 2024, and 2026) and three-time Honor Band of Nevada selection (2022, 2023, and 2024).</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Education</h2>
+  <div class="entry">
+    <div class="row"><div class="what">South Career and Technical Academy, <span class="org">Las Vegas, Nevada. Cybersecurity program</span></div><div class="when">Class of 2029</div></div>
+    <ul>
+      <li>Part of the school's first graduating class, helping build the cybersecurity program from the ground up.</li>
+      <li>Scored 5, the highest score on the scale, on both AP Computer Science Principles and AP Human Geography. Currently taking AP Seminar, AP World History: Modern, and AP Precalculus.</li>
+      <li>PBS Varsity Quiz state finalist in 2026 on a team made up entirely of freshmen. Student of the Month, October 2025.</li>
+    </ul>
+  </div>
+</section>
+
+</body>
+</html>
