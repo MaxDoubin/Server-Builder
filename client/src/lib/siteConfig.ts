@@ -457,16 +457,6 @@ export const siteConfig = {
       coverImage: "/images/projects/homelab.jpg",
     },
     {
-      id: "youth-coding-camps",
-      title: "Youth Coding Camps",
-      description:
-        "Volunteered as an instructor at Code Central coding camps in 2022, teaching programming and computing fundamentals to students beginning in technology.",
-      tech: ["Teaching", "Curriculum", "Python", "Community"],
-      category: "education",
-      link: "/coding-camps",
-      coverImage: "/images/projects/youth-coding-camps.jpg",
-    },
-    {
       id: "competition",
       title: "Competitive Cybersecurity",
       description:
