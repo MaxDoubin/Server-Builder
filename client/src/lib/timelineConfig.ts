@@ -160,7 +160,7 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         title: "Co-President, South CTA Saber Scholar Institute",
         when: "December 2026 to present",
         description:
-          "Co-leads the Saber Scholar Institute, the school's program for students taking Advanced Placement, Dual Enrollment, and Honors courses.",
+          "President for the Leadership Academy in the Saber Scholar Institute, the school's program for students taking Advanced Placement, Dual Enrollment, and Honors courses. Represents the academy's five programs: Biomedical Science, Sports Medicine, Finance & Business, Cyber Defense & Advanced Computing, and Education & Leadership.",
       },
       {
         title: "Interclub Council member, South CTA",
