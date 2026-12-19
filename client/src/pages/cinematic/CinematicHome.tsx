@@ -157,6 +157,10 @@ export function CinematicHome() {
         },
         {
           "@type": "Organization",
+          name: "Saber Scholar Institute, South Career and Technical Academy",
+        },
+        {
+          "@type": "Organization",
           name: "Interclub Council, South Career and Technical Academy",
         },
         {

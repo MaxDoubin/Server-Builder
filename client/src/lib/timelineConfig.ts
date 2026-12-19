@@ -229,6 +229,11 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
           "Leads club activities, coordination, and student participation.",
       },
       {
+        title: "Co-President, South CTA Saber Scholar Institute",
+        description:
+          "Co-leads the Saber Scholar Institute, the school's program for students taking Advanced Placement, Dual Enrollment, and Honors courses.",
+      },
+      {
         title: "Commissioner, City of Henderson Blue Ribbon Commission",
         when: "2025 to present",
         description:
