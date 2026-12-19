@@ -42218,7 +42218,7 @@ You are also locked into Apple's hardware ecosystem for upgrades. But for specif
     content: `
 ## Why the R740
 
-The Dell PowerEdge R740 is a 2U rack server that hits a sweet spot between performance, expandability, and availability on the used market. It suits virtualization and storage workloads well.
+The Dell PowerEdge R740 is a 2U rack server that hits a sweet spot between performance, expandability, and availability on the used market. I have multiple R740s in my lab, and they handle the bulk of my virtualization and storage workloads.
 
 The R740 supports dual Intel Xeon Scalable processors, up to 3 TB of DDR4 ECC memory across 24 DIMM slots, and has room for up to 16 2.5-inch drives or 8 3.5-inch drives depending on the chassis configuration. For a homelab, that kind of flexibility is exactly what you want.
 
@@ -42256,9 +42256,9 @@ ipmitool -I lanplus -H 10.0.10.20 -U root -P '<password>' sdr type temperature
 
 ## Storage Configuration
 
-The R740 works well with a mix of SSDs and spinning drives. The front bays can hold NVMe and SATA SSDs for VM storage, while a separate chassis extension can handle bulk storage on larger drives. The PERC H740P [RAID](/blog/raid-levels-comparison) controller handles the hardware RAID, though passing drives through to ZFS for more flexibility is tempting.
+I run my R740s with a mix of SSDs and spinning drives. The front bays hold NVMe and SATA SSDs for VM storage, while a separate chassis extension handles bulk storage on larger drives. The PERC H740P [RAID](/blog/raid-levels-comparison) controller handles the hardware RAID, though I have been experimenting with passing drives through to ZFS for more flexibility.
 
-That last idea deserves a warning, because it is where the R740 and ZFS genuinely fight each other. The H740P is a RAID controller with 8 GB of battery-backed cache and no true IT mode. Its "Non-RAID" disks are presented to the OS, but the I/O still crosses the RAID stack and its cache. ZFS assumes it owns the write path: it needs SMART data to pass through unmodified, and it needs a write to be on stable media when the drive says it is. A cache it cannot see or flush undermines the guarantee ZFS exists to provide, and putting each disk in a single-drive RAID 0 to fake passthrough does not help. The right part is the HBA330, a plain SAS host bus adapter in IT mode that is cheap on the used market. Swap the controller rather than fighting the H740P.
+That last experiment deserves a warning, because it is where the R740 and ZFS genuinely fight each other. The H740P is a RAID controller with 8 GB of battery-backed cache and no true IT mode. Its "Non-RAID" disks are presented to the OS, but the I/O still crosses the RAID stack and its cache. ZFS assumes it owns the write path: it needs SMART data to pass through unmodified, and it needs a write to be on stable media when the drive says it is. A cache it cannot see or flush undermines the guarantee ZFS exists to provide, and putting each disk in a single-drive RAID 0 to fake passthrough does not help. The right part is the HBA330, a plain SAS host bus adapter in IT mode that is cheap on the used market. Swap the controller rather than fighting the H740P.
 
 The backplane is the other trap. The R740 ships in several backplane configurations: 8 or 12 by 3.5 inch, and 8, 16, or 24 by 2.5 inch. NVMe support is not a property of the drive bay, it is a property of the backplane plus the PCIe extender cables and risers that feed it. You cannot put a U.2 NVMe drive into a SAS/SATA bay and have it work. Confirm the backplane part before you buy NVMe drives for it.
 
@@ -42266,7 +42266,7 @@ Same story with PCIe: the R740 supports up to eight PCIe 3.0 slots, but those sl
 
 ## Noise and Power
 
-The honest truth about running enterprise servers at home is that they are loud and power-hungry. An R740 under load pulls around 400 to 600 watts, and the fans are not subtle. Fan profiles can be tuned through iDRAC and the ambient temperature kept reasonable, but it is never going to be silent.
+The honest truth about running enterprise servers at home is that they are loud and power-hungry. An R740 under load pulls around 400 to 600 watts, and the fans are not subtle. I have spent time tuning fan profiles through iDRAC and making sure the ambient temperature stays reasonable, but it is never going to be silent.
 
 If you are considering one for a homelab, plan for the power bill and the noise. It is worth it for the capabilities, but go in with realistic expectations.
 
@@ -44386,9 +44386,9 @@ Nmap is a discovery tool, not a vulnerability scanner. The NSE \`vuln\` category
 
 ## Lab Practice
 
-Scanning your own lab environment is a good way to practice and to verify your security posture. If a port is open that should not be, you want to know about it. Nmap is the fastest way to validate that firewall rules are working as intended.
+I regularly scan my own lab environment to practice and to verify my security posture. If a port is open that should not be, I want to know about it. Nmap is the fastest way to validate that my firewall rules are working as intended.
 
-The detail that makes this useful rather than decorative is scanning from the right place. Scanning servers from the same VLAN tells you what the servers are running, and nothing about the firewall, because the traffic never crosses it. The scan that validates policy is the one launched from a restricted segment such as a guest VLAN, where the expected result is a wall of \`filtered\`. If you see \`closed\` instead, packets are reaching the host and the rule is a reject rather than a drop.
+The detail that makes this useful rather than decorative is scanning from the right place. Scanning my servers from the same VLAN tells me what the servers are running, and nothing about my firewall, because the traffic never crosses it. The scan that validates policy is the one launched from the guest VLAN, where the expected result is a wall of \`filtered\`. If I see \`closed\` instead, packets are reaching the host and my rule is a reject rather than a drop.
 
 The second habit is diffing. \`ndiff\` compares two XML outputs and prints what changed, so a monthly scan saved with \`-oX\` answers the question that matters: what is listening this month that was not listening last month. A newly open port nobody opened on purpose is the highest-value alert a homelab can generate.
 
@@ -46942,7 +46942,7 @@ That last point is the one that determines whether any given application benefit
 
 ## In practice
 
-How much Afterburner helps depends on the codec. In the white paper's tests on a 28-core Mac Pro, adding one card took 4K ProRes RAW playback from 7 streams to 23, but 4K ProRes 422 only from 15 streams to 16, since the CPU alone already managed 15.
+In my setup, Afterburner makes a noticeable difference when working with ProRes footage in Final Cut Pro. Timeline scrubbing stays smooth, even with multiple 4K streams and effects applied. How much of that is the card depends on the codec. In the white paper's tests on a 28-core Mac Pro, adding one card took 4K ProRes RAW playback from 7 streams to 23, but 4K ProRes 422 only from 15 streams to 16, since the CPU alone already managed 15.
 
 So the card earns its place on a Mac Pro that plays ProRes RAW, or more streams of ProRes than the CPU can decode on its own. For a few streams of ProRes 422 on a many-core Xeon, it adds little to the stream count, though it still takes the decode work off the CPU.
 
@@ -47834,7 +47834,7 @@ You have serious GPU hardware sitting in a Mac and you want to run compute on it
 
 ## The hardware
 
-A Mac Pro configured with dual AMD Radeon Pro Vega II GPUs has 32 GB of HBM2 (High Bandwidth Memory) on each. Together, that is 64 GB of GPU memory with massive bandwidth. These are workstation GPUs designed for sustained compute loads, not gaming.
+My Mac Pro has dual AMD Radeon Pro Vega II GPUs, each with 32 GB of HBM2 (High Bandwidth Memory). Together, that is 64 GB of GPU memory with massive bandwidth. These are workstation GPUs designed for sustained compute loads, not gaming.
 
 The Vega II is built on AMD's Vega 20 die, which is GCN generation 5 with 64 compute units and 4096 shader cores, rated at roughly 14 teraflops of FP32. The memory is the interesting part. HBM2 stacks DRAM dies vertically next to the GPU on the same interposer and talks to them over an extremely wide bus, which is how you get about a terabyte per second of bandwidth from a part that draws less power than a GDDR-based card of the same class. For compute kernels that stream large arrays, bandwidth matters more than flops, and this is where these cards are strong.
 
@@ -47973,9 +47973,9 @@ For specific Apple-optimized workloads (media processing, Core ML inference, Met
 
 **Forgetting \`waitUntilCompleted()\`.** Command buffers are asynchronous. Read the output buffer before the GPU has finished and you get whatever was there before, usually zeros, with no error at all. This is the single most common reason a correct kernel appears to do nothing.
 
-## Where it fits
+## My use
 
-The Mac Pro's GPUs are well suited to video processing and make a good learning platform for Metal compute programming. For anything that needs CUDA, use a server with passthrough GPUs or cloud instances. The right tool for the right job.
+I use the Mac Pro's GPUs primarily for video processing and as a learning platform for Metal compute programming. Writing kernels by hand has taught me more about how GPUs actually schedule work than any amount of calling into a framework did. For anything that needs CUDA, I run it on my Dell servers with passthrough GPUs or on cloud instances. The right tool for the right job.
 
 ## References
 
