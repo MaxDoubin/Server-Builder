@@ -47,7 +47,7 @@ const PILLARS: Pillar[] = [
       "Server Lab Architect, South CTA cybersecurity program",
       "President, South CTA Cyber Club (since 2025)",
       "President, South CTA Music Club (since 2025)",
-      "Co-President, South CTA Saber Scholar Institute (since December 2026)",
+      "Co-President, South CTA Saber Scholar Institute, representing the Leadership Academy (since December 2026)",
       "Interclub Council Member, South CTA (since 2026)",
       "Cybersecurity Committee Chair, SkillsUSA (since 2026)",
       "Chief of Information Technology, SkillsUSA (since 2026)",
