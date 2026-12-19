@@ -178,7 +178,7 @@ One catch: command and shell tasks are skipped in check mode unless they
 declare `creates:` or `removes:`, so the report is blind to whatever they
 manage.
 
-I run enforcement on a slow cadence and verification on a fast one. The
+Run enforcement on a slow cadence and verification on a fast one. The
 verification job is the interesting one. When it reports a change on a host
 nobody deployed to, one of four things is true: somebody logged in and edited
 something, a package upgrade overwrote your file, a service is rewriting its

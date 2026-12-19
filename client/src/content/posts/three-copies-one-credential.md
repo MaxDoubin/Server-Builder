@@ -169,23 +169,23 @@ everything except the only thing that mattered ever since.
 There is exactly one way to find that, and it is to do a restore and look at
 what came back.
 
-## What I actually do about it
+## What to do about it
 
 Not a lot of it is clever.
 
-I keep one copy nothing with a live credential can delete, because that is
-the only property that survives the failure mode I am most worried about.
+Keep one copy that nothing with a live credential can delete, because that is
+the only property that survives the failure mode that matters most.
 
-I write down what the recovery time actually is, with the retrieval and the
-rebuild in it, and I make somebody who is not in infrastructure read the
+Write down what the recovery time actually is, with the retrieval and the
+rebuild in it, and make somebody who is not in infrastructure read the
 number. "Two days" starts a conversation that "we have backups" does not.
 
-I restore something on a schedule. Not a test restore into a lab that proves
+Restore something on a schedule. Not a test restore into a lab that proves
 the tape reads. An actual restore of an actual thing, to somewhere real,
 which is how you find out that the runbook references a hostname that was
 decommissioned and the credential in it expired.
 
-And I check what is in the backup, not just that the job went green. Once a
+And check what is in the backup, not just that the job went green. Once a
 quarter, look at the file list. It takes ten minutes and it is the only
 thing that finds an exclusion.
 

@@ -36,11 +36,11 @@ Nameplate ratings on the PSU are not the number to plan with. A 750 W supply is 
 
 The other constraint is inrush. Server power supplies pull a surge several times steady-state current for a few milliseconds at power-on, so eight servers coming up simultaneously after a utility outage can trip a breaker that carries them without complaint at steady state. Breakers have a fast magnetic trip in addition to the slow thermal one: IEC curve classes B, C, and D trip instantaneously at roughly 3 to 5, 5 to 10, and 10 to 20 times rated current. Switched PDUs solve this with a configurable per-outlet power-on delay. Two or three seconds between outlets and the problem disappears.
 
-## What I Use
+## Dual PDUs for Redundancy
 
-I run two APC metered PDUs in my rack, mounted vertically on opposite sides. Having two PDUs provides redundancy. Each server has dual power supplies, one connected to each PDU. If one PDU fails or needs to be serviced, every server continues running on the other power supply.
+Two metered PDUs mounted vertically on opposite sides of the rack provide redundancy. Each server with dual power supplies connects one to each PDU. If one PDU fails or needs to be serviced, every server continues running on the other power supply.
 
-The metered display tells me total rack power consumption at a glance, which is useful for tracking power costs and ensuring I am not overloading the circuit.
+The metered display tells you total rack power consumption at a glance, which is useful for tracking power costs and ensuring you are not overloading the circuit.
 
 ## Redundancy Costs Half Your Capacity
 
@@ -52,7 +52,7 @@ Also confirm the two feeds are on different breakers. Two PDUs plugged into the 
 
 ## Outlet Types
 
-In the US, most server PDUs use C13/C14 connectors for standard equipment and C19/C20 connectors for high-draw devices. Make sure you have enough of each type for your equipment. My R740s use C13 connections, while the UPS input uses a C19/C20.
+In the US, most server PDUs use C13/C14 connectors for standard equipment and C19/C20 connectors for high-draw devices. Make sure you have enough of each type for your equipment. Servers typically use C13 connections, while a large UPS input often uses a C19/C20.
 
 The ratings behind those part numbers, all from IEC 60320: C13/C14 is rated 10 A at 250 V under IEC, and 15 A under the North American UL variant. C19/C20 is rated 16 A IEC, 20 A UL. That is the reason high-draw gear uses C19: a single C13 cord physically cannot carry the current a loaded 2U server or a large UPS needs.
 
@@ -64,7 +64,7 @@ On the input side you are dealing with NEMA, not IEC. A 15 A 120 V circuit termi
 
 Running servers on 208V or 240V instead of 120V improves power supply efficiency and reduces current draw per device. Many enterprise PDUs are designed for higher voltage inputs. If your electrical setup supports it, 208V or 240V is the better choice for a rack with multiple servers.
 
-I currently run on 120V because that is what my circuit supports, but if I expand further, rewiring for 240V would be the smart move.
+Many home circuits only support 120V, but when expanding further, rewiring for 240V is the smart move.
 
 The mechanism is worth understanding rather than taking on faith. Power is volts times amps, so a 750 W load draws 6.25 A at 120 V and 3.6 A at 208 V. Resistive losses scale with the square of current, so cutting current by 42 percent cuts those losses by about 66 percent. The 80 PLUS program encodes this directly: the same tier has higher efficiency thresholds in the 230 V internal redundant category than in the 115 V one. For reference, 115 V Gold requires 87 percent at 20 percent load, 90 percent at 50 percent, and 87 percent at 100 percent; Titanium requires 90, 92, 94, and 90 percent at 10, 20, 50, and 100 percent load.
 

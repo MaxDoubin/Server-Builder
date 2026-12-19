@@ -11,7 +11,7 @@ I picked one up because I wanted to see how it holds up in a real lab environmen
 
 ## The hardware
 
-The rack-mount Mac Pro I run has a 28-core Intel Xeon W, 384 GB of ECC DDR4, and dual AMD Radeon Pro Vega II GPUs. Apple designed the internal layout around airflow, with three massive fans pulling air across the entire system. It is quiet for what it is, and thermals stay very manageable even under sustained loads.
+Apple designed the internal layout around airflow, with three massive fans pulling air across the entire system. It is quiet for what it is, and thermals stay very manageable even under sustained loads.
 
 The build quality is on another level compared to typical server hardware. Everything about the chassis feels overengineered. The handles, the mounting rails, the internal PCIe card cages. It is clearly built for a different audience than a PowerEdge, but the precision is impressive.
 
@@ -88,7 +88,7 @@ Fan: 793 rpm
 CPU die temperature: 45.12 C
 ```
 
-A thermal level of 0 means no throttling. If you see a non-zero thermal level under sustained load, check `pmset -g therm`, which reports the scheduler and speed limits macOS is applying. On my machine the fans sit under 1000 rpm at idle and the die stays comfortable under load, which is the whole payoff of the oversized cooling design. Log that command from `launchd` on an interval and you have crude but real trend data.
+A thermal level of 0 means no throttling. If you see a non-zero thermal level under sustained load, check `pmset -g therm`, which reports the scheduler and speed limits macOS is applying. On a healthy machine the fans stay slow at idle and the die stays comfortable under load, which is the whole payoff of the oversized cooling design. Log that command from `launchd` on an interval and you have crude but real trend data.
 
 ## The reality
 
@@ -96,7 +96,7 @@ Running macOS Server alongside Linux VMs is not as smooth as you might hope. App
 
 There is no iDRAC equivalent, no [IPMI](/blog/ipmi-remote-management), and remote management is limited compared to what Dell offers. This is the difference that shapes daily operations. On a PowerEdge, iDRAC has its own network port, its own processor, and its own power domain, so I can watch POST, mount an ISO over the network, read hardware logs, and force a power cycle while the operating system is completely dead. On the Mac Pro, every one of those capabilities requires macOS to be running and on the network. When it is not, someone walks to the rack.
 
-The workaround I use is to rebuild the pieces out of separate boxes. A switched PDU gives me remote power cycling per outlet, which covers the single most common recovery action. A KVM-over-IP appliance on the Mac's HDMI output and a USB port gives me console access at boot. Neither is as good as a BMC and together they cost rack space and money, but they turn "drive to the rack" into "open a browser".
+The workaround is to rebuild the pieces out of separate boxes. A switched PDU provides remote power cycling per outlet, which covers the single most common recovery action. A KVM-over-IP appliance on the Mac's HDMI output and a USB port provides console access at boot. Neither is as good as a BMC and together they cost rack space and money, but they turn "drive to the rack" into "open a browser".
 
 The other thing to internalize is that the power supply is single and not hot-swappable. Every server in the rack next to it has two supplies fed from two different circuits. The Mac Pro has one. If that supply dies, the machine is down until a part arrives.
 

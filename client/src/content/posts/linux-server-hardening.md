@@ -7,7 +7,7 @@ None of what follows is clever. It is a short list of things that stop the attac
 
 ## Start with updates
 
-The single most important thing you can do for server security is keep it updated. Unpatched vulnerabilities are how most systems get compromised. I run unattended-upgrades on all my Debian/Ubuntu servers for security patches, and I schedule a maintenance window monthly for larger updates that require reboots.
+The single most important thing you can do for server security is keep it updated. Unpatched vulnerabilities are how most systems get compromised. Run unattended-upgrades on Debian/Ubuntu servers for security patches, and schedule a monthly maintenance window for larger updates that require reboots.
 
 ```bash
 apt update && apt upgrade -y
@@ -29,7 +29,7 @@ One more piece people skip: a kernel update does nothing until you reboot. The f
 
 ## SSH configuration
 
-SSH is usually the primary way you access a server, which makes it the primary target for attackers. My SSH hardening configuration:
+SSH is usually the primary way you access a server, which makes it the primary target for attackers. A hardened SSH configuration:
 
 - Disable root login: `PermitRootLogin no`
 - Use key-based authentication only: `PasswordAuthentication no`
@@ -68,7 +68,7 @@ ufw allow from 10.0.10.0/24 to any port 22
 ufw enable
 ```
 
-This allows SSH only from my management VLAN and blocks everything else inbound.
+This allows SSH only from the management VLAN and blocks everything else inbound.
 
 Confirm with `ufw status verbose`, which prints the default policies and every rule. The output should show `Default: deny (incoming), allow (outgoing)` followed by your allow rules. If the rule list is empty and the default is deny, you are about to lose your session.
 
@@ -113,7 +113,7 @@ Sudo rules belong in files under `/etc/sudoers.d/`, edited with `visudo -f`, nev
 
 ## Logging
 
-I send all system logs to a central [syslog](/blog/syslog-centralized-logging) server using rsyslog. This means that even if a server is compromised and the attacker clears local logs, the copies on the syslog server are intact.
+Send all system logs to a central [syslog](/blog/syslog-centralized-logging) server using rsyslog. This means that even if a server is compromised and the attacker clears local logs, the copies on the syslog server are intact.
 
 Log everything. Disk space is cheap. Missing logs during an incident investigation is expensive.
 

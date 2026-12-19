@@ -24,7 +24,7 @@ Underneath all of it, a switch does one simple job: learn which MAC address live
 
 ## Spanning Tree Protocol
 
-STP prevents loops in switched networks. Without STP, a single cable plugged into two ports on the same switch would create a broadcast storm that takes down the entire network. I have seen it happen in lab environments, and it is not subtle. The network goes from working to completely dead in seconds.
+STP prevents loops in switched networks. Without STP, a single cable plugged into two ports on the same switch would create a broadcast storm that takes down the entire network. The network goes from working to completely dead in seconds.
 
 Understanding STP means knowing which switch is the root bridge, how path costs determine which ports forward and which ports block, and how convergence works when the topology changes.
 
@@ -40,7 +40,7 @@ Two protections belong on every access port. `spanning-tree portfast` skips list
 
 ## Port Security
 
-Port security limits which MAC addresses can use a switch port. In a lab, I use it to prevent unknown devices from connecting to sensitive [VLANs](/blog/vlan-segmentation-guide). In production environments, it is a basic access control mechanism.
+Port security limits which MAC addresses can use a switch port. It can be used to prevent unknown devices from connecting to sensitive [VLANs](/blog/vlan-segmentation-guide). In production environments, it is a basic access control mechanism.
 
 ```
 LabSwitch(config-if)# switchport port-security
@@ -65,7 +65,7 @@ Be honest about what this buys you. A MAC address takes three seconds to change 
 
 EtherChannel bundles multiple physical links into a single logical link. This provides both increased bandwidth and redundancy. If one physical link fails, the EtherChannel continues working on the remaining links.
 
-I use LACP (Link Aggregation Control Protocol) EtherChannels between my switches to provide 2 Gbps aggregated links with automatic failover.
+LACP (Link Aggregation Control Protocol) EtherChannels between switches can provide 2 Gbps aggregated links with automatic failover.
 
 Say the quiet part out loud, because it is the most misunderstood thing in switching: **two bonded gigabit links do not give any single transfer 2 Gbps.** Load balancing is a hash over frame headers, computed per flow so packets in a conversation never arrive out of order. A single TCP session lands on one member and is capped at that link's speed. Bundles help when there are many conversations and do nothing for one large file copy. Check the hash with `show etherchannel load-balance`, because a default of source MAC alone puts every flow from one router on the same member.
 

@@ -13,7 +13,7 @@ My documentation covers four categories:
 
 **2. IP address management (IPAM).** A spreadsheet listing every IP address assignment, what device it belongs to, and which VLAN it is on. This prevents duplicate IPs and makes it easy to find available addresses.
 
-**3. Configuration backups.** Automated nightly backups of every network device configuration. Stored in git so I can see what changed and when.
+**3. Configuration backups.** Automated nightly backups of every network device configuration. Stored in git so you can see what changed and when.
 
 **4. Runbooks.** Step-by-step procedures for common tasks: adding a new VLAN, configuring a switch port, troubleshooting a connectivity issue, failing over to a backup. Written so someone unfamiliar with the network could follow them.
 
@@ -101,7 +101,7 @@ Know when a document should not be a runbook. If a step says "investigate the ro
 
 ## Tools
 
-I use draw.io for topology diagrams because it is free, exports to multiple formats, and runs in a browser. For IPAM, a simple spreadsheet works for my scale. For configuration backups, I use Python scripts that pull configs via SSH and commit them to a git repository.
+draw.io works well for topology diagrams because it is free, exports to multiple formats, and runs in a browser. For IPAM, a simple spreadsheet works at small scale. For configuration backups, Python scripts can pull configs via SSH and commit them to a git repository.
 
 Store the draw.io files as `.drawio` XML in the same git repository as the configs rather than exporting a PNG and losing the source. The XML diffs badly but it version-controls fine, and it means the diagram and the configuration it describes move together.
 

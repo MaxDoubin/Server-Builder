@@ -109,9 +109,9 @@ Gi1/0/10    10,20,30,40,50,99
 
 ## What breaks
 
-The most frequent issue I troubleshoot is mismatched VLAN configuration. If the hypervisor is tagging traffic with VLAN 20 but the physical switch port is configured as an access port on VLAN 10, the traffic gets dropped. Always verify that the physical switch port is configured as a trunk and allows the VLANs you need.
+The most frequent issue is mismatched VLAN configuration. If the hypervisor is tagging traffic with VLAN 20 but the physical switch port is configured as an access port on VLAN 10, the traffic gets dropped. Always verify that the physical switch port is configured as a trunk and allows the VLANs you need.
 
-Beyond that, four failure modes cover most of what I have hit.
+Beyond that, four failure modes cover most of what goes wrong.
 
 **Double tagging.** The guest OS has a VLAN sub-interface configured, and the port group or the virtual NIC also applies a tag. The frame goes out with two tags, the physical switch reads the outer one, and the traffic lands somewhere nobody expected or gets dropped. Tag in exactly one place. If the guest is doing the tagging, the hypervisor port must be in guest-tagging mode with no tag of its own.
 
@@ -125,7 +125,7 @@ Beyond that, four failure modes cover most of what I have hit.
 
 Virtual networking adds a small amount of overhead compared to physical networking. For most workloads, the overhead is negligible. For high-throughput workloads (10GbE storage traffic, for example), techniques like SR-IOV (Single Root I/O Virtualization) can bypass the virtual switch entirely and give VMs near-native network performance.
 
-I use SR-IOV for my NFS storage VMs that need maximum throughput, and standard vSwitch connectivity for everything else. The configuration complexity of SR-IOV is only worth it when you actually need the performance.
+Use SR-IOV for storage VMs that need maximum throughput, and standard vSwitch connectivity for everything else. The configuration complexity of SR-IOV is only worth it when you actually need the performance.
 
 The mechanism is worth understanding before you reach for it. An SR-IOV capable NIC presents one physical function and a number of virtual functions, each of which looks to the PCI bus like its own NIC. A virtual function is passed straight through to the guest, so packets move by DMA between the NIC and guest memory without the host CPU building and copying frames. It requires IOMMU support enabled in firmware and in the kernel.
 

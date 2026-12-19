@@ -19339,9 +19339,9 @@ verify return:1
 Error 20 is \`X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY\` and error 21 is
 \`X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE\`. The first says "local" and is
 telling the truth, in that the issuer was not found locally. It does not mean
-the local store is at fault. I had already counted the certificates and seen
-exactly one, and still spent twenty minutes updating a container's CA bundle,
-because the error names my end and the fix was at the other end.
+the local store is at fault. It is easy to count the certificates, see
+exactly one, and still update a container's CA bundle,
+because the error names your end and the fix is at the other end.
 
 One more trap. \`s_client\` "is designed to continue the handshake after any
 certificate verification errors", so it prints the error, completes the
@@ -19618,9 +19618,9 @@ last and most desperate reclaim priority, \`if (!sc->priority && swappiness)\`
 gives a nonzero setting an equal scan of both lists, and 0 skips it. If you
 want swap held back as a last resort but still used as one, 1 says that.
 
-I ran hosts at 0 for years believing it was the same as having no swap device.
-What it bought me was a machine that sat at zero for weeks, wrote out about 300
-MB during one nightly backup, and then sat at 300 MB forever, because nothing
+A setting of 0 is not the same as having no swap device. What it buys is a
+machine that sits at zero swap use for weeks, writes out a burst during one
+nightly backup, and then stays at that level forever, because nothing
 pulls a page back except a fault on it. Lowering the number afterwards undoes
 nothing. \`swapoff -a\` is the only thing that does, and the only real off
 switch.
@@ -19908,7 +19908,7 @@ and run-parts(8) is explicit about which files it will touch:
 
 A period is not on that list. \`/etc/cron.daily/snapshot\` runs. \`/etc/cron.daily/snapshot.sh\` does not, and neither does \`snapshot.bak\` or \`snapshot~\`. Nothing is logged, because "silently ignored" is the documented behavior and not a bug.
 
-I lost a week of a rotation job to this. What would have told me in one second:
+What tells you in one second:
 
 \`\`\`
 $ run-parts --test /etc/cron.daily
@@ -20721,10 +20721,9 @@ lseek(2)." Truncate to zero and the next write goes to zero.
 
 Without it, the offset stays where it was. The file was 12 GB, it is now empty,
 and the next write lands at byte 12,884,901,888. The kernel fills the gap with a
-hole, so \`ls -l\` reports 12 GB again and \`du\` reports a few kilobytes. The first
-time I did this by hand I spent ten minutes convinced the truncate had failed,
-because \`ls -l\` was back where it started. It had not: \`df\` stayed down and I
-was reading apparent size. It matters later though: \`cp\` defaults to
+hole, so \`ls -l\` reports 12 GB again and \`du\` reports a few kilobytes. It is easy
+to think the truncate failed, because \`ls -l\` is back where it started. It has
+not: \`df\` stays down, and \`ls -l\` is only showing apparent size. It matters later though: \`cp\` defaults to
 \`--sparse=auto\` and keeps the hole, but \`cat\`, \`tar\` and most log shippers will
 reconstitute those twelve gigabytes of null bytes somewhere else.
 
@@ -28172,14 +28171,14 @@ anything about cryptography.
     content: `
 ## Every fix worked, and the site stayed broken
 
-For about a week this site had a bug I could not reproduce and could not stop
-hearing about. The rack pages would load partway and stall. I would find a
-cause, fix it, deploy it, check the deployed files with curl, confirm the fix
-was live, and be told it was still broken. Then I would find another cause.
+A site can carry a bug that survives every fix. Pages load partway and stall.
+A cause turns up, the fix is deployed, the deployed files are checked with curl
+and confirmed live, and the page is still reported broken. Then another cause
+turns up.
 
-Three of those causes were real, and fixing them changed nothing, because none
-of them was the reason the page in front of the reader was broken. The reason
-was that the reader was not running any of the code I kept deploying.
+Several of those causes can be real, and fixing them changes nothing, because
+none of them is the reason the page in front of the reader is broken. The
+reason is that the reader is not running any of the code being deployed.
 
 ## What a document actually is
 
@@ -28230,8 +28229,6 @@ What the reader sees depends on where the missing chunk was. If it was the
 entry bundle, a blank page. If it was a lazily loaded route, that route throws
 and the error boundary catches it. If it was one model in a set of ten, the
 progress readout stops at ninety percent and stays there forever.
-
-That last one is what I spent a week chasing.
 
 ## The bit that makes it vicious
 
@@ -29124,7 +29121,7 @@ The rule that falls out: pin the toolkit and framework in your image, do not pin
 
 ## What to record so the next failure is boring
 
-I keep a tiny script that dumps the whole stack into one text blob and stores it with the deployment record. When a node misbehaves, comparing that blob against a working node finds the difference in seconds.
+Keep a tiny script that dumps the whole stack into one text blob and store it with the deployment record. When a node misbehaves, comparing that blob against a working node finds the difference in seconds.
 
 \`\`\`bash
 #!/usr/bin/env bash
@@ -29236,7 +29233,7 @@ watch -n5 'sensors; ipmitool sensor list | grep -i fan'
 
 The system event log is the most underrated item there. It is a written record of what the machine complained about at its previous job: correctable memory errors, PSU dropouts, thermal events. Read it before you clear it.
 
-Infant mortality is real. Components that survive their first weeks of duty tend to keep going, so a burn in period is not paranoia, it is sampling the part of the curve where failures cluster. I run new arrivals hard for several days on nothing important, and only then give them a real job.
+Infant mortality is real. Components that survive their first weeks of duty tend to keep going, so a burn in period is not paranoia, it is sampling the part of the curve where failures cluster. Run new arrivals hard for several days on nothing important, and only then give them a real job.
 
 ## When used is the wrong answer
 
@@ -29815,11 +29812,11 @@ The underlying idea is not specific to machine learning. Any system built on par
     content: `
 ## The objection, and why it is wrong
 
-Writing an incident report when nobody else will read it feels like paperwork for its own sake. I know what broke. I fixed it. Why write it down?
+Writing an incident report when nobody else will read it feels like paperwork for its own sake. You know what broke. You fixed it. Why write it down?
 
-Because I do not know what broke, I know what I concluded at two in the morning while I was tired and wanted it to be over. Those are different things, and the distance between them is where the next outage lives.
+Because you do not know what broke, you know what you concluded at two in the morning while you were tired and wanted it to be over. Those are different things, and the distance between them is where the next outage lives.
 
-The second reason is memory. Six months from now the same symptom appears and I will half remember something similar. Half remembering is worse than not remembering, because it sends me down the path that worked last time on a problem that only looks the same. A written record turns half memory into a lookup.
+The second reason is memory. Six months from now the same symptom appears and you will half remember something similar. Half remembering is worse than not remembering, because it sends you down the path that worked last time on a problem that only looks the same. A written record turns half memory into a lookup.
 
 The third reason is that writing forces sequencing. Reconstructing a timeline in order surfaces gaps you did not notice while you were inside it: the twenty minutes you spent on the wrong subsystem, the alert that fired before you noticed, the fix you applied without knowing why it worked.
 
@@ -29833,69 +29830,67 @@ When you are the only operator, blaming yourself is easy and comfortable, and it
 
 ## The timeline is the artifact
 
-Everything else in a postmortem is opinion. The timeline is evidence, and I write it first, from logs and command history rather than from memory.
+Everything else in a postmortem is opinion. The timeline is evidence, and you write it first, from logs and command history rather than from memory.
 
 \`\`\`bash
-# Reconstruct what I actually ran, with timestamps
+# Reconstruct what you actually ran, with timestamps
 HISTTIMEFORMAT="%F %T " history | tail -100
 
 # What the machine thought was happening
-journalctl --since "2026-07-11 21:00" --until "2026-07-12 01:00" -p warning
+journalctl --since "<incident start>" --until "<incident end>" -p warning
 
 # When did monitoring first know
 # (pull the alert firing time from your alerting system, not your memory)
 \`\`\`
 
-Two columns: what the system did, and what I did. Absolute timestamps, not relative. Include the boring rows, especially the gaps, because a forty minute gap between the first alert and the first human action is itself a finding about how alerts reach you.
+Two columns: what the system did, and what you did. Absolute timestamps, not relative. Include the boring rows, especially the gaps, because a forty minute gap between the first alert and the first human action is itself a finding about how alerts reach you.
 
 Mark three moments explicitly: when it started, when someone knew, and when it was resolved. Time to detection and time to recovery are the two numbers worth tracking across incidents, and they point at different fixes. Slow detection is a monitoring problem. Slow recovery is a runbook or tooling problem.
 
-## The template I use
+## A template
 
 \`\`\`text
-## INC-2026-07-11: Lab DNS resolution failed for 3h12m
+## INC-<date>: <Service> <failed or degraded> for <duration>
 
-**Impact.** Internal name resolution failed for all lab hosts from 21:14
-to 00:26. Anything with a hardcoded IP kept working. No data loss.
-Detection: 47 minutes after onset, by me noticing, not by an alert.
+**Impact.** Who or what was affected, from when to when, and what kept
+working. Data loss, if any.
+Detection: how long after onset, and by what (an alert, or a person
+noticing).
 
 ### Timeline
-| Time  | System | Me |
-| ----- | ------ | -- |
-| 21:14 | Resolver container exits, restart loop begins | |
-| 21:14 | No alert fires | |
-| 22:01 | | Notice a name failing to resolve, start looking |
-| 22:20 | | Restart the container, it exits again |
-| 23:05 | | Find the config parse error in the logs |
-| 00:26 | Resolution restored | Revert the config change |
+| Time   | System | You |
+| ------ | ------ | --- |
+| <time> | What the system did | |
+| <time> | | What you noticed or did |
+| <time> | | What you tried next |
+| <time> | Service restored | The fix you applied |
 
 ### What happened
-A zone file edit introduced a syntax error. The service validated
-config only at startup, so the error was not caught at write time.
-It crash looped, and nothing was watching for that.
+The trigger, the mechanism, and why nothing caught it sooner.
 
 ### Contributing factors
-- No pre-commit validation on zone files.
-- No alert on container restart count.
-- Only one resolver, so a single failure was total.
-- The change was made without a rollback plan, at night.
+- Missing validation or review before the change.
+- Missing alerting on the failure mode.
+- Single points of failure.
+- Change made without a rollback plan.
 
-### What I am changing
+### What to change
 | Action | Type | By |
 | ------ | ---- | -- |
-| Add zone syntax check to the deploy script | prevent | 2026-07-14 |
-| Alert on restart count above 3 in 10 minutes | detect | 2026-07-14 |
-| Stand up a second resolver, different host | mitigate | 2026-07-27 |
+| A small, specific action | prevent | <date> |
+| A small, specific action | detect | <date> |
+| A small, specific action | mitigate | <date> |
 
 ### What went right
-Reverting was clean because the config was in version control.
+What worked, such as a clean revert because the config was in version
+control.
 \`\`\`
 
 The "what went right" section is not decoration. If you only ever record failures, you stop noticing which of your habits are load bearing, and eventually you drop one.
 
 ## Action items are where postmortems die
 
-Almost every postmortem I have read, mine included, ends with a list of ambitious improvements that never happen. The pattern is predictable: the items are too large, they have no date, and there is no mechanism to revisit them.
+Almost every postmortem ends with a list of ambitious improvements that never happen. The pattern is predictable: the items are too large, they have no date, and there is no mechanism to revisit them.
 
 Three rules fix most of it.
 
@@ -32155,8 +32150,8 @@ optimized pipeline that finishes early and idles between requests reports
 something lower while doing vastly more work. Reading this counter as "the GPU
 is full" is the accelerator equivalent of reading load average as CPU percent.
 
-I got burned by this once and now I treat that number as a liveness check: is
-the device doing anything? Yes or no. For anything else I look elsewhere.
+Treat that number as a liveness check: is
+the device doing anything? Yes or no. For anything else, look elsewhere.
 
 ## Three different meanings of full
 
@@ -32642,7 +32637,7 @@ Write each threat you find as a specific chain: the asset, the entry point, and 
 
 For personal infrastructure I add a seventh question that no framework lists: what happens when I am the threat. A fat fingered command, a test firewall rule never removed, a credential committed to a repository, a backup that has never been restored. For anything not exposed to the internet, self inflicted incidents realistically outnumber attacks, and the mitigations are cheap.
 
-I keep the output as a plain file in version control, next to the configuration it describes, because a threat model that is not written down is just a mood.
+Keep the output as a plain file in version control, next to the configuration it describes, because a threat model that is not written down is just a mood.
 
 \`\`\`yaml
 # threat-model.yaml
@@ -32732,11 +32727,11 @@ Run each one from the segment the threat model says should be blocked, not from 
 
 The same rule applies beyond the network: test the mitigation, not the intention. If the mitigation is "logs are shipped off host," delete a log locally and confirm the copy survived. A mitigation that exists only in the file is worse than none, because it stops you worrying about a threat that is still live.
 
-Then revisit the model when the system changes. Every new service, segment, external exposure, integration, or kind of data invalidates part of it. I rerun it whenever I add something that crosses a boundary, and reread all of it whenever the network layout changes, which is far cheaper than an annual review that has to reconstruct six months of changes from memory.
+Then revisit the model when the system changes. Every new service, segment, external exposure, integration, or kind of data invalidates part of it. Rerun it whenever something is added that crosses a boundary, and reread all of it whenever the network layout changes, which is far cheaper than an annual review that has to reconstruct six months of changes from memory.
 
 ## The Habit Worth Building
 
-Threat modeling has made me a better builder, not just a better defender. Once you have asked "what happens when this control fails" enough times, you start designing so that a single failure is survivable. Segmentation, least privilege, and defense in depth stop being vocabulary and become the obvious way to build. So does the practical core of zero trust, which needs no product: stop treating network location as authentication, and make every hop prove itself.
+Threat modeling makes you a better builder, not just a better defender. Once you have asked "what happens when this control fails" enough times, you start designing so that a single failure is survivable. Segmentation, least privilege, and defense in depth stop being vocabulary and become the obvious way to build. So does the practical core of zero trust, which needs no product: stop treating network location as authentication, and make every hop prove itself.
 
 ## References
 
@@ -32908,7 +32903,7 @@ cat /proc/pressure/memory          # the same, system wide
 
 \`some\` is the share of time at least one task was stalled. \`full\` is the share where nothing could proceed. Each line gives \`avg10\`, \`avg60\` and \`avg300\`, percentages over the last 10, 60 and 300 seconds. This is far more actionable than utilization, because it measures the thing you actually care about, which is delay caused by contention, rather than a percentage that tells you a resource was busy without saying whether anyone was waiting.
 
-My practice is to set \`memory.high\` deliberately low at first and watch \`memory.events\` and \`memory.pressure\` for a week. That tells me the real working set instead of the number I guessed, and I can then set limits that reflect measured behavior. As a starting rule, \`MemoryMax\` goes at roughly double the observed steady state.
+A good practice is to set \`memory.high\` deliberately low at first and watch \`memory.events\` and \`memory.pressure\` for a week. That reveals the real working set instead of the number you guessed, and you can then set limits that reflect measured behavior. As a starting rule, \`MemoryMax\` goes at roughly double the observed steady state.
 
 ## When Something Dies or Drags
 
@@ -33941,12 +33936,12 @@ otherwise meet during an incident.
     date: "2026-04-27",
     tags: ["ai", "hardware", "homelab"],
     excerpt:
-      "Local model speed is mostly arithmetic, not vibes. Here is the memory bandwidth math I use to predict tokens per second before buying anything.",
+      "Local model speed is mostly arithmetic, not vibes. Here is the memory bandwidth math that predicts tokens per second before buying anything.",
     coverImage: "/images/blog/local-llm-inference-limits.jpg",
     content: `
 ## The question everybody asks first
 
-Whenever somebody in Cyber Club finds out I run a lab, the question is the same: can it run a big language model. The honest answer is that "can it run" is the wrong question. Almost anything can run a model if you are patient enough. The useful question is how fast, at what context length, for how many people at once. Once you frame it that way, the hardware conversation gets concrete, because the limits are arithmetic.
+The question is almost always the same: can it run a big language model. The honest answer is that "can it run" is the wrong question. Almost anything can run a model if you are patient enough. The useful question is how fast, at what context length, for how many people at once. Once you frame it that way, the hardware conversation gets concrete, because the limits are arithmetic.
 
 ## Prefill is compute bound, decode is memory bound
 
@@ -34031,7 +34026,7 @@ sudo lspci -vv -s 01:00.0 | grep -E 'LnkCap:|LnkSta:'
 
 Peak DRAM bandwidth is channels times transfer rate times 8 bytes, so six populated channels of DDR4-2933 top out near 141 GB/s per socket. For each module, dmidecode prints both the rated and the configured speed. The configured one is what you get, so use it when you work out the bandwidth to feed into the ceiling formula above.
 
-The link check has caught me more than once. A card negotiating a narrower link than it advertises turns a bandwidth problem into a mystery until you look, and it matters most when anything is offloaded, because then the bus is your bandwidth number. Compare the width first: many cards drop link speed at idle to save power, so read the speed under load.
+The link check is worth doing early. A card negotiating a narrower link than it advertises turns a bandwidth problem into a mystery until you look, and it matters most when anything is offloaded, because then the bus is your bandwidth number. Compare the width first: many cards drop link speed at idle to save power, so read the speed under load.
 
 ## How I spec a box for this
 
@@ -35495,7 +35490,7 @@ A network namespace gets its own interfaces, routing tables, neighbor tables, ne
 
 ## A three node routed topology
 
-Here is a lab I build often: two hosts on different subnets and a router in the middle. It exercises routing, forwarding, and default gateways, which is where most beginner confusion lives.
+Here is a lab to build: two hosts on different subnets and a router in the middle. It exercises routing, forwarding, and default gateways, which is where most beginner confusion lives.
 
 \`\`\`bash
 #!/usr/bin/env bash
@@ -35543,7 +35538,7 @@ Tear it all down with a loop over \`ip netns del\`. Veth pairs disappear with th
 
 ## Teaching yourself by breaking it
 
-The lab above is only useful if you take pieces out. My standard sequence when walking someone through it goes like this.
+The lab above is only useful if you take pieces out. A good sequence goes like this.
 
 Turn off forwarding on the router. The ping fails. Run a capture on the router interface and show that the packet arrives and simply is not passed along. That distinction, arriving versus being forwarded, is the concept of a router in one observation.
 
@@ -35582,7 +35577,7 @@ ip netns exec r1 tcpdump -ni r1h1 -w /tmp/left.pcap &
 ip netns exec h1 ping -c 5 10.0.2.10
 \`\`\`
 
-Capture on both sides of the router at once and you can watch the TTL decrement and the layer two addresses change while the layer three addresses stay the same. I have explained that at a whiteboard many times and it never lands as hard as watching it in two capture files taken thirty centimeters apart on the same machine.
+Capture on both sides of the router at once and you can watch the TTL decrement and the layer two addresses change while the layer three addresses stay the same. Explaining that at a whiteboard never lands as hard as watching it in two capture files taken thirty centimeters apart on the same machine.
 
 ## Why I keep coming back to it
 
@@ -36030,7 +36025,7 @@ One catch: command and shell tasks are skipped in check mode unless they
 declare \`creates:\` or \`removes:\`, so the report is blind to whatever they
 manage.
 
-I run enforcement on a slow cadence and verification on a fast one. The
+Run enforcement on a slow cadence and verification on a fast one. The
 verification job is the interesting one. When it reports a change on a host
 nobody deployed to, one of four things is true: somebody logged in and edited
 something, a package upgrade overwrote your file, a service is rewriting its
@@ -37883,8 +37878,8 @@ running job to a dropped connection, and you cannot remember which of three
 similar boxes you made a change on. None of that is a hard problem. It is a tool
 configuration problem, and about an hour of setup fixes it permanently.
 
-This is my setup. It is deliberately boring and made of things that exist
-everywhere, because a workflow that only works on my machine is not a workflow.
+This setup is deliberately boring and made of things that exist
+everywhere, because a workflow that only works on one machine is not a workflow.
 
 ## SSH config is the highest leverage file you own
 
@@ -40735,7 +40730,7 @@ Before a real maintenance window, I test the migration path with a low value VM 
     content: `
 ## The question
 
-Every few weeks another student asks me some version of this. Should I grind a certification, or should I build a lab and put projects on my resume?
+A common question: should I grind a certification, or should I build a lab and put projects on my resume?
 
 The framing is wrong, because they teach genuinely different skills and neither substitutes for the other. Here is what each one actually gave me.
 
@@ -40799,9 +40794,9 @@ One rule keeps the loop honest: I do not start a new certification while a proje
 
 ## Teaching and writing are the accelerators
 
-Running the Cyber Club and teaching youth coding camps has taught me more per hour than anything else on this list.
+Teaching is one of the most effective ways to learn per hour spent.
 
-Explaining subnetting to someone who has never seen it forces you to discover which parts you understood and which parts you had memorized. Every gap in your model becomes visible the instant a beginner asks the obvious question you had never thought to ask. I have rebuilt my understanding of several fundamentals purely because a middle schooler asked why.
+Explaining subnetting to someone who has never seen it forces you to discover which parts you understood and which parts you had memorized. Every gap in your model becomes visible the instant a beginner asks the obvious question you had never thought to ask.
 
 You do not need a club. Write a post, answer a question in a forum, walk a friend through something. The mechanism is the same.
 
@@ -41683,8 +41678,6 @@ That last one is the difference between a CA that helps and a CA that becomes th
 
 I wanted to build something that felt like walking through a real datacenter, not a simplified dashboard or an abstract visualization. The idea was straightforward: what if you could design, build, and operate a server room entirely from your browser?
 
-The project started because I was spending a lot of time working with real rack hardware, cabling, and airflow planning. I wanted a way to prototype datacenter layouts and test ideas visually before committing to physical changes.
-
 ## Tech Stack
 
 The foundation is **React Three Fiber**, which gives you the rendering power of Three.js with the component model of React. Every rack, server, and cable is a React component with its own state and lifecycle.
@@ -41815,13 +41808,13 @@ You can define a VLAN, recite the OSI layers, and pass the practice exam, and st
 
 ## Beyond the textbook
 
-Reading about [VLANs](/blog/vlan-segmentation-guide) and [subnetting](/blog/subnetting-practical-guide) is one thing. Configuring them on real hardware, breaking something, and spending two hours figuring out why your trunk port is dropping tagged traffic is a completely different experience. That is why I run a homelab.
+Reading about [VLANs](/blog/vlan-segmentation-guide) and [subnetting](/blog/subnetting-practical-guide) is one thing. Configuring them on real hardware, breaking something, and spending two hours figuring out why your trunk port is dropping tagged traffic is a completely different experience. That is the case for a homelab.
 
 My homelab runs multiple Dell enterprise servers with serious compute and storage capacity. It is not a Raspberry Pi cluster or a single tower PC. It is enterprise hardware running enterprise workloads, and that is the point.
 
 ## What I actually run
 
-The core of the lab is built around Dell servers. I use them for:
+A lab built around Dell servers is useful for:
 
 - **Virtualization workloads** to simulate multi-site environments
 - **Network segmentation testing** with real VLANs, trunking, and inter-VLAN routing
@@ -41930,7 +41923,7 @@ Skipping to step 5 is how people end up with a complicated network they cannot t
 
 ## Building good habits
 
-The homelab also taught me documentation habits. When you have complex infrastructure, you cannot rely on memory. I keep diagrams, runbooks, and change logs. Every time I make a change, I document what I did, why I did it, and how to reverse it if something goes wrong.
+A homelab also builds documentation habits. When you have complex infrastructure, you cannot rely on memory. Keep diagrams, runbooks, and change logs. Every time you make a change, document what you did, why you did it, and how to reverse it if something goes wrong.
 
 These habits carry directly into professional environments. The difference between a good administrator and a great one is often just documentation and discipline.
 
@@ -42094,7 +42087,7 @@ I picked one up because I wanted to see how it holds up in a real lab environmen
 
 ## The hardware
 
-The rack-mount Mac Pro I run has a 28-core Intel Xeon W, 384 GB of ECC DDR4, and dual AMD Radeon Pro Vega II GPUs. Apple designed the internal layout around airflow, with three massive fans pulling air across the entire system. It is quiet for what it is, and thermals stay very manageable even under sustained loads.
+Apple designed the internal layout around airflow, with three massive fans pulling air across the entire system. It is quiet for what it is, and thermals stay very manageable even under sustained loads.
 
 The build quality is on another level compared to typical server hardware. Everything about the chassis feels overengineered. The handles, the mounting rails, the internal PCIe card cages. It is clearly built for a different audience than a PowerEdge, but the precision is impressive.
 
@@ -42171,7 +42164,7 @@ Fan: 793 rpm
 CPU die temperature: 45.12 C
 \`\`\`
 
-A thermal level of 0 means no throttling. If you see a non-zero thermal level under sustained load, check \`pmset -g therm\`, which reports the scheduler and speed limits macOS is applying. On my machine the fans sit under 1000 rpm at idle and the die stays comfortable under load, which is the whole payoff of the oversized cooling design. Log that command from \`launchd\` on an interval and you have crude but real trend data.
+A thermal level of 0 means no throttling. If you see a non-zero thermal level under sustained load, check \`pmset -g therm\`, which reports the scheduler and speed limits macOS is applying. On a healthy machine the fans stay slow at idle and the die stays comfortable under load, which is the whole payoff of the oversized cooling design. Log that command from \`launchd\` on an interval and you have crude but real trend data.
 
 ## The reality
 
@@ -42179,7 +42172,7 @@ Running macOS Server alongside Linux VMs is not as smooth as you might hope. App
 
 There is no iDRAC equivalent, no [IPMI](/blog/ipmi-remote-management), and remote management is limited compared to what Dell offers. This is the difference that shapes daily operations. On a PowerEdge, iDRAC has its own network port, its own processor, and its own power domain, so I can watch POST, mount an ISO over the network, read hardware logs, and force a power cycle while the operating system is completely dead. On the Mac Pro, every one of those capabilities requires macOS to be running and on the network. When it is not, someone walks to the rack.
 
-The workaround I use is to rebuild the pieces out of separate boxes. A switched PDU gives me remote power cycling per outlet, which covers the single most common recovery action. A KVM-over-IP appliance on the Mac's HDMI output and a USB port gives me console access at boot. Neither is as good as a BMC and together they cost rack space and money, but they turn "drive to the rack" into "open a browser".
+The workaround is to rebuild the pieces out of separate boxes. A switched PDU provides remote power cycling per outlet, which covers the single most common recovery action. A KVM-over-IP appliance on the Mac's HDMI output and a USB port provides console access at boot. Neither is as good as a BMC and together they cost rack space and money, but they turn "drive to the rack" into "open a browser".
 
 The other thing to internalize is that the power supply is single and not hot-swappable. Every server in the rack next to it has two supplies fed from two different circuits. The Mac Pro has one. If that supply dies, the machine is down until a part arrives.
 
@@ -42225,7 +42218,7 @@ You are also locked into Apple's hardware ecosystem for upgrades. But for specif
     content: `
 ## Why the R740
 
-The Dell PowerEdge R740 is a 2U rack server that hits a sweet spot between performance, expandability, and availability on the used market. I have multiple R740s in my lab, and they handle the bulk of my virtualization and storage workloads.
+The Dell PowerEdge R740 is a 2U rack server that hits a sweet spot between performance, expandability, and availability on the used market. It suits virtualization and storage workloads well.
 
 The R740 supports dual Intel Xeon Scalable processors, up to 3 TB of DDR4 ECC memory across 24 DIMM slots, and has room for up to 16 2.5-inch drives or 8 3.5-inch drives depending on the chassis configuration. For a homelab, that kind of flexibility is exactly what you want.
 
@@ -42263,9 +42256,9 @@ ipmitool -I lanplus -H 10.0.10.20 -U root -P '<password>' sdr type temperature
 
 ## Storage Configuration
 
-I run my R740s with a mix of SSDs and spinning drives. The front bays hold NVMe and SATA SSDs for VM storage, while a separate chassis extension handles bulk storage on larger drives. The PERC H740P [RAID](/blog/raid-levels-comparison) controller handles the hardware RAID, though I have been experimenting with passing drives through to ZFS for more flexibility.
+The R740 works well with a mix of SSDs and spinning drives. The front bays can hold NVMe and SATA SSDs for VM storage, while a separate chassis extension can handle bulk storage on larger drives. The PERC H740P [RAID](/blog/raid-levels-comparison) controller handles the hardware RAID, though passing drives through to ZFS for more flexibility is tempting.
 
-That last experiment deserves a warning, because it is where the R740 and ZFS genuinely fight each other. The H740P is a RAID controller with 8 GB of battery-backed cache and no true IT mode. Its "Non-RAID" disks are presented to the OS, but the I/O still crosses the RAID stack and its cache. ZFS assumes it owns the write path: it needs SMART data to pass through unmodified, and it needs a write to be on stable media when the drive says it is. A cache it cannot see or flush undermines the guarantee ZFS exists to provide, and putting each disk in a single-drive RAID 0 to fake passthrough does not help. The right part is the HBA330, a plain SAS host bus adapter in IT mode that is cheap on the used market. Swap the controller rather than fighting the H740P.
+That last idea deserves a warning, because it is where the R740 and ZFS genuinely fight each other. The H740P is a RAID controller with 8 GB of battery-backed cache and no true IT mode. Its "Non-RAID" disks are presented to the OS, but the I/O still crosses the RAID stack and its cache. ZFS assumes it owns the write path: it needs SMART data to pass through unmodified, and it needs a write to be on stable media when the drive says it is. A cache it cannot see or flush undermines the guarantee ZFS exists to provide, and putting each disk in a single-drive RAID 0 to fake passthrough does not help. The right part is the HBA330, a plain SAS host bus adapter in IT mode that is cheap on the used market. Swap the controller rather than fighting the H740P.
 
 The backplane is the other trap. The R740 ships in several backplane configurations: 8 or 12 by 3.5 inch, and 8, 16, or 24 by 2.5 inch. NVMe support is not a property of the drive bay, it is a property of the backplane plus the PCIe extender cables and risers that feed it. You cannot put a U.2 NVMe drive into a SAS/SATA bay and have it work. Confirm the backplane part before you buy NVMe drives for it.
 
@@ -42273,7 +42266,7 @@ Same story with PCIe: the R740 supports up to eight PCIe 3.0 slots, but those sl
 
 ## Noise and Power
 
-The honest truth about running enterprise servers at home is that they are loud and power-hungry. An R740 under load pulls around 400 to 600 watts, and the fans are not subtle. I have spent time tuning fan profiles through iDRAC and making sure the ambient temperature stays reasonable, but it is never going to be silent.
+The honest truth about running enterprise servers at home is that they are loud and power-hungry. An R740 under load pulls around 400 to 600 watts, and the fans are not subtle. Fan profiles can be tuned through iDRAC and the ambient temperature kept reasonable, but it is never going to be silent.
 
 If you are considering one for a homelab, plan for the power bill and the noise. It is worth it for the capabilities, but go in with realistic expectations.
 
@@ -42434,7 +42427,7 @@ Apple Silicon is incredible technology. It just solves a different problem than 
     updated: "2026-11-21",
     tags: ["storage", "zfs", "servers", "homelab"],
     excerpt:
-      "How I set up ZFS on my Dell PowerEdge servers and why it changed my approach to storage management.",
+      "How to set up ZFS on Dell PowerEdge servers, from HBA mode to pool layout, compression and snapshots.",
     coverImage: "/images/blog/zfs-on-enterprise-hardware.jpg",
     coverCredit: {
       author: "Markus Then",
@@ -42461,7 +42454,7 @@ Second, a block's checksum lives in the parent block pointer rather than beside 
 
 Running ZFS on Dell hardware requires some decisions. The PERC RAID controller that comes standard with most PowerEdge servers wants to manage the drives itself. For ZFS, you want the OS to see the raw drives. That means either flashing the PERC to IT mode (so it acts as a simple HBA) or using a separate HBA card.
 
-I went with flashing the PERC H330 to IT mode on one of my R740s. The process involves downloading the firmware from Broadcom, booting into the UEFI shell, and running the flash utility. It is straightforward if you follow the steps carefully, but it is permanent (or at least annoying to reverse), so make sure you want ZFS before committing.
+One option is flashing the PERC H330 to IT mode. The process involves downloading the firmware from Broadcom, booting into the UEFI shell, and running the flash utility. It is straightforward if you follow the steps carefully, but it is permanent (or at least annoying to reverse), so make sure you want ZFS before committing.
 
 Two alternatives are worth knowing before you pick up a flash utility. Several PERC models expose a non-RAID or HBA mode in the controller setup screen, which passes drives through without reflashing anything, and Dell sells the HBA330, a plain host bus adapter with no RAID personality at all. Either is less risk than a firmware crossflash.
 
@@ -42469,9 +42462,9 @@ What you must not do is the workaround people reach for first: creating a single
 
 ## Pool layout
 
-My main ZFS pool is a RAIDZ2 configuration across 8 drives. RAIDZ2 gives me double parity, meaning I can lose any two drives simultaneously without data loss. For a homelab, that is a good balance between capacity and safety.
+A common ZFS pool layout is RAIDZ2 across 8 drives. RAIDZ2 gives double parity, meaning you can lose any two drives simultaneously without data loss. For a homelab, that is a good balance between capacity and safety.
 
-I also run a separate pool of mirrored SSDs for VM storage. Mirrors give the best random I/O performance, which is what VMs need most.
+A separate pool of mirrored SSDs works well for VM storage. Mirrors give the best random I/O performance, which is what VMs need most.
 
 \`\`\`bash
 zpool create tank raidz2 /dev/sda /dev/sdb /dev/sdc /dev/sdd /dev/sde /dev/sdf /dev/sdg /dev/sdh
@@ -42540,13 +42533,13 @@ And configure the event daemon so a failing disk emails you instead of sitting q
 
 ## Compression and snapshots
 
-I enable LZ4 compression on all datasets by default. LZ4 is fast enough that it actually improves performance in many cases because you are writing less data to disk. The compression ratios vary by workload, but I typically see 1.3x to 1.8x on general data.
+Enable LZ4 compression on all datasets by default. LZ4 is fast enough that it actually improves performance in many cases because you are writing less data to disk. The compression ratios vary by workload.
 
 LZ4 also has an early abort: it gives up quickly on incompressible data, so already compressed files like video and archives cost almost nothing to attempt. That is why leaving it on globally is right rather than something to tune per dataset. For cold, bulky, compressible data with CPU to spare, \`zstd\` compresses harder at higher cost.
 
 \`recordsize\` is the tuning knob that actually moves numbers. The default is 128K, and it is a maximum rather than a fixed size, so small files do not waste a whole record. Databases that read and write in fixed pages are the exception: matching recordsize to the page size avoids reading 128K to service an 8K or 16K request. Changing it only affects newly written data, so set it before you load the data in.
 
-Snapshots are the other game changer. I take automated snapshots every hour and keep daily snapshots for 30 days. Rolling back a VM or recovering a deleted file takes seconds instead of hours.
+Snapshots are the other game changer. Take automated snapshots every hour and keep daily snapshots for 30 days. Rolling back a VM or recovering a deleted file takes seconds instead of hours.
 
 Snapshots are nearly free at creation, because copy-on-write means a snapshot is just a reference to blocks that already exist, and they cost space only as live data diverges from them. Two consequences: deleting a large file frees nothing while a snapshot still references its blocks, and a snapshot is not a backup, because it dies with the pool. Use \`zfs send\` to get a copy onto other hardware.
 
@@ -42712,7 +42705,7 @@ The generic name for the chip is the BMC, or baseboard management controller: a 
 
 In a production environment, walking up to a server to plug in a monitor and keyboard is not always possible. The server might be in a different building, a different city, or a colocation facility where physical access takes time.
 
-In a homelab, it still matters. My servers are in a closet, and I manage them entirely from my desk. If an OS hangs during a kernel update, I can remote into iDRAC, access the virtual console, and fix it without getting up. That might sound like a convenience, but multiply it by dozens of incidents over time and it becomes essential.
+In a homelab, it still matters. Servers in a closet can be managed entirely from a desk. If an OS hangs during a kernel update, you can remote into iDRAC, access the virtual console, and fix it without getting up. That might sound like a convenience, but multiplied over many incidents it becomes essential.
 
 The other thing it buys you is evidence. The BMC keeps a system event log that survives OS crashes and reboots, so you can read what the hardware saw instead of reconstructing it from a [syslog](/blog/syslog-centralized-logging) that stopped mid-sentence.
 
@@ -42857,11 +42850,11 @@ You never get an alert that says "cables are blocking airflow." You get higher f
 
 The related habit is blanking panels. Every empty U in a populated rack is a hole through which hot rear air flows straight back to the front intakes. Blanking panels cost a few dollars each and are the cheapest cooling improvement available to anyone.
 
-## My Approach
+## Labeling and Routing
 
-Every cable in my rack serves a documented purpose. I label both ends of every cable with a label maker, using a consistent naming scheme. The label includes the source device, port, destination device, and port. It takes a few extra minutes during installation, and it saves hours during troubleshooting.
+Every cable in a rack should serve a documented purpose. Label both ends of every cable, using a consistent naming scheme. The label should include the source device, port, destination device, and port. It takes a few extra minutes during installation, and it saves hours during troubleshooting.
 
-I route power cables on one side of the rack and data cables on the other. This keeps things organized and reduces electromagnetic interference, though at these distances EMI is rarely a real problem.
+Route power cables on one side of the rack and data cables on the other. This keeps things organized and reduces electromagnetic interference, though at these distances EMI is rarely a real problem.
 
 That hedge is worth expanding, because the usual justification for the split is mostly wrong. Twisted pair rejects common mode noise by construction, so at rack distances a power cord running parallel to a patch cable is not a realistic cause of Ethernet errors. The real reasons are practical: tracing is faster, and you never want to be shifting live power cords to reach a network cable.
 
@@ -42873,7 +42866,7 @@ The rack itself is standardized by EIA-310: the rails are 19 inches apart and on
 
 ## Velcro Over Zip Ties
 
-I use velcro straps exclusively, never zip ties. Zip ties seem convenient until you need to add or remove a cable. Then you are cutting zip ties, potentially nicking other cables in the process, and replacing them all. Velcro straps can be opened, adjusted, and resealed in seconds.
+Use velcro straps, not zip ties. Zip ties seem convenient until you need to add or remove a cable. Then you are cutting zip ties, potentially nicking other cables in the process, and replacing them all. Velcro straps can be opened, adjusted, and resealed in seconds.
 
 There is a second reason beyond convenience, and it is the one that actually damages things. Twisted pair works because the two conductors in a pair are twisted at a controlled rate, which gives the pair a consistent characteristic impedance and lets noise cancel. Crushing a bundle with an over-tightened zip tie deforms that geometry, and the result is increased return loss and near-end crosstalk. At gigabit that is usually invisible. At 10GBASE-T it is not. The classic version of this failure is a cable that worked perfectly for years and starts failing when you upgrade the link to 10 Gbps: the cable never changed, only the margin did. On fiber, over-tightening violates the minimum bend radius and attenuates the signal outright.
 
@@ -42883,7 +42876,7 @@ Two more physical limits are worth knowing. TIA-568 puts the minimum bend radius
 
 ## Patch Panels
 
-For Ethernet, I run all connections through a patch panel at the top of the rack. The servers connect to the rear of the patch panel with short cables, and the front of the patch panel connects to the switch with color-coded patch cables. This means I never need to reach behind a server to change a network connection.
+For Ethernet, run all connections through a patch panel at the top of the rack. The servers connect to the rear of the patch panel with short cables, and the front of the patch panel connects to the switch with color-coded patch cables. This means you never need to reach behind a server to change a network connection.
 
 The budget governing the layout is the 100 meter channel from TIA-568, and it is not 100 meters of any cable you like. It is 90 meters of permanent link, the fixed horizontal run terminated at both ends, plus 10 meters total of patch cords across both ends combined. Stranded patch cable has higher attenuation per meter than the solid-core cable used in permanent links, which is why the allowance is small. Inside one rack you are nowhere near the limit, but the moment a run leaves the room, count it.
 
@@ -42897,7 +42890,7 @@ Which leads to the tool most people own and misunderstand. A cheap continuity te
 
 ## Service Loops
 
-I leave a small service loop of excess cable at each connection point. This gives me enough slack to pull a server forward on its rails for maintenance without disconnecting anything. It also means I can reroute cables if I rearrange equipment.
+Leave a small service loop of excess cable at each connection point. This gives enough slack to pull a server forward on its rails for maintenance without disconnecting anything. It also makes it possible to reroute cables if I rearrange equipment.
 
 Size the loop to the rail travel, not by eye. A four-post rail kit pulls a server most of its own depth out of the rack, so roughly a meter of slack per cable is the working figure for a 2U chassis. Test it once with the server empty: extend the chassis to its stop and see what goes taut. Whatever pulls tight is the cable that will unplug itself the first time you do this for real, with the system running.
 
@@ -42905,7 +42898,7 @@ Cable management arms deserve an honest note. A CMA holds the slack neatly and l
 
 ## Power
 
-Power cables get their own vertical cable manager on the right side of the rack. Each PDU (Power Distribution Unit) is mounted vertically, and power cables run straight from the PDU to the server's power supply. I use C13/C14 cables cut to the right length rather than coiling excess cable.
+Power cables should get their own vertical cable manager on one side of the rack. Each PDU (Power Distribution Unit) is mounted vertically, and power cables run straight from the PDU to the server's power supply. Use C13/C14 cables of the right length rather than coiling excess cable.
 
 Those letters are not arbitrary. They come from IEC 60320, and the pairing is always inlet and connector: the C14 inlet sits on the equipment, the C13 connector on the cord. C19 and C20 are the larger version used by high-draw equipment and by most rack PDUs for their own feed. C13/C14 is rated 10 A at 250 V under IEC and 15 A under the North American UL variant; C19/C20 is 16 A IEC and 20 A UL. They are not interchangeable upward, and no adapter is the right answer to a cord that does not fit.
 
@@ -42946,7 +42939,7 @@ The test that settles whether any of this worked is simple: could someone who di
     content: `
 ## The Two Contenders
 
-VMware ESXi has been the gold standard for enterprise virtualization for years. Proxmox VE is the open-source alternative that has been gaining traction, especially in the homelab community. I have run both extensively, and the choice between them depends on what you are optimizing for.
+VMware ESXi has been the gold standard for enterprise virtualization for years. Proxmox VE is the open-source alternative that has been gaining traction, especially in the homelab community. The choice between them depends on what you are optimizing for.
 
 ## What each one actually is
 
@@ -43025,11 +43018,11 @@ pvesh get /nodes/$(hostname)/hardware/pci --pci-class-blacklist ""
 
 The grouping is a property of the motherboard's PCIe topology. A different slot sometimes lands the card in a cleaner group, but no amount of configuration changes it safely.
 
-## My Experience
+## Why People Switch
 
-I ran ESXi for a year before switching most of my lab to Proxmox. The switch was driven by three things: licensing costs, ZFS support, and the flexibility of having a full Linux system underneath.
+Many homelab users move from ESXi to Proxmox, usually for three reasons: licensing costs, ZFS support, and the flexibility of having a full Linux system underneath.
 
-Proxmox handles my workloads just as well as ESXi did. VM performance is effectively identical (both use hardware virtualization). Live migration works, and it does not strictly require shared storage: Proxmox can migrate a running guest along with its local disks, copying the disk in the background before the final cutover. Shared or replicated storage is still much faster and is what you want for anything you migrate often, but the local-disk path is genuinely useful for evacuating a host before maintenance. On VMware the equivalent, vMotion combined with Storage vMotion, needs vCenter and a paid license. Backups are straightforward with Proxmox Backup Server, which is another free tool from the same team.
+Proxmox handles typical homelab workloads just as well as ESXi. VM performance is effectively identical (both use hardware virtualization). Live migration works, and it does not strictly require shared storage: Proxmox can migrate a running guest along with its local disks, copying the disk in the background before the final cutover. Shared or replicated storage is still much faster and is what you want for anything you migrate often, but the local-disk path is genuinely useful for evacuating a host before maintenance. On VMware the equivalent, vMotion combined with Storage vMotion, needs vCenter and a paid license. Backups are straightforward with Proxmox Backup Server, which is another free tool from the same team.
 
 "Effectively identical" is not hand-waving. Both run guests on the CPU's virtualization extensions, with second level address translation handling memory in hardware, so the hypervisor is not in the path for ordinary instructions. They differ in paravirtualized drivers, virtio on KVM against VMXNET3 and PVSCSI on VMware, and both are good. Use them. A guest left on emulated e1000 or IDE is slow on either platform, and that misconfiguration is behind most benchmark posts claiming one destroys the other.
 
@@ -43214,7 +43207,7 @@ For a homelab, ECC is a strong recommendation but not an absolute requirement. I
     content: `
 ## The problem
 
-You are trying to decide between a rack-mount Mac Pro and a used PowerEdge, and every comparison you find is either an Apple review or a server spec sheet. Neither tells you what it is like to operate both. I have one of each in the same rack, on the same UPS, on the same management VLAN. Here is where each one actually wins.
+You are trying to decide between a rack-mount Mac Pro and a used PowerEdge, and every comparison you find is either an Apple review or a server spec sheet. Neither tells you what it is like to operate both. Here is where each one actually wins.
 
 ## Different tools for different jobs
 
@@ -43274,7 +43267,7 @@ Correct output:
         "Health": "OK",
 \`\`\`
 
-And this is me power cycling it from a different building:
+And this power cycles it remotely:
 
 \`\`\`bash
 curl -sk -u root:"$IDRAC_PW" -H 'Content-Type: application/json' \\
@@ -43320,7 +43313,7 @@ That "only option" is a license question, not a technical one. Apple's software 
 
 ## My recommendation
 
-Buy a PowerEdge for server workloads. Buy a used Mac Pro only if you have a specific macOS requirement that justifies the cost; Apple no longer sells new ones. In my lab, the PowerEdges do 90% of the work. The Mac Pro handles the 10% that requires macOS or Apple's GPU ecosystem.
+Buy a PowerEdge for server workloads. Buy a used Mac Pro only if you have a specific macOS requirement that justifies the cost; Apple no longer sells new ones. Let the PowerEdge do the bulk of the work and reserve the Mac Pro for the part that requires macOS or Apple's GPU ecosystem.
 
 ## References
 
@@ -43352,7 +43345,7 @@ Buy a PowerEdge for server workloads. Buy a used Mac Pro only if you have a spec
 
 A UPS (Uninterruptible Power Supply) sits between your servers and the wall outlet. When power drops, the UPS battery kicks in immediately, keeping your servers running long enough to shut down gracefully. Without one, a power outage means your servers lose power instantly, which can corrupt filesystems, damage databases, and kill drives mid-write.
 
-I learned this the hard way early on. A brief power flicker corrupted a ZFS pool that took hours to repair. After that, I invested in proper UPS protection for every piece of equipment in the rack.
+Even a brief power flicker can corrupt a ZFS pool or filesystem that then takes hours to repair.
 
 The flicker is the part people underestimate. A full outage is obvious and rare. A brownout, a transfer to a generator down the street, or a compressor kicking on in the same building produces a sag of a few cycles, which is far too short to notice and far too long for a power supply holding roughly 20 milliseconds of energy in its capacitors.
 
@@ -43370,14 +43363,7 @@ For a rack in a house, line interactive is the sweet spot. I would not spend the
 
 ## Calculating Your Needs
 
-Step one is measuring your actual power consumption. I use a Kill-A-Watt meter on each server to measure draw under normal load and under peak load. Here is what my rack pulls:
-
-- 2x Dell R740: ~450W each under typical load
-- 1x Mac Pro: ~300W under typical load
-- 1x Mikrotik switch: ~30W
-- Miscellaneous (patch panel lighting, cooling fan): ~50W
-- Total typical load: ~1,280W
-- Total peak load: ~1,800W
+Step one is measuring your actual power consumption. Use a Kill-A-Watt meter or a metered PDU on each server to measure draw under normal load and under peak load. Then add up the measured numbers for everything in the rack: servers, switches, and miscellaneous items such as lighting and cooling fans.
 
 Measure, do not add up the labels. A power supply's nameplate is what it can deliver, not what the machine draws, and the gap is enormous: an 1,100W supply in a lightly loaded R740 might pull 150W at idle. Sizing from nameplates leads people to buy two or three times the UPS they need.
 
@@ -43389,7 +43375,7 @@ UPS capacity is rated in VA (Volt-Amps) and Watts. They are not the same thing. 
 
 Where the two diverge is power factor, the ratio of real to apparent power. A modern server supply with active power factor correction runs at 0.95 or better, which is why the old assumption of 0.6 baked into cheap UPS ratings is pessimistic for a rack full of enterprise gear and optimistic for a shelf of consumer bricks.
 
-Always size based on watts, not VA. And always leave headroom. I target 70% utilization, so for my 1,800W peak load, I need a UPS rated for at least 2,600W (or about 3,000VA).
+Always size based on watts, not VA. And always leave headroom. Target 70% utilization. For example, a 1,800W peak load needs a UPS rated for at least 2,600W (or about 3,000VA).
 
 The headroom is not superstition. Batteries lose capacity as they age, so a unit sized to exactly your load on day one is undersized by year three. Running at 70 percent also keeps the inverter out of the part of its efficiency curve where it makes the most heat.
 
@@ -43401,9 +43387,9 @@ Runtime is also badly nonlinear, which trips people up. Lead acid batteries deli
 
 ## Talking to it
 
-A UPS nobody is listening to is a battery that delays the crash by eight minutes. The point is the graceful shutdown, and that needs software.
+A UPS nobody is listening to is a battery that only delays the crash. The point is the graceful shutdown, and that needs software.
 
-I have my servers configured to start a clean shutdown when the UPS signals a power loss. The UPS communicates via USB using NUT (Network UPS Tools) on Linux. The shutdown process takes about two minutes, so my UPS needs to provide at least three to four minutes of runtime at full load.
+Configure servers to start a clean shutdown when the UPS signals a power loss. The UPS can communicate via USB using NUT (Network UPS Tools) on Linux. If the shutdown process takes about two minutes, the UPS needs to provide at least three to four minutes of runtime at full load.
 
 NUT splits into a driver that talks to the hardware, a network daemon, and clients that act on the state. One machine owns the USB cable and runs the daemon; everything else in the rack is a client over the network, which is what lets a single UPS shut down four machines. Set the low battery threshold well above the point of no return, and set the machine that owns the cable to shut down last.
 
@@ -43419,17 +43405,11 @@ upsc myups@localhost battery.runtime
 # Set FINALDELAY short and let the cable owner power down last.
 \`\`\`
 
-Then test it. Pull the plug on a Saturday afternoon and watch what happens, because the failure modes only show up in a real transfer: a client that never got the credentials, a shutdown script that hangs on an NFS mount that went away with the switch, a machine set to stay off when power returns. I have found all three that way.
+Then test it. Pull the plug on a Saturday afternoon and watch what happens, because the failure modes only show up in a real transfer: a client that never got the credentials, a shutdown script that hangs on an NFS mount that went away with the switch, a machine set to stay off when power returns.
 
 ## Batteries are consumables
 
 Sealed lead acid cells last three to five years and fail closed, meaning the UPS reports itself healthy right up until the moment it is asked to do the one thing it exists for. Run the self test monthly, and replace on age rather than on symptoms. Heat is what kills them, so a UPS at the bottom of a warm rack ages faster than the datasheet suggests.
-
-## My Setup
-
-I run an APC Smart-UPS 3000VA rack-mount unit. It provides about 8 minutes of runtime at my typical load, which is plenty for graceful shutdowns. The rack-mount form factor keeps everything neat, and the network management card lets me monitor it remotely.
-
-The total cost was significant, but it has already saved my data at least three times during power outages. That makes it one of the best investments in the entire lab.
 
 ## What a UPS will not do
 
@@ -43482,24 +43462,24 @@ Twelve bits is where the familiar numbers come from. VLAN 0 means "priority info
 
 A VLAN therefore only exists where something is reading that number. Two switches connected by a link that is not carrying tags share no VLANs, whatever their VLAN databases say.
 
-## My VLAN layout
+## An example VLAN layout
 
-I run six VLANs in my homelab:
+A homelab can be organized into six VLANs:
 
-- **VLAN 10: Management.** iDRAC interfaces, switch management, UPS monitoring. Only accessible from my admin workstation.
+- **VLAN 10: Management.** iDRAC interfaces, switch management, UPS monitoring. Only accessible from an admin workstation.
 - **VLAN 20: Servers.** Production server traffic. VMs, storage, and inter-server communication.
-- **VLAN 30: User devices.** My workstations, laptops, and phones.
-- **VLAN 40: IoT.** Smart home devices that have no business talking to my servers.
+- **VLAN 30: User devices.** Workstations, laptops, and phones.
+- **VLAN 40: IoT.** Smart home devices that have no business talking to servers.
 - **VLAN 50: Lab/Testing.** Isolated segment for experiments. Deliberately separated so a broken lab config cannot affect the rest of the network.
 - **VLAN 99: Guest.** Internet-only access for visitors. No access to any internal resources.
 
-Matching each VLAN ID to the third octet of its subnet means I can read an IP address and know which segment it belongs to without looking anything up.
+Matching each VLAN ID to the third octet of its subnet means you can read an IP address and know which segment it belongs to without looking anything up.
 
 ## Trunk ports and access ports
 
 The key to VLANs working is the difference between trunk ports and access ports. An access port belongs to a single VLAN and sends untagged traffic. A trunk port carries traffic from multiple VLANs, with each frame tagged with its VLAN ID.
 
-Between my switches and router, I use trunk ports that carry all VLANs. Server ports are access ports assigned to VLAN 20. User device ports are access ports on VLAN 30. This keeps the configuration clean and predictable.
+Between switches and the router, use trunk ports that carry all VLANs. Server ports are access ports assigned to VLAN 20. User device ports are access ports on VLAN 30. This keeps the configuration clean and predictable.
 
 A trunk has one more property that causes more trouble than the rest of VLAN configuration combined: the native VLAN. Frames in the native VLAN cross a trunk without a tag. Both ends must agree on which VLAN that is. If one switch calls it VLAN 1 and the other calls it VLAN 10, untagged frames silently move between two segments you believed were separate, and nothing logs an error unless the switches happen to run a discovery protocol that notices.
 
@@ -43584,9 +43564,9 @@ If that line is missing, the interface exists but is not a VLAN interface and th
 
 ## Inter-VLAN routing
 
-Traffic between VLANs goes through my FortiGate firewall. This lets me control exactly what crosses VLAN boundaries. My management VLAN can reach everything. My server VLAN can reach the internet. My IoT VLAN can reach the internet but nothing internal. My guest VLAN is completely isolated except for internet access.
+Traffic between VLANs can go through a firewall. This lets you control exactly what crosses VLAN boundaries. For example, the management VLAN can reach everything, the server VLAN can reach the internet, the IoT VLAN can reach the internet but nothing internal, and the guest VLAN is completely isolated except for internet access.
 
-There are two shapes this takes. Router-on-a-stick puts one trunk into a router or firewall, which has a sub-interface and a gateway address per VLAN. Every packet between two VLANs travels up the trunk and back down it, so the trunk carries the traffic twice. That is fine at homelab volumes and it is what a firewall-based design like mine looks like.
+There are two shapes this takes. Router-on-a-stick puts one trunk into a router or firewall, which has a sub-interface and a gateway address per VLAN. Every packet between two VLANs travels up the trunk and back down it, so the trunk carries the traffic twice. That is fine at homelab volumes and it is what a firewall-based design looks like.
 
 The alternative is a switched virtual interface on a Layer 3 switch, where the switch itself holds the gateway address for each VLAN and routes between them in hardware at line rate. Much faster, and the tradeoff is that traffic routed inside the switch never reaches your firewall, so any rules you wanted to apply between those VLANs have to live in switch access lists instead. Pick based on where you want the policy, not on which is faster.
 
@@ -43838,11 +43818,11 @@ grep . /sys/devices/system/cpu/vulnerabilities/*
 
 The first tells you which vector extensions you have. The second lists every speculative execution mitigation the kernel has enabled, and on a Skylake or Cascade Lake part that list is long. Those mitigations are not free, and they are the reason a used 2019 server benchmarks slower today than it did in its launch reviews.
 
-## What I run
+## An example configuration
 
-My main workloads are virtualization and storage, which benefit from high core counts and memory capacity. I run dual Xeon Gold 6248R processors in my primary R740, giving me 48 cores and 96 threads total. Each is a 24-core part with a 3.0 GHz base clock and a 205 W TDP. For my workloads, this is more than enough.
+Virtualization and storage workloads benefit from high core counts and memory capacity. A dual Xeon Gold 6248R configuration in an R740 gives 48 cores and 96 threads total. Each is a 24-core part with a 3.0 GHz base clock and a 205 W TDP. For many workloads, this is more than enough.
 
-If I were building from scratch today, I would seriously consider EPYC for the core count and memory bandwidth advantages. But the used Xeon market is hard to beat on price, and the Dell PowerEdge ecosystem makes it easy to get started.
+When building from scratch today, EPYC deserves serious consideration for the core count and memory bandwidth advantages. But the used Xeon market is hard to beat on price, and the Dell PowerEdge ecosystem makes it easy to get started.
 
 ## The decision framework
 
@@ -43884,7 +43864,7 @@ Pick your CPU based on your actual workload:
     date: "2026-01-08",
     tags: ["servers", "datacenter", "hardware"],
     excerpt:
-      "The principles behind datacenter cooling and how I apply hot/cold aisle concepts even in a homelab environment.",
+      "The principles behind datacenter cooling and how hot/cold aisle concepts apply even in a homelab environment.",
     coverImage: "/images/blog/hot-cold-aisle-containment.jpg",
     coverCredit: {
       author: "Hugovanmeijeren",
@@ -43965,9 +43945,9 @@ There is a fourth trap that catches homelabs specifically: not all equipment bre
 
 ## In a Homelab
 
-I only have one rack, so traditional aisle containment does not apply. But the principle still matters. I make sure all my servers face the same direction, with intakes pulling air from the front of the rack and exhausting out the back. The back of the rack faces a wall with adequate clearance for hot air to dissipate.
+With a single rack, traditional aisle containment does not apply, but the principle still matters. Make sure all servers face the same direction, with intakes pulling air from the front of the rack and exhausting out the back, and leave adequate clearance behind the rack for hot air to dissipate.
 
-I also added a small exhaust fan at the top rear of the rack to pull hot air up and out. Combined with blanking panels to fill empty rack space (preventing hot air from recirculating through gaps), this keeps my equipment running at comfortable temperatures even in a closet.
+A small exhaust fan at the top rear of the rack can pull hot air up and out. Combined with blanking panels to fill empty rack space (preventing hot air from recirculating through gaps), this helps keep equipment running at comfortable temperatures even in a closet.
 
 Two details make more difference than anything else at this scale. The first is that the rack needs somewhere for the heat to go: a closed closet reaches equilibrium with the room, and if the door stays shut the equilibrium is above the equipment's rating. Ventilation into a larger space is not optional.
 
@@ -44039,11 +44019,11 @@ Nameplate ratings on the PSU are not the number to plan with. A 750 W supply is 
 
 The other constraint is inrush. Server power supplies pull a surge several times steady-state current for a few milliseconds at power-on, so eight servers coming up simultaneously after a utility outage can trip a breaker that carries them without complaint at steady state. Breakers have a fast magnetic trip in addition to the slow thermal one: IEC curve classes B, C, and D trip instantaneously at roughly 3 to 5, 5 to 10, and 10 to 20 times rated current. Switched PDUs solve this with a configurable per-outlet power-on delay. Two or three seconds between outlets and the problem disappears.
 
-## What I Use
+## Dual PDUs for Redundancy
 
-I run two APC metered PDUs in my rack, mounted vertically on opposite sides. Having two PDUs provides redundancy. Each server has dual power supplies, one connected to each PDU. If one PDU fails or needs to be serviced, every server continues running on the other power supply.
+Two metered PDUs mounted vertically on opposite sides of the rack provide redundancy. Each server with dual power supplies connects one to each PDU. If one PDU fails or needs to be serviced, every server continues running on the other power supply.
 
-The metered display tells me total rack power consumption at a glance, which is useful for tracking power costs and ensuring I am not overloading the circuit.
+The metered display tells you total rack power consumption at a glance, which is useful for tracking power costs and ensuring you are not overloading the circuit.
 
 ## Redundancy Costs Half Your Capacity
 
@@ -44055,7 +44035,7 @@ Also confirm the two feeds are on different breakers. Two PDUs plugged into the 
 
 ## Outlet Types
 
-In the US, most server PDUs use C13/C14 connectors for standard equipment and C19/C20 connectors for high-draw devices. Make sure you have enough of each type for your equipment. My R740s use C13 connections, while the UPS input uses a C19/C20.
+In the US, most server PDUs use C13/C14 connectors for standard equipment and C19/C20 connectors for high-draw devices. Make sure you have enough of each type for your equipment. Servers typically use C13 connections, while a large UPS input often uses a C19/C20.
 
 The ratings behind those part numbers, all from IEC 60320: C13/C14 is rated 10 A at 250 V under IEC, and 15 A under the North American UL variant. C19/C20 is rated 16 A IEC, 20 A UL. That is the reason high-draw gear uses C19: a single C13 cord physically cannot carry the current a loaded 2U server or a large UPS needs.
 
@@ -44067,7 +44047,7 @@ On the input side you are dealing with NEMA, not IEC. A 15 A 120 V circuit termi
 
 Running servers on 208V or 240V instead of 120V improves power supply efficiency and reduces current draw per device. Many enterprise PDUs are designed for higher voltage inputs. If your electrical setup supports it, 208V or 240V is the better choice for a rack with multiple servers.
 
-I currently run on 120V because that is what my circuit supports, but if I expand further, rewiring for 240V would be the smart move.
+Many home circuits only support 120V, but when expanding further, rewiring for 240V is the smart move.
 
 The mechanism is worth understanding rather than taking on faith. Power is volts times amps, so a 750 W load draws 6.25 A at 120 V and 3.6 A at 208 V. Resistive losses scale with the square of current, so cutting current by 42 percent cuts those losses by about 66 percent. The 80 PLUS program encodes this directly: the same tier has higher efficiency thresholds in the 230 V internal redundant category than in the 115 V one. For reference, 115 V Gold requires 87 percent at 20 percent load, 90 percent at 50 percent, and 87 percent at 100 percent; Titanium requires 90, 92, 94, and 90 percent at 10, 20, 50, and 100 percent load.
 
@@ -44180,7 +44160,7 @@ Before filtering anything, two windows tell you what is in the file.
 
 In NCL competitions, Wireshark challenges typically give you a capture file and ask you to extract specific information. Common tasks include identifying what credentials were transmitted in plaintext, finding DNS queries to suspicious domains, and reconstructing file transfers.
 
-The key to speed in competitions is knowing your filters cold. If you have to look up filter syntax during a timed challenge, you are losing minutes. I practice by generating my own captures in the lab and querying them until the syntax is automatic.
+The key to speed in competitions is knowing your filters cold. If you have to look up filter syntax during a timed challenge, you are losing minutes. Practice by generating your own captures in a lab and querying them until the syntax is automatic.
 
 Here is that plaintext-credentials task done from the command line, which is faster than the GUI once you know the field names. FTP sends its login in the clear, and the commands are named fields:
 
@@ -44236,7 +44216,7 @@ Coloring rules live in a file called \`colorfilters\` inside your Wireshark prof
 
 ## Export and scripting
 
-For large-scale analysis, I use tshark (Wireshark's command-line counterpart) to extract specific fields into CSV format, then process the data with Python. This is much faster than scrolling through millions of packets in the GUI.
+For large-scale analysis, Use tshark (Wireshark's command-line counterpart) to extract specific fields into CSV format, then process the data with Python. This is much faster than scrolling through millions of packets in the GUI.
 
 \`\`\`bash
 tshark -r capture.pcap -T fields -e frame.time -e ip.src -e ip.dst -e tcp.dstport -Y "tcp.flags.syn==1 && tcp.flags.ack==0" > connections.csv
@@ -44406,9 +44386,9 @@ Nmap is a discovery tool, not a vulnerability scanner. The NSE \`vuln\` category
 
 ## Lab Practice
 
-I regularly scan my own lab environment to practice and to verify my security posture. If a port is open that should not be, I want to know about it. Nmap is the fastest way to validate that my firewall rules are working as intended.
+Scanning your own lab environment is a good way to practice and to verify your security posture. If a port is open that should not be, you want to know about it. Nmap is the fastest way to validate that firewall rules are working as intended.
 
-The detail that makes this useful rather than decorative is scanning from the right place. Scanning my servers from the same VLAN tells me what the servers are running, and nothing about my firewall, because the traffic never crosses it. The scan that validates policy is the one launched from the guest VLAN, where the expected result is a wall of \`filtered\`. If I see \`closed\` instead, packets are reaching the host and my rule is a reject rather than a drop.
+The detail that makes this useful rather than decorative is scanning from the right place. Scanning servers from the same VLAN tells you what the servers are running, and nothing about the firewall, because the traffic never crosses it. The scan that validates policy is the one launched from a restricted segment such as a guest VLAN, where the expected result is a wall of \`filtered\`. If you see \`closed\` instead, packets are reaching the host and the rule is a reject rather than a drop.
 
 The second habit is diffing. \`ndiff\` compares two XML outputs and prints what changed, so a monthly scan saved with \`-oX\` answers the question that matters: what is listening this month that was not listening last month. A newly open port nobody opened on purpose is the highest-value alert a homelab can generate.
 
@@ -44559,7 +44539,7 @@ None of what follows is clever. It is a short list of things that stop the attac
 
 ## Start with updates
 
-The single most important thing you can do for server security is keep it updated. Unpatched vulnerabilities are how most systems get compromised. I run unattended-upgrades on all my Debian/Ubuntu servers for security patches, and I schedule a maintenance window monthly for larger updates that require reboots.
+The single most important thing you can do for server security is keep it updated. Unpatched vulnerabilities are how most systems get compromised. Run unattended-upgrades on Debian/Ubuntu servers for security patches, and schedule a monthly maintenance window for larger updates that require reboots.
 
 \`\`\`bash
 apt update && apt upgrade -y
@@ -44581,7 +44561,7 @@ One more piece people skip: a kernel update does nothing until you reboot. The f
 
 ## SSH configuration
 
-SSH is usually the primary way you access a server, which makes it the primary target for attackers. My SSH hardening configuration:
+SSH is usually the primary way you access a server, which makes it the primary target for attackers. A hardened SSH configuration:
 
 - Disable root login: \`PermitRootLogin no\`
 - Use key-based authentication only: \`PasswordAuthentication no\`
@@ -44620,7 +44600,7 @@ ufw allow from 10.0.10.0/24 to any port 22
 ufw enable
 \`\`\`
 
-This allows SSH only from my management VLAN and blocks everything else inbound.
+This allows SSH only from the management VLAN and blocks everything else inbound.
 
 Confirm with \`ufw status verbose\`, which prints the default policies and every rule. The output should show \`Default: deny (incoming), allow (outgoing)\` followed by your allow rules. If the rule list is empty and the default is deny, you are about to lose your session.
 
@@ -44665,7 +44645,7 @@ Sudo rules belong in files under \`/etc/sudoers.d/\`, edited with \`visudo -f\`,
 
 ## Logging
 
-I send all system logs to a central [syslog](/blog/syslog-centralized-logging) server using rsyslog. This means that even if a server is compromised and the attacker clears local logs, the copies on the syslog server are intact.
+Send all system logs to a central [syslog](/blog/syslog-centralized-logging) server using rsyslog. This means that even if a server is compromised and the attacker clears local logs, the copies on the syslog server are intact.
 
 Log everything. Disk space is cheap. Missing logs during an incident investigation is expensive.
 
@@ -44947,7 +44927,7 @@ In my homelab, I use Mellanox ConnectX-3 NICs with generic DAC cables. Everythin
   },
   {
     slug: "backup-strategy-321-rule",
-    title: "The 3-2-1 Backup Rule and How I Implement It",
+    title: "The 3-2-1 Backup Rule and How to Implement It",
     date: "2025-12-12",
     updated: "2026-08-25",
     tags: ["storage", "servers", "homelab"],
@@ -44981,13 +44961,13 @@ Each number in the rule kills a specific class of failure, and it helps to name 
 
 A modern extension you will see written as 3-2-1-1-0 adds one copy that is offline or immutable, and zero errors on verification. Both additions exist because of ransomware and silent corruption respectively, and both are worth adopting.
 
-## My implementation
+## An example implementation
 
-**Copy 1: Primary storage.** My data lives on ZFS pools across my Dell servers. ZFS provides checksumming and RAIDZ2 redundancy, so it handles drive failures gracefully. But RAID is not a backup. If I accidentally delete a file, RAID will happily delete it from every drive.
+**Copy 1: Primary storage.** Primary data should sit on redundant storage such as ZFS pools or hardware RAID 6. ZFS provides checksumming and RAIDZ2 redundancy, so it handles drive failures gracefully. But RAID is not a backup. If you accidentally delete a file, RAID will happily delete it from every drive.
 
-**Copy 2: Local backup.** I use Proxmox Backup Server to take daily backups of all VMs and LXC containers. These backups are stored on a separate server with its own ZFS pool. The backups are deduplicated and compressed, so storage efficiency is excellent.
+**Copy 2: Local backup.** Proxmox Backup Server can take daily backups of all VMs and LXC containers. Store these backups on a separate server with its own ZFS pool. The backups are deduplicated and compressed, so storage efficiency is excellent.
 
-**Copy 3: Offsite backup.** Critical data is replicated to an offsite location using ZFS send/receive over an encrypted SSH tunnel. This handles the scenario where my entire lab is physically destroyed (fire, theft, natural disaster).
+**Copy 3: Offsite backup.** Critical data can be replicated to an offsite location using ZFS send/receive over an encrypted SSH tunnel. This handles the scenario where the entire lab is physically destroyed (fire, theft, natural disaster).
 
 ## How the local backups actually work
 
@@ -45040,7 +45020,7 @@ For anything with encrypted datasets, \`zfs send -w\` sends the raw encrypted bl
 
 ## Testing backups
 
-A backup you have never tested is not a backup. I schedule quarterly restore tests where I pick a random VM backup and restore it to a test environment. If the restore works and the VM boots cleanly, the backup is valid. If it does not, I fix the backup process immediately.
+A backup you have never tested is not a backup. Schedule quarterly restore tests: pick a random VM backup and restore it to a test environment. If the restore works and the VM boots cleanly, the backup is valid. If it does not, fix the backup process immediately.
 
 The mechanical version of that test is short. Point the client at the datastore, list what is there, and pull one archive back to scratch space:
 
@@ -45057,13 +45037,13 @@ Write down two numbers before you design any of this: your recovery point object
 
 ## Retention
 
-I keep daily backups for 30 days, weekly backups for 12 weeks, and monthly backups for 12 months. This gives me flexibility to recover from problems that are discovered long after they occurred. A ransomware infection that encrypted files two weeks ago would need a backup from before the infection.
+A common policy is to keep daily backups for 30 days, weekly backups for 12 weeks, and monthly backups for 12 months. This gives you flexibility to recover from problems that are discovered long after they occurred. A ransomware infection that encrypted files two weeks ago would need a backup from before the infection.
 
 That pattern is the classic grandfather-father-son rotation. The reason it beats "keep everything for 90 days" is that the failures you discover late are usually slow ones: a corrupted database that has been quietly writing bad rows, a sync job that has been deleting the wrong directory, an intrusion that predates anything you noticed. Long tail retention costs almost nothing on a deduplicating store and buys you months of hindsight.
 
 ## Automation
 
-All of this is automated. Backups run on schedules, retention policies are enforced automatically, and I get email alerts if a backup fails. The only manual part is the quarterly restore test, and even that could be automated if I wanted to invest the time.
+All of this can be automated. Backups run on schedules, retention policies are enforced automatically, and email alerts fire if a backup fails. The only manual part is the quarterly restore test, and even that could be automated with some investment.
 
 The alerting detail that matters: alert on the age of the last successful backup, not only on job failure. A job that fails sends you an email. A job that stopped being scheduled at all sends you nothing, forever, and that is the silence you need to notice.
 
@@ -45192,7 +45172,7 @@ Then compare \`ping -c 20 10.99.0.1\` over the bridge against the same host over
 
 Thunderbolt networking is fantastic for specific scenarios: editing teams working with shared storage, direct transfers between workstations, and high-speed connections between a Mac Pro and a NAS. In a creative studio environment, it solves a real problem elegantly.
 
-In my lab, I have used Thunderbolt networking between my Mac Pro and a Mac Mini for fast data transfers during media processing workflows. The speed is impressive and the latency is nearly zero. It also earns its place giving a headless Mac a management link that survives me breaking its Wi-Fi config.
+Thunderbolt networking works well between two Macs for fast data transfers during media processing workflows. The speed is impressive and the latency is nearly zero. It also earns its place giving a headless Mac a management link that survives a broken Wi-Fi config.
 
 ## Where it falls short
 
@@ -45228,9 +45208,9 @@ Thunderbolt tunnels PCIe, and PCIe means direct memory access. A device on the f
 
 ## My take
 
-Thunderbolt networking is a great tool for specific problems, and a terrible general-purpose networking solution. I use it when I need fast direct connections between Apple devices, and I use 10GbE for everything else.
+Thunderbolt networking is a great tool for specific problems, and a terrible general-purpose networking solution. Use it when you need fast direct connections between Apple devices, and use 10GbE for everything else.
 
-The ideal setup, which is what I have, is both. My Mac Pro has a Mellanox 10GbE card for connecting to the general network and a Thunderbolt port for direct connections when I need the extra speed. The Ethernet side is the network. The Thunderbolt side is a very fast piece of string between two machines, and thinking of it that way keeps me from asking it to be something it is not.
+The ideal setup is both: a 10GbE card for connecting to the general network and a Thunderbolt port for direct connections when you need the extra speed. The Ethernet side is the network. The Thunderbolt side is a very fast piece of string between two machines, and thinking of it that way keeps you from asking it to be something it is not.
 
 ## References
 
@@ -45282,7 +45262,7 @@ Underneath all of it, a switch does one simple job: learn which MAC address live
 
 ## Spanning Tree Protocol
 
-STP prevents loops in switched networks. Without STP, a single cable plugged into two ports on the same switch would create a broadcast storm that takes down the entire network. I have seen it happen in lab environments, and it is not subtle. The network goes from working to completely dead in seconds.
+STP prevents loops in switched networks. Without STP, a single cable plugged into two ports on the same switch would create a broadcast storm that takes down the entire network. The network goes from working to completely dead in seconds.
 
 Understanding STP means knowing which switch is the root bridge, how path costs determine which ports forward and which ports block, and how convergence works when the topology changes.
 
@@ -45298,7 +45278,7 @@ Two protections belong on every access port. \`spanning-tree portfast\` skips li
 
 ## Port Security
 
-Port security limits which MAC addresses can use a switch port. In a lab, I use it to prevent unknown devices from connecting to sensitive [VLANs](/blog/vlan-segmentation-guide). In production environments, it is a basic access control mechanism.
+Port security limits which MAC addresses can use a switch port. It can be used to prevent unknown devices from connecting to sensitive [VLANs](/blog/vlan-segmentation-guide). In production environments, it is a basic access control mechanism.
 
 \`\`\`
 LabSwitch(config-if)# switchport port-security
@@ -45323,7 +45303,7 @@ Be honest about what this buys you. A MAC address takes three seconds to change 
 
 EtherChannel bundles multiple physical links into a single logical link. This provides both increased bandwidth and redundancy. If one physical link fails, the EtherChannel continues working on the remaining links.
 
-I use LACP (Link Aggregation Control Protocol) EtherChannels between my switches to provide 2 Gbps aggregated links with automatic failover.
+LACP (Link Aggregation Control Protocol) EtherChannels between switches can provide 2 Gbps aggregated links with automatic failover.
 
 Say the quiet part out loud, because it is the most misunderstood thing in switching: **two bonded gigabit links do not give any single transfer 2 Gbps.** Load balancing is a hash over frame headers, computed per flow so packets in a conversation never arrive out of order. A single TCP session lands on one member and is capped at that link's speed. Bundles help when there are many conversations and do nothing for one large file copy. Check the hash with \`show etherchannel load-balance\`, because a default of source MAC alone puts every flow from one router on the same member.
 
@@ -45382,7 +45362,7 @@ Two more things to get right on day one. Newer PowerEdge systems no longer ship 
 
 ## Virtual Media
 
-Virtual Media lets you mount an ISO file from your workstation to the server's virtual optical drive. This means you can install an operating system remotely without burning a disc or plugging in a USB drive. I use this constantly for OS installations and recovery boot media.
+Virtual Media lets you mount an ISO file from your workstation to the server's virtual optical drive. This means you can install an operating system remotely without burning a disc or plugging in a USB drive. It is handy for OS installations and recovery boot media.
 
 To use it, open the virtual console, go to Virtual Media, and map your local ISO file. The server sees it as a physical DVD drive.
 
@@ -45414,7 +45394,7 @@ PXE is the other way off the slow path. Either one leaves browser-mounted media 
 
 iDRAC can send email alerts for hardware events: disk failures, memory errors, temperature warnings, power supply issues, and more. Configure SMTP settings in iDRAC and select which events trigger alerts.
 
-I have alerts configured for anything that indicates a hardware problem. Getting an email about a predictive disk failure gives me time to order a replacement before the drive actually dies.
+Configure alerts for anything that indicates a hardware problem. An email about a predictive disk failure gives you time to order a replacement before the drive actually dies.
 
 The configuration is layered, and missing a layer is why people report that alerts "do not work." You need the global alert switch on, the SMTP server configured, at least one destination email address enabled, and the specific event category and severity selected in the alert filter grid. All four. Turning on the SMTP server and adding an address does nothing if the category filter is still empty.
 
@@ -45432,7 +45412,7 @@ iDRAC can update server firmware (BIOS, iDRAC itself, drive firmware, NIC firmwa
 
 That check is the Lifecycle Controller's repository update: it compares every installed component against the catalog and stages only the updates that apply. It can pull from downloads.dell.com directly or from a local repository built with Dell Repository Manager, which is what you want once your iDRACs sit on a management network with no route to the internet.
 
-I schedule firmware reviews quarterly. Keeping firmware current prevents known bugs and closes security vulnerabilities.
+Review firmware quarterly. Keeping firmware current prevents known bugs and closes security vulnerabilities.
 
 Order matters. Update the iDRAC and Lifecycle Controller firmware **first**, then BIOS, then everything else. The iDRAC is what applies the other updates, so an old iDRAC applying a new BIOS package is the combination most likely to fail. Updates that require a host reboot are staged into the Lifecycle Controller and applied during the next boot, which can leave the machine sitting at a blank screen for 20 to 40 minutes. Do not power cycle it there. Interrupting an iDRAC flash is one of the few ways to genuinely brick a PowerEdge. iDRAC keeps exactly one previous version available for rollback, so you can back out one bad update but not two.
 
@@ -45506,7 +45486,7 @@ racadm set iDRAC.IPMILan.AlertEnable Enabled
 racadm set iDRAC.Users.2.Password NewSecurePassword
 \`\`\`
 
-This is how I configure iDRAC on new servers. Run the script, and every setting is applied consistently.
+Run the script, and every setting is applied consistently.
 
 One security note about that third line and about remote racadm generally: **a password on the command line is visible in your shell history and to any user on the box via \`ps\`.** For remote invocations use a credentials file instead of \`-p\`, or upload an SSH public key with \`racadm sshpkauth\` and drive the firmware racadm over SSH with key authentication.
 
@@ -45558,7 +45538,7 @@ The Mac Pro has two proprietary SSD slots that support Apple's T2-connected SSDs
 
 The thing to understand about those modules is that they are not really drives. They are raw NAND. The flash controller lives in the T2 chip on the logic board, not on the module, and the T2 encrypts everything written through it whether or not you have FileVault turned on. The practical consequence is that the modules are cryptographically bound to that specific machine. You cannot move them to another Mac Pro and read them, and you cannot replace one without putting the machine into DFU and running a restore from a second Mac with Apple Configurator. Plan for that before you order a capacity upgrade.
 
-You can also install standard M.2 NVMe drives using PCIe adapter cards in the Mac Pro's PCIe slots. I use a Sonnet M.2 4x4 adapter that holds four NVMe drives in a single PCIe slot. This gives me fast local storage for active projects without paying Apple's premium for their proprietary modules.
+You can also install standard M.2 NVMe drives using PCIe adapter cards in the Mac Pro's PCIe slots. A Sonnet M.2 4x4 adapter, for example, holds four NVMe drives in a single PCIe slot. This gives fast local storage for active projects without paying Apple's premium for their proprietary modules.
 
 ## Bifurcation, the detail nobody mentions
 
@@ -45596,7 +45576,7 @@ Correct output from the list command shows the set with a \`Status: Online\` lin
 
 For larger capacity, Thunderbolt 3 external enclosures provide high-speed connectivity. A multi-bay Thunderbolt enclosure with RAID can deliver sustained read/write speeds of 1.5 GB/s or more, which is fast enough for most production workloads.
 
-I use a Thunderbolt RAID enclosure with four 18 TB drives in RAID 5 for media storage. The parity there is done by the enclosure's own controller, not by macOS, which is exactly why I am willing to run RAID 5 on it. It connects to the Mac Pro at full Thunderbolt 3 speed and appears as a local volume in macOS.
+A Thunderbolt RAID enclosure with four 18 TB drives in RAID 5 is one option for media storage. The parity there is done by the enclosure's own controller, not by macOS, which is what makes RAID 5 reasonable on it. It connects to the Mac Pro at full Thunderbolt 3 speed and appears as a local volume in macOS.
 
 Thunderbolt 3 carries 40 Gbps of total link bandwidth, but that is shared between the PCIe tunnel and DisplayPort, and there is protocol overhead on top. Sustained PCIe throughput in practice tops out somewhere around 2.5 to 2.8 GB/s per bus, which is well above what four spinning disks can produce and well below what four NVMe drives can. The other thing to know is that Thunderbolt ports come in pairs behind a shared controller. Two fast enclosures on the same controller compete for the same bandwidth. Spread them across different port pairs.
 
@@ -45611,7 +45591,7 @@ Correct output is a line like \`20971520000 bytes transferred in 13.204 secs (15
 
 ## Network storage
 
-For bulk storage that needs to be accessible from multiple machines, NFS and SMB shares from my Dell servers are the best option. The Mac Pro connects to my ZFS storage server over 10GbE, which provides close to 1 GB/s sustained throughput. Two 10GBASE-T ports are built into the Mac Pro, so no card is needed.
+For bulk storage that needs to be accessible from multiple machines, NFS and SMB shares from a storage server are the best option. Over 10GbE, the Mac Pro can reach close to 1 GB/s of sustained throughput. Two 10GBASE-T ports are built into the Mac Pro, so no card is needed.
 
 macOS works well with NFS shares if you configure the mount options correctly. Testing a mount by hand first is the fastest way to find out whether the server side is right:
 
@@ -45674,7 +45654,7 @@ The rule I hold to is that the tier with the integrity guarantees is the authori
     updated: "2026-08-25",
     tags: ["networking", "homelab"],
     excerpt:
-      "How I think about subnetting in practice, with real examples from my network instead of textbook exercises.",
+      "How to think about subnetting in practice, with worked examples instead of textbook exercises.",
     coverImage: "/images/blog/subnetting-practical-guide.jpg",
     coverCredit: {
       author: "Michel Bakni",
@@ -45717,18 +45697,18 @@ You only ever need the last non-255 octet, and there are only eight values it ca
 
 The trick that makes this fast is block size. Subtract that octet value from 256 and you get the spacing between consecutive subnets. For a /26, 256 minus 192 is 64, so the subnets are x.x.x.0, x.x.x.64, x.x.x.128, and x.x.x.192. For a /28, the block size is 16, so subnets start at 0, 16, 32, 48, and so on. Once you can produce block size in your head, you can name the network address, the first host, the last host, and the broadcast for any prefix without writing anything down.
 
-## My network layout
+## An example network layout
 
-I use 10.0.0.0/8 as my overall private address space, divided into /24 subnets for each VLAN:
+A convenient plan is to use 10.0.0.0/8 as the overall private address space, divided into /24 subnets for each VLAN:
 
-- 10.0.10.0/24 for management (254 usable addresses, way more than I need, but clean)
+- 10.0.10.0/24 for management (254 usable addresses, way more than needed, but clean)
 - 10.0.20.0/24 for servers
 - 10.0.30.0/24 for user devices
 - 10.0.40.0/24 for IoT
 - 10.0.50.0/24 for lab/testing
 - 10.0.99.0/24 for guests
 
-Using the third octet to match the VLAN ID makes the addressing scheme intuitive. If I see an IP starting with 10.0.40, I immediately know it is an IoT device.
+Using the third octet to match the VLAN ID makes the addressing scheme intuitive. If you see an IP starting with 10.0.40, you immediately know it is an IoT device.
 
 The one limit of that scheme, and it is worth knowing before you commit to it: VLAN IDs are 12 bits and run from 1 to 4094, while an octet only runs from 0 to 255. The mapping is clean right up until you want VLAN 300. If you think you will ever go past VLAN 255, encode the VLAN across the second and third octets instead, or accept that the mapping is a convention that stops at 255.
 
@@ -45736,9 +45716,9 @@ The one limit of that scheme, and it is worth knowing before you commit to it: V
 
 ## VLSM in practice
 
-Variable Length Subnet Masking (VLSM) lets you use different subnet sizes within the same network. My management VLAN only has about 15 devices, so a /24 is wasteful. I could use a /28 (14 usable) and conserve address space.
+Variable Length Subnet Masking (VLSM) lets you use different subnet sizes within the same network. A management VLAN with only about 15 devices makes a /24 wasteful. I could use a /28 (14 usable) and conserve address space.
 
-In practice, I keep everything at /24 because simplicity matters more than address conservation in a private network. If I were designing a public-facing network with limited IP space, VLSM would be essential.
+In practice, many private networks keep everything at /24 because simplicity matters more than address conservation. In a public-facing network with limited IP space, VLSM is essential.
 
 The other reason to keep uniform /24s in a lab is that a subnet is very hard to grow after the fact. Widening 10.0.10.0/28 to a /27 means every host, every DHCP scope, and every firewall rule that referenced the old mask has to change at the same time, and the ones you miss fail in ways that only show up for some pairs of hosts. Allocating generously up front costs nothing when the addresses are free.
 
@@ -45883,7 +45863,7 @@ The other reason to care is that several of these settings are invisible from in
 
 Dell servers offer system profiles that bundle related settings. The most important choice is between "Performance" and "Performance Per Watt (OS)." Performance mode runs CPUs at maximum frequency regardless of load. Performance Per Watt lets the OS manage frequency scaling, saving power during idle periods.
 
-For virtualization workloads, I use "Performance Per Watt (OS)" because my servers are not constantly under full load. The power savings are real, and the performance impact is minimal because the OS scales frequency up instantly when load increases.
+For virtualization workloads, "Performance Per Watt (OS)" is a sensible choice when servers are not constantly under full load. The power savings are real, and the performance impact is minimal because the OS scales frequency up instantly when load increases.
 
 There is a third option that trips people up: "Performance Per Watt (DAPC)," where DAPC stands for Dell Active Power Controller. In DAPC mode the firmware manages P-states itself and the operating system has no say. That is fine, but it means your \`cpupower frequency-set\` commands and your carefully chosen governor do nothing at all, silently. If you intend to tune frequency scaling from Linux using \`intel_pstate\` or \`acpi-cpufreq\`, you need the (OS) profile or a Custom profile with OS control enabled. Checking \`cpupower frequency-info\` after a profile change takes ten seconds and saves an afternoon.
 
@@ -45893,7 +45873,7 @@ One more thing surprises people about Performance mode: it does not give you the
 
 ## Memory Settings
 
-Memory interleaving should be enabled for maximum memory bandwidth. This spreads memory access across all channels evenly. I also enable ECC error logging so any memory errors are recorded in the system event log and trigger alerts through iDRAC.
+Memory interleaving should be enabled for maximum memory bandwidth. This spreads memory access across all channels evenly. Also enable ECC error logging so any memory errors are recorded in the system event log and can trigger alerts through iDRAC.
 
 Memory operating mode should be set to "Optimizer Mode" for best performance. "Mirror Mode" provides memory redundancy at the cost of half the usable capacity, which is only worth it for mission-critical production servers.
 
@@ -46000,11 +45980,11 @@ The SOA record is where the operational behavior of a zone is defined, and its f
 
 Two TTL details that catch people out. First, RFC 2181 is clear that TTL belongs to the RRset, not to individual records. Every A record for the same name must share a TTL, and a server that is handed different ones is entitled to pick. Second, negative answers are cached too. If you query a name before you create it, the NXDOMAIN sticks around for the negative TTL and the record you just added appears to not exist. That is not a propagation delay, it is your own resolver holding a "no" it was told to remember.
 
-## My DNS Setup
+## A Typical DNS Setup
 
-I run two BIND DNS servers in my lab on separate VMs for redundancy. They serve as authoritative servers for my internal domain and as recursive resolvers for external queries.
+A common design runs two BIND DNS servers on separate VMs for redundancy. They serve as authoritative servers for the internal domain and as recursive resolvers for external queries.
 
-Internal DNS means I can access my servers by name instead of IP address. Instead of remembering that the Proxmox host is at 10.0.20.5, I type pve01.lab.local. When I reconfigure IP addresses, I update DNS once instead of updating every configuration file that references the old IP.
+Internal DNS means you can access servers by name instead of IP address. Instead of remembering that a host is at 10.0.20.5, you type pve01.lab.local. When you reconfigure IP addresses, you update DNS once instead of updating every configuration file that references the old IP.
 
 ### The mistake in that setup, stated plainly
 
@@ -46027,7 +46007,7 @@ options timeout:1 attempts:2 rotate
 
 ## Split DNS
 
-I use split DNS (also called split-horizon DNS) so internal queries resolve to internal addresses and external queries resolve normally. My FortiGate handles this by directing DNS queries from internal [VLANs](/blog/vlan-segmentation-guide) to my internal DNS servers, while guest VLAN queries go directly to public DNS.
+I use split DNS (also called split-horizon DNS) so internal queries resolve to internal addresses and external queries resolve normally. A firewall such as a FortiGate can handle this by directing DNS queries from internal [VLANs](/blog/vlan-segmentation-guide) to internal DNS servers, while guest VLAN queries go directly to public DNS.
 
 Split DNS has a specific set of ways it goes wrong. The classic one is a name that exists internally and not externally, so the service works from inside and produces NXDOMAIN from a phone on cellular. The second is a certificate mismatch, where the internal address is reached over a name that the certificate does not cover. The third, and the modern one, is DNS over HTTPS. Browsers can be configured to send DNS queries to a public resolver over HTTPS, entirely bypassing the resolver your DHCP handed out. The symptom is unmistakable once you know it: \`dig\` resolves the internal name fine, and the browser on the same machine cannot reach it. Check the browser's secure DNS setting before you touch the server.
 
@@ -46047,7 +46027,7 @@ Authoritative-only servers should have \`recursion no\`. Separating the authorit
 
 ## Common Problems
 
-The most common DNS issue I troubleshoot is stale records. If a server gets a new IP but the DNS record still points to the old one, connections fail in confusing ways. I handle this with short TTLs (time to live) on internal records, so changes propagate quickly.
+The most common DNS issue is stale records. If a server gets a new IP but the DNS record still points to the old one, connections fail in confusing ways. The usual fix is short TTLs (time to live) on internal records, so changes propagate quickly.
 
 Short TTLs are a real tradeoff, not a free win. A 300 second TTL means resolvers re-query 12 times an hour per name instead of once a day, which multiplies query load and makes every client more dependent on the resolver being up. The professional pattern is to lower the TTL a day before a planned change, make the change, confirm it, then raise the TTL back.
 
@@ -46232,7 +46212,7 @@ The Xserve was ahead of its time in build quality and design. But it was in a ma
     updated: "2026-08-25",
     tags: ["storage", "servers", "hardware"],
     excerpt:
-      "A practical comparison of RAID levels with real performance and reliability tradeoffs from my lab experience.",
+      "A practical comparison of RAID levels with their performance and reliability tradeoffs.",
     coverImage: "/images/blog/raid-levels-comparison.jpg",
     coverCredit: {
       author: "Mixabest",
@@ -46251,13 +46231,13 @@ One thing to fix in your head before anything else: RAID gives you availability,
 
 ## RAID 0: speed, no safety
 
-RAID 0 stripes data across all drives with no redundancy. You get the combined capacity and performance of all drives, but if any single drive fails, all data is lost. I use RAID 0 for temporary scratch space where speed matters and the data is expendable.
+RAID 0 stripes data across all drives with no redundancy. You get the combined capacity and performance of all drives, but if any single drive fails, all data is lost. RAID 0 suits temporary scratch space where speed matters and the data is expendable.
 
 Worth internalizing how the risk scales: RAID 0 is less reliable than a single drive, and it gets worse with every drive you add, because the array dies if any member dies. Four drives in RAID 0 have roughly four times the annual failure probability of one drive.
 
 ## RAID 1: simple mirror
 
-RAID 1 mirrors data across two drives. You get the capacity of one drive with the read performance of two. If either drive fails, the other has a complete copy. I use RAID 1 for boot drives on my servers because simplicity and reliability matter more than capacity.
+RAID 1 mirrors data across two drives. You get the capacity of one drive with the read performance of two. If either drive fails, the other has a complete copy. RAID 1 suits boot drives because simplicity and reliability matter more than capacity.
 
 Reads can be served from either member, so read throughput scales. Writes go to both members and complete when the slower one finishes, so write throughput is roughly that of a single drive. Recovery is the fastest of any level because it is a straight copy with no parity to compute.
 
@@ -46281,7 +46261,7 @@ Here is the argument for RAID 6 stated properly, because the numbers are checkab
 
 RAID 10 combines mirroring and striping. Pairs of drives are mirrored, and the mirrors are striped together. You get excellent read and write performance with the ability to survive at least one drive failure per mirror pair. The downside is that you lose 50% of your total capacity.
 
-I use RAID 10 for VM storage where I/O performance is the priority. Random read and write performance on RAID 10 is significantly better than RAID 5 or 6.
+RAID 10 suits VM storage where I/O performance is the priority. Random read and write performance on RAID 10 is significantly better than RAID 5 or 6.
 
 Note the "at least" carefully. A RAID 10 across six drives can survive three failures if they land in three different mirror pairs, or die from two failures if both hit the same pair. It is not a guaranteed two drive tolerance, it is luck weighted in your favor. The upside is that rebuilds only read one drive, the surviving partner, so they are fast and they do not stress the whole array.
 
@@ -46345,7 +46325,7 @@ The one thing a hardware controller still brings is a battery or supercapacitor 
 
 The lock-in is real. Array metadata is written in the controller's own format, so recovering the array generally means finding another controller from the same family. With mdadm or ZFS, any machine that can see the drives can import the array.
 
-I use ZFS RAIDZ2 (which is conceptually similar to RAID 6) for my bulk storage and hardware RAID 1 for boot drives.
+A common combination is ZFS RAIDZ2 (which is conceptually similar to RAID 6) for bulk storage and hardware RAID 1 for boot drives.
 
 ## What breaks
 
@@ -46393,7 +46373,7 @@ You have a rack of switches, a firewall, and a couple of routers, and every Frid
 
 Configuring network devices manually works fine when you have two switches. When you have ten, or twenty, or a hundred, manual configuration becomes error-prone and time-consuming. Automation ensures consistency, saves time, and reduces human error.
 
-In my lab, I use Python to automate configuration backups, monitoring checks, and bulk configuration changes. None of these scripts are clever. They are short, boring, and they run on a schedule, which is exactly what you want from anything that touches network gear.
+Python works well for automating configuration backups, monitoring checks, and bulk configuration changes. None of these scripts need to be clever. They are short, boring, and they run on a schedule, which is exactly what you want from anything that touches network gear.
 
 ## Set up an isolated environment first
 
@@ -46432,7 +46412,7 @@ with open("switch_backup.txt", "w") as f:
     f.write(output)
 \`\`\`
 
-This script connects to a Cisco switch, pulls the running configuration, and saves it to a file. I run it nightly on every network device to maintain configuration backups.
+This script connects to a Cisco switch, pulls the running configuration, and saves it to a file. Run it nightly against every network device to maintain configuration backups.
 
 The \`device_type\` string is not cosmetic. It selects the driver that knows the prompt pattern, the paging command, and how to enter enable and config mode. \`cisco_ios\`, \`cisco_nxos\`, \`arista_eos\`, \`juniper_junos\`, and \`fortinet\` are common ones. If you pick the wrong one you usually get a timeout waiting for a prompt that never matches.
 
@@ -46545,7 +46525,7 @@ My most-used automation scripts:
 3. **VLAN audit:** Pulls VLAN assignments from all switches and checks for inconsistencies.
 4. **Uptime check:** Queries sysUpTime from all devices and flags any that have rebooted unexpectedly.
 
-Each script is simple, focused, and reliable. They save me hours of manual checking every week.
+Each script is simple, focused, and reliable, and together they replace hours of manual checking.
 
 The uptime check has earned its keep most often. A switch that rebooted at 3 a.m. and came back up looks normal by morning; the only evidence is the counter resetting, and unless something watches it you find out much later, while debugging something unrelated.
 
@@ -46587,7 +46567,7 @@ Exit non-zero on failure, as the example does, so cron's mail notices. Make ever
     date: "2025-11-01",
     tags: ["servers", "hardware", "homelab"],
     excerpt:
-      "How I planned and organized my server rack, from choosing the right size to power distribution and cooling.",
+      "How to plan a server rack, from choosing the right size to power distribution and cooling.",
     coverImage: "/images/blog/server-rack-planning.jpg",
     coverCredit: {
       author: "Derrick Coetzee from Berkeley, CA, USA",
@@ -46598,7 +46578,7 @@ Exit non-zero on failure, as the example does, so cron's mail notices. Make ever
     content: `
 ## Choosing a Rack
 
-Server racks are measured in "U" units, where 1U equals 1.75 inches of vertical space. Common sizes are 42U (full height), 24U (half height), and 12U (quarter height). I run a 42U rack because I knew I would grow into it, and having empty space is better than outgrowing a smaller rack.
+Server racks are measured in "U" units, where 1U equals 1.75 inches of vertical space. Common sizes are 42U (full height), 24U (half height), and 12U (quarter height). A 42U rack is a good choice if you expect to grow into it, since empty space is better than outgrowing a smaller rack.
 
 Important specifications: make sure it is a standard 19-inch wide rack with a depth of at least 36 inches (preferably 40+) to accommodate deep servers. Weight capacity matters too. A fully loaded R740 weighs about 60 pounds, and a rack full of them needs a frame rated for the load.
 
@@ -46622,7 +46602,7 @@ Then the floor. A fully loaded 42U rack can exceed 1,500 pounds over a footprint
 
 ## Layout Planning
 
-I planned my rack layout on paper before installing anything. The general rules:
+Plan the rack layout on paper before installing anything. The general rules:
 
 - **Heavy equipment goes at the bottom.** Servers and UPS units are the heaviest items and should be low for stability.
 - **Networking equipment goes at the top.** Switches, patch panels, and cable management sit at the top where cable runs are shortest.
@@ -46635,20 +46615,6 @@ The weight rule is about the center of gravity, and it is a safety rule rather t
 
 The blanking panel rule is not about organization at all. An open U in a populated rack is a short circuit for air: exhaust from the back is at lower pressure than the cold front, so hot air flows through the gap and straight back into the intake of whatever is above it. Blanking panels are cheap and they measurably drop intake temperatures. Fill every gap in front of running equipment, not just the ones that look untidy.
 
-## My Layout (Top to Bottom)
-
-- 1U: Patch panel
-- 1U: Mikrotik 10GbE switch
-- 1U: Cisco switch
-- 1U: Blank
-- 5U: Mac Pro (rack-mount)
-- 1U: Blank
-- 2U: Dell R740 #1
-- 2U: Dell R740 #2
-- 1U: Blank
-- 2U: UPS
-- Remaining: Empty (future expansion)
-
 ## Airflow decides the layout more than aesthetics do
 
 Rack equipment is overwhelmingly front to back: cold in the front, hot out the back. The whole discipline of rack layout follows from keeping those two air masses apart.
@@ -46659,11 +46625,11 @@ Switches are the awkward exception. Many of them blow side to side, and some blo
 
 ## Power Planning
 
-I calculated total power draw before installing anything. Each circuit in my house is rated for 15A at 120V, which is 1,800 watts. My rack draws about 1,300 watts under typical load, leaving headroom for peaks. If I add more equipment, I will need a dedicated circuit.
+Calculate total power draw before installing anything. A standard household circuit is rated for 15A at 120V, which is 1,800 watts. A rack drawing about 1,300 watts under typical load leaves some headroom for peaks. Adding more equipment may require a dedicated circuit.
 
-A branch circuit should be loaded to 80 percent of its rating for a continuous load, which is anything running three hours or more. A rack is the definition of a continuous load. So a 15A circuit is 1,440 usable watts, not 1,800, and my 1,300W typical draw is much closer to the limit than the raw number suggests.
+A branch circuit should be loaded to 80 percent of its rating for a continuous load, which is anything running three hours or more. A rack is the definition of a continuous load. So a 15A circuit is 1,440 usable watts, not 1,800, and a 1,300W typical draw is much closer to the limit than the raw number suggests.
 
-The other power failure mode is inrush. Servers with redundant supplies pull a large surge for the first fraction of a second at power-on. A rack that idles happily at 1,300 watts can trip its breaker the moment utility power returns after an outage and every machine tries to boot at once. The fix is staggered start: set a power-on delay in BIOS or iDRAC on each host, or use a switched PDU that sequences its outlets. I stagger mine 30 seconds apart, which costs nothing and removes the failure entirely.
+The other power failure mode is inrush. Servers with redundant supplies pull a large surge for the first fraction of a second at power-on. A rack that idles happily at 1,300 watts can trip its breaker the moment utility power returns after an outage and every machine tries to boot at once. The fix is staggered start: set a power-on delay in BIOS or iDRAC on each host, or use a switched PDU that sequences its outlets. Staggering starts 30 seconds apart costs nothing and removes the failure entirely.
 
 Know your connectors before you order anything. US wall outlets are NEMA 5-15R. Server power supplies use IEC 60320 C14 inlets and take C13 cords, and higher-draw equipment uses C20 inlets with C19 cords. The normal shape of a homelab power tree is one PDU with a 5-15P plug at the wall and a row of C13 outlets facing the servers. Counting the outlets you need, and their type, is the step people skip and then discover on install day.
 
@@ -46675,7 +46641,7 @@ For comparison, a ton of refrigeration is 3,516.85 watts, so that rack is roughl
 
 ## Cooling
 
-The rack is in a closet with forced-air ventilation. I added a vent fan at the top of the closet door to exhaust hot air into the room. A temperature sensor inside the rack triggers an alert if ambient temperature exceeds 85 degrees Fahrenheit.
+A rack in a closet needs forced-air ventilation. A vent fan at the top of the closet door can exhaust hot air into the room, and a temperature sensor inside the rack can trigger an alert if ambient temperature exceeds 85 degrees Fahrenheit.
 
 Measure at the intake, not in the middle of the rack, because intake temperature is what the equipment actually experiences and what the vendor's operating range refers to. A sensor dangling in the warm middle of a rack tells you something is hot without telling you whether anything is out of spec.
 
@@ -46723,9 +46689,9 @@ The network is down, every link light on every switch is blinking in perfect uni
 
 ## The broadcast storm
 
-The worst STP failure I experienced in my lab was a broadcast storm caused by a misconfigured port. I had a port set as a trunk that should have been an access port. When I connected a second cable between two switches (creating a physical loop), STP should have blocked one path. Instead, the misconfigured port did not participate in STP correctly, and the loop formed.
+One of the worst STP failures is a broadcast storm caused by a misconfigured port, for example a port set as a trunk that should have been an access port. When a second cable is connected between two switches (creating a physical loop), STP should block one path. Instead, the misconfigured port does not participate in STP correctly, and the loop forms.
 
-The result was immediate. Every device on the VLAN became unreachable. CPU utilization on the switches spiked to 100%. The switches were spending all their resources forwarding broadcast frames in an infinite loop.
+The result is immediate. Every device on the VLAN becomes unreachable. CPU utilization on the switches spikes to 100%. The switches spend all their resources forwarding broadcast frames in an infinite loop.
 
 ## Recognizing the symptoms
 
@@ -46760,13 +46726,13 @@ The network should recover within seconds of the loop being broken. If the conso
 
 ## Diagnosis
 
-The first thing I checked was \`show spanning-tree\`:
+The first thing to check is \`show spanning-tree\`:
 
 \`\`\`
 LabSwitch# show spanning-tree vlan 20
 \`\`\`
 
-This showed me the root bridge, the port roles (root, designated, alternate, blocked), and the port states. The problem was immediately visible: the misconfigured port was not in a blocking state when it should have been.
+This shows the root bridge, the port roles (root, designated, alternate, blocked), and the port states. The problem is visible right away: the misconfigured port is not in a blocking state when it should be.
 
 Here is what a healthy output looks like, so you know what you are comparing against:
 
@@ -46821,7 +46787,7 @@ Capture from a mirrored port or a host attached to the affected VLAN, not from t
 
 ## Root bridge election
 
-Every STP instance has a root bridge. The root bridge is the switch with the lowest bridge ID, which is a combination of priority and MAC address. In my lab, I set the priority on my core switch to ensure it is always the root bridge:
+Every STP instance has a root bridge. The root bridge is the switch with the lowest bridge ID, which is a combination of priority and MAC address. Set the priority on the core switch to ensure it is always the root bridge:
 
 \`\`\`
 LabSwitch(config)# spanning-tree vlan 20 priority 4096
@@ -46976,7 +46942,7 @@ That last point is the one that determines whether any given application benefit
 
 ## In practice
 
-In my setup, Afterburner makes a noticeable difference when working with ProRes footage in Final Cut Pro. Timeline scrubbing stays smooth, even with multiple 4K streams and effects applied. How much of that is the card depends on the codec. In the white paper's tests on a 28-core Mac Pro, adding one card took 4K ProRes RAW playback from 7 streams to 23, but 4K ProRes 422 only from 15 streams to 16, since the CPU alone already managed 15.
+How much Afterburner helps depends on the codec. In the white paper's tests on a 28-core Mac Pro, adding one card took 4K ProRes RAW playback from 7 streams to 23, but 4K ProRes 422 only from 15 streams to 16, since the CPU alone already managed 15.
 
 So the card earns its place on a Mac Pro that plays ProRes RAW, or more streams of ProRes than the CPU can decode on its own. For a few streams of ProRes 422 on a many-core Xeon, it adds little to the stream count, though it still takes the decode work off the CPU.
 
@@ -47045,14 +47011,14 @@ The other half of least privilege is what "nothing more" means at the field leve
 
 ## My Methodology
 
-Before writing any policies, I map out every traffic flow I need to support:
+Before writing any policies, map out every traffic flow you need to support:
 
 1. What source zone needs to reach what destination zone?
 2. What protocol and port does the traffic use?
 3. Is the traffic bidirectional or one-way?
 4. Does it need deep packet inspection?
 
-I document each flow in a table, then translate each row into a firewall policy.
+Document each flow in a table, then translate each row into a firewall policy.
 
 A fifth question earns its place after you have been burned once: is this a long-lived connection that will sit idle? That determines whether the flow needs session timeout handling, which is covered below.
 
@@ -47070,7 +47036,7 @@ Object naming pays for itself here. \`SRV-FILE01\` and \`SVC-SMB\` read the same
 
 I organize my firewall policies by zone. Each VLAN maps to a zone, and policies control traffic between zones. This is cleaner than per-interface policies because it abstracts the physical topology.
 
-Example zones in my FortiGate:
+Example zones on a FortiGate:
 - Management
 - Servers
 - Users
@@ -47122,7 +47088,7 @@ A firewall policy is also just a decision about a 5-tuple. It cannot distinguish
 
 ## Regular Review
 
-Firewall policies are not set-and-forget. I review my policies monthly to remove stale rules, tighten overly broad rules, and verify that the policy set matches the current network design. This discipline prevents policy bloat, where rules accumulate over time and nobody knows what half of them do.
+Firewall policies are not set-and-forget. Review them monthly to remove stale rules, tighten overly broad rules, and verify that the policy set matches the current network design. This discipline prevents policy bloat, where rules accumulate over time and nobody knows what half of them do.
 
 Hit counters are the evidence that makes review possible rather than theoretical. A policy with zero matching sessions across a full cycle is a removal candidate. The trap is that a full cycle is longer than a month. Quarterly reporting jobs, annual certificate renewals, and the disaster recovery test somebody runs once a year all look like dead rules until you delete them.
 
@@ -47258,9 +47224,9 @@ Gi1/0/10    10,20,30,40,50,99
 
 ## What breaks
 
-The most frequent issue I troubleshoot is mismatched VLAN configuration. If the hypervisor is tagging traffic with VLAN 20 but the physical switch port is configured as an access port on VLAN 10, the traffic gets dropped. Always verify that the physical switch port is configured as a trunk and allows the VLANs you need.
+The most frequent issue is mismatched VLAN configuration. If the hypervisor is tagging traffic with VLAN 20 but the physical switch port is configured as an access port on VLAN 10, the traffic gets dropped. Always verify that the physical switch port is configured as a trunk and allows the VLANs you need.
 
-Beyond that, four failure modes cover most of what I have hit.
+Beyond that, four failure modes cover most of what goes wrong.
 
 **Double tagging.** The guest OS has a VLAN sub-interface configured, and the port group or the virtual NIC also applies a tag. The frame goes out with two tags, the physical switch reads the outer one, and the traffic lands somewhere nobody expected or gets dropped. Tag in exactly one place. If the guest is doing the tagging, the hypervisor port must be in guest-tagging mode with no tag of its own.
 
@@ -47274,7 +47240,7 @@ Beyond that, four failure modes cover most of what I have hit.
 
 Virtual networking adds a small amount of overhead compared to physical networking. For most workloads, the overhead is negligible. For high-throughput workloads (10GbE storage traffic, for example), techniques like SR-IOV (Single Root I/O Virtualization) can bypass the virtual switch entirely and give VMs near-native network performance.
 
-I use SR-IOV for my NFS storage VMs that need maximum throughput, and standard vSwitch connectivity for everything else. The configuration complexity of SR-IOV is only worth it when you actually need the performance.
+Use SR-IOV for storage VMs that need maximum throughput, and standard vSwitch connectivity for everything else. The configuration complexity of SR-IOV is only worth it when you actually need the performance.
 
 The mechanism is worth understanding before you reach for it. An SR-IOV capable NIC presents one physical function and a number of virtual functions, each of which looks to the PCI bus like its own NIC. A virtual function is passed straight through to the guest, so packets move by DMA between the NIC and guest memory without the host CPU building and copying frames. It requires IOMMU support enabled in firmware and in the kernel.
 
@@ -47446,7 +47412,7 @@ Also learn the difference between "connection refused" and "connection timed out
 
 ## Centralized logging
 
-Checking logs on individual servers is fine for a few machines. Once you have more than five, centralized logging is essential. I send all syslog data to a central server where I can search across all machines from one interface. This also means I have log copies even if the original server's logs are lost.
+Checking logs on individual servers is fine for a few machines. Once you have more than five, centralized logging is essential. Send all syslog data to a central server where you can search across all machines from one interface. This also means you have log copies even if the original server's logs are lost.
 
 Two rules make it useful rather than decorative. Ship over TCP, because UDP silently drops exactly when a burst of interesting events arrives. And synchronize clocks with NTP across everything that logs, because cross-machine correlation is the whole point and it is impossible if two hosts disagree about what time it is.
 
@@ -47585,7 +47551,7 @@ The T2 chip represents Apple's philosophy of security through hardware control. 
 
 The industry direction is the same, just with different branding. A TPM plus UEFI Secure Boot gives you measured boot and a hardware key store from separate components, and the firmware resiliency guidance from NIST describes the same protect, detect, recover model Apple implemented in one chip. Apple got there earlier and more aggressively, and paid for it in flexibility.
 
-In my lab, I keep the Mac Pro on its default macOS configuration and use my Dell servers for anything that needs OS flexibility. The T2 is a non-issue when you use the Mac Pro for what it was designed to do. The failure mode is not the chip, it is buying a T2 machine expecting it to behave like a generic x86 box and discovering the difference during a recovery.
+Keep a T2 Mac on its default macOS configuration and use other hardware for anything that needs OS flexibility. The T2 is a non-issue when you use the Mac Pro for what it was designed to do. The failure mode is not the chip, it is buying a T2 machine expecting it to behave like a generic x86 box and discovering the difference during a recovery.
 
 ## References
 
@@ -47626,7 +47592,7 @@ My documentation covers four categories:
 
 **2. IP address management (IPAM).** A spreadsheet listing every IP address assignment, what device it belongs to, and which VLAN it is on. This prevents duplicate IPs and makes it easy to find available addresses.
 
-**3. Configuration backups.** Automated nightly backups of every network device configuration. Stored in git so I can see what changed and when.
+**3. Configuration backups.** Automated nightly backups of every network device configuration. Stored in git so you can see what changed and when.
 
 **4. Runbooks.** Step-by-step procedures for common tasks: adding a new VLAN, configuring a switch port, troubleshooting a connectivity issue, failing over to a backup. Written so someone unfamiliar with the network could follow them.
 
@@ -47714,7 +47680,7 @@ Know when a document should not be a runbook. If a step says "investigate the ro
 
 ## Tools
 
-I use draw.io for topology diagrams because it is free, exports to multiple formats, and runs in a browser. For IPAM, a simple spreadsheet works for my scale. For configuration backups, I use Python scripts that pull configs via SSH and commit them to a git repository.
+draw.io works well for topology diagrams because it is free, exports to multiple formats, and runs in a browser. For IPAM, a simple spreadsheet works at small scale. For configuration backups, Python scripts can pull configs via SSH and commit them to a git repository.
 
 Store the draw.io files as \`.drawio\` XML in the same git repository as the configs rather than exporting a PNG and losing the source. The XML diffs badly but it version-controls fine, and it means the diagram and the configuration it describes move together.
 
@@ -47868,7 +47834,7 @@ You have serious GPU hardware sitting in a Mac and you want to run compute on it
 
 ## The hardware
 
-My Mac Pro has dual AMD Radeon Pro Vega II GPUs, each with 32 GB of HBM2 (High Bandwidth Memory). Together, that is 64 GB of GPU memory with massive bandwidth. These are workstation GPUs designed for sustained compute loads, not gaming.
+A Mac Pro configured with dual AMD Radeon Pro Vega II GPUs has 32 GB of HBM2 (High Bandwidth Memory) on each. Together, that is 64 GB of GPU memory with massive bandwidth. These are workstation GPUs designed for sustained compute loads, not gaming.
 
 The Vega II is built on AMD's Vega 20 die, which is GCN generation 5 with 64 compute units and 4096 shader cores, rated at roughly 14 teraflops of FP32. The memory is the interesting part. HBM2 stacks DRAM dies vertically next to the GPU on the same interposer and talks to them over an extremely wide bus, which is how you get about a terabyte per second of bandwidth from a part that draws less power than a GDDR-based card of the same class. For compute kernels that stream large arrays, bandwidth matters more than flops, and this is where these cards are strong.
 
@@ -48007,9 +47973,9 @@ For specific Apple-optimized workloads (media processing, Core ML inference, Met
 
 **Forgetting \`waitUntilCompleted()\`.** Command buffers are asynchronous. Read the output buffer before the GPU has finished and you get whatever was there before, usually zeros, with no error at all. This is the single most common reason a correct kernel appears to do nothing.
 
-## My use
+## Where it fits
 
-I use the Mac Pro's GPUs primarily for video processing and as a learning platform for Metal compute programming. Writing kernels by hand has taught me more about how GPUs actually schedule work than any amount of calling into a framework did. For anything that needs CUDA, I run it on my Dell servers with passthrough GPUs or on cloud instances. The right tool for the right job.
+The Mac Pro's GPUs are well suited to video processing and make a good learning platform for Metal compute programming. For anything that needs CUDA, use a server with passthrough GPUs or cloud instances. The right tool for the right job.
 
 ## References
 
@@ -48084,9 +48050,9 @@ Cryptographically these are identical. The difference is only in what the CA che
 
 ## Self-signed certificates and running your own CA
 
-For internal infrastructure, I use self-signed certificates generated with my own internal CA. This means I do not need to expose internal services to the internet for domain validation, and I can issue certificates for any internal hostname or IP.
+For internal infrastructure, self-signed certificates generated by an internal CA work well. This means you do not need to expose internal services to the internet for domain validation, and you can issue certificates for any internal hostname or IP.
 
-I set up a simple CA using openssl:
+Set up a simple CA using openssl:
 
 \`\`\`bash
 openssl req -x509 -newkey rsa:4096 -keyout ca-key.pem -out ca-cert.pem -days 3650 -nodes
@@ -48150,7 +48116,7 @@ Let's Encrypt certificates are valid for 90 days and clients renew at 30 days re
 
 ## Certificate management
 
-The biggest challenge with certificates is tracking expiration dates. An expired certificate causes service outages and browser warnings. I monitor certificate expiration with a simple script that checks each certificate's validity date and alerts me 30 days before expiration.
+The biggest challenge with certificates is tracking expiration dates. An expired certificate causes service outages and browser warnings. Monitor certificate expiration with a simple script that checks each certificate's validity date and alerts 30 days before expiration.
 
 The check is one command per host. \`-checkend\` takes seconds and exits non-zero if the certificate expires within that window, so 2592000 is exactly 30 days:
 
@@ -48341,7 +48307,7 @@ If a disk had returned bad data that the checksum caught, the \`CKSUM\` column f
 
 ## My approach
 
-On my Mac Pro, I use APFS for the boot volume and local workspace because it is the native macOS filesystem and works seamlessly with Apple's tools. For any data that needs integrity guarantees or redundancy, I store it on ZFS pools running on my Dell servers.
+On a Mac Pro, use APFS for the boot volume and local workspace because it is the native macOS filesystem and works seamlessly with Apple's tools. For any data that needs integrity guarantees or redundancy, store it on a checksummed, redundant filesystem such as ZFS on a separate server.
 
 Concretely, the Mac writes active project files locally on APFS for speed, and a scheduled \`rsync\` pushes finished work to a ZFS dataset over the network. The ZFS side is the copy with checksums, snapshots on a retention schedule, and a monthly scrub. If the Mac's SSD silently rots a block, the version that matters is elsewhere and verifiable.
 
@@ -48469,7 +48435,7 @@ Buy the rack-mount servers when you have a workload that needs them: many VMs at
     updated: "2026-11-21",
     tags: ["virtualization", "servers", "homelab"],
     excerpt:
-      "How I use containers alongside virtual machines in my lab, and when each approach makes sense.",
+      "How containers and virtual machines compare in a homelab, and when each approach makes sense.",
     coverImage: "/images/blog/container-orchestration-basics.jpg",
     content: `
 ## Containers vs VMs
@@ -48480,9 +48446,9 @@ Containers share the host's kernel and only package the application and its depe
 
 The mechanism underneath is worth knowing, because every limit you will hit follows from it. A container is not a thing the kernel has a data structure for. It is a normal process that has been placed into a set of namespaces (mount, PID, network, UTS, IPC, user, cgroup) and constrained by a cgroup. Namespaces control what the process can *see*; cgroups control how much it can *use*. That is the whole trick. Because there is no second kernel, startup is a fork and an exec, which is why an LXC container is usable in about a second while a VM spends 20 to 60 seconds on firmware, bootloader, and init.
 
-## When I Use VMs
+## When to Use VMs
 
-VMs are my choice for anything that needs strong isolation, runs a different OS, or represents a "server" in my mental model. My Windows Server domain controllers, my pfSense firewall test instances, and my Linux servers all run as full VMs.
+VMs are the right choice for anything that needs strong isolation, runs a different OS, or represents a "server" in your mental model. Windows Server domain controllers, firewall appliances, and Linux servers typically run as full VMs.
 
 VMs are also better for long-running services that need to survive host reboots and migrations. Proxmox's VM management (snapshots, backups, live migration) is mature and reliable.
 
@@ -48490,9 +48456,9 @@ There is one hard capability difference that settles a lot of arguments: **Proxm
 
 The security boundary is the other reason. A container escape is a kernel exploit away from being a host compromise, because the container and the host are the same kernel. A VM adds a second boundary at the hypervisor. VM escapes exist, but they are dramatically rarer. Anything that runs code I did not write, or that is exposed to the internet, goes in a VM.
 
-## When I Use Containers
+## When to Use Containers
 
-Containers (specifically LXC containers on Proxmox) are my choice for lightweight services that run on Linux and do not need strong isolation from the host. DNS servers, monitoring agents, small web services, and development environments all run in LXC containers.
+Containers (specifically LXC containers on Proxmox) are a good choice for lightweight services that run on Linux and do not need strong isolation from the host. DNS servers, monitoring agents, small web services, and development environments all suit LXC containers.
 
 An LXC container uses a fraction of the resources of a VM. A container running Pi-hole (DNS filtering) uses about 50 MB of RAM and negligible CPU. A VM running the same service would use 512 MB minimum just for the OS overhead.
 
@@ -48513,7 +48479,7 @@ Note also that a container sees host values for some things unless lxcfs is inte
 
 ## Docker
 
-Docker containers are different from LXC. Docker is designed for packaging and distributing applications, with a focus on immutable images and declarative configuration. I run Docker inside VMs when I need Docker-specific tooling, but for most homelab services, LXC containers are simpler and lighter.
+Docker containers are different from LXC. Docker is designed for packaging and distributing applications, with a focus on immutable images and declarative configuration. Docker can run inside VMs when you need Docker-specific tooling, but for most homelab services, LXC containers are simpler and lighter.
 
 \`\`\`yaml
 version: "3"
@@ -48869,7 +48835,7 @@ Endurance is quoted as drive writes per day over a warranty period, usually five
 
 Form factor matters too. M.2 was designed for laptops. It has no hot-swap story, limited surface area for heat, and in a hot server chassis it will thermally throttle. U.2 and the EDSFF formats are the server answer: front loading, hot swappable, and built to be cooled by chassis airflow.
 
-In my lab, I run NVMe for VM storage pools and SATA SSDs for secondary storage. The performance difference is obvious in daily use, and the cost difference has narrowed enough that NVMe is the right choice for anything performance-sensitive.
+A sensible split is NVMe for VM storage pools and SATA SSDs for secondary storage. The performance difference is obvious in daily use, and the cost difference has narrowed enough that NVMe is the right choice for anything performance-sensitive.
 
 ## A worked example: measure it yourself
 
@@ -48963,7 +48929,7 @@ The honest counterpoint: you are also signing up to maintain it. A turnkey syste
 
 ## The Stack
 
-My monitoring stack uses four main components:
+A typical monitoring stack uses four main components:
 
 **SNMP polling with Prometheus SNMP Exporter:** Collects interface statistics, CPU and memory utilization, and other metrics from network devices via SNMP. SNMP itself lives on UDP 161 for polling and UDP 162 for traps, and the exporter sits between Prometheus and the device, translating an HTTP scrape into an SNMP walk.
 
@@ -49201,7 +49167,7 @@ And they do not solve the single-corded device problem. Most access switches, pl
 
 ## In Practice
 
-I run all my lab servers with redundant PSUs and connect them to separate circuits. I have tested failover by unplugging one PSU while the server was running, and in every case the server continued without any interruption. The investment in a second PSU is minimal compared to the cost of an unexpected shutdown.
+Run servers with redundant PSUs connected to separate circuits, and test failover by unplugging one PSU while the server is running. The server should continue without any interruption. The investment in a second PSU is minimal compared to the cost of an unexpected shutdown.
 
 The testing is the part that matters, and it needs a rule attached: pull the cord, not the supply. Yanking the PSU module tests the hot-swap path, which is fine, but unplugging the cord tests the whole chain including the PDU outlet, the cord, and the inlet, which is where the faults actually live. Do it once per server when it is commissioned, confirm the alert fires and reaches you, plug it back in, and confirm the redundancy state returns to normal. A redundancy alert nobody receives is the same as no redundancy at all, and the only way to know it works is to break something on purpose while you are standing there.
 
@@ -50771,7 +50737,7 @@ When the SCSI translation overhead itself is the bottleneck, [NVMe over Fabrics]
 
 ## Practical Uses in a Lab
 
-I use iSCSI to provide shared storage for my Proxmox cluster. All nodes can access the same iSCSI volumes from TrueNAS, which enables live VM migration and HA failover. The setup takes about an hour to configure properly, and once it is running it is very reliable.
+iSCSI can provide shared storage for a Proxmox cluster. All nodes can access the same iSCSI volumes from a TrueNAS system, which enables live VM migration and HA failover. Once it is configured properly, it is generally reliable.
 
 The way that works is worth spelling out, because it is the answer to the sharing problem above. Proxmox does not put a normal filesystem on the shared LUN. It puts LVM on it and uses the cluster's own locking to make sure only one node has a given logical volume active at a time, so each VM disk has exactly one writer. That gets you live migration, and through Proxmox VE 8 it cost you snapshots: LVM on a shared LUN in Proxmox is thick provisioned, and those versions do not support VM snapshots on it. Proxmox VE 9 added VM snapshots on it as volume chains, a per-storage option marked a technology preview. If snapshots matter more than shared block storage, NFS from the same TrueNAS box with qcow2 images is the trade to consider instead.
 
@@ -52116,9 +52082,9 @@ Databases over network filesystems are possible and are a support minefield. The
 
 And neither protocol likes the WAN. Both are chatty and latency-sensitive. At 60 ms of round-trip latency, an operation that takes seconds on a LAN takes minutes. Object storage or a sync tool is the right tool across a WAN, not a mounted share.
 
-## My Setup
+## A Common Setup
 
-I use NFS for VM storage and Linux data shares in my lab. Windows VMs that need shared storage use SMB served from TrueNAS, which supports both protocols from the same storage pool.
+A common split is NFS for VM storage and Linux data shares, with Windows VMs that need shared storage using SMB served from TrueNAS, which supports both protocols from the same storage pool.
 
 Serving the same dataset over both protocols at once is the one thing I would tell people to be careful with. The permission models do not map cleanly onto each other, and a directory whose ownership is being rewritten by both a POSIX client and a Windows ACL client will eventually confuse one of them. I keep the datasets separate by protocol and accept the small duplication.
 
@@ -52611,7 +52577,7 @@ WPA3 is the other line. It replaces the WPA2 four-way handshake with SAE, which 
 
 Ubiquiti UniFi occupies an interesting position: professional hardware and management at prices between consumer and full enterprise. For a homelab or small office, UniFi provides most of the enterprise capabilities without the enterprise price tag.
 
-I run UniFi in my lab. The controller software manages all APs from a single interface, provides detailed statistics, and handles automatic firmware updates.
+The UniFi controller software manages all APs from a single interface, provides detailed statistics, and handles automatic firmware updates.
 
 Worth knowing about controller-based systems generally: the controller is a management plane, not a data plane. UniFi APs keep forwarding traffic and authenticating clients when the controller is offline. You lose configuration changes, statistics, and the guest portal. People assume a dead controller means a dead network, and here it does not.
 
@@ -53223,7 +53189,7 @@ Plan for segmentation from the beginning, even if you only have one server. A ma
 
 Pick the plan before you need it, because renumbering a live lab is miserable. RFC 1918 gives you three private ranges to work with: 10.0.0.0/8, 172.16.0.0/12, and 192.168.0.0/16. Use 10.x, and make the second octet mean something.
 
-The scheme that has held up for me is one /24 per VLAN with the VLAN ID encoded in the third octet, so you can read an address and know instantly where it lives:
+A scheme that works well is one /24 per VLAN with the VLAN ID encoded in the third octet, so you can read an address and know instantly where it lives:
 
 | VLAN | Purpose | Subnet | Gateway |
 |---|---|---|---|
@@ -53241,7 +53207,7 @@ Avoid 192.168.0.0/24 and 192.168.1.0/24 entirely. Every consumer router in the w
 
 Documentation is easiest when you are setting something up the first time. A week later, you will not remember which port on which switch connects to which server, or which IP address you assigned to which management interface.
 
-I keep a simple network diagram (updated whenever something changes) and a spreadsheet with IP assignments. It takes ten minutes to update and saves hours of confusion later.
+Keep a simple network diagram (updated whenever something changes) and a spreadsheet with IP assignments. It takes ten minutes to update and saves hours of confusion later.
 
 Keep the documentation somewhere that survives the lab being down. A wiki hosted on a VM inside the lab is useless during the outage you most need it for. Plain text or markdown in a git repository, synced off the lab, works and costs nothing.
 
@@ -53953,11 +53919,11 @@ Monitor your cipher suite usage and set a timeline for deprecating TLS 1.2 once 
   },
   {
     slug: "teaching-youth-to-code",
-    title: "What I've Learned Teaching Youth to Code",
+    title: "Teaching Youth to Code: What Works",
     date: "2026-04-09",
     updated: "2026-08-25",
     tags: ["community", "education", "coding"],
-    excerpt: "Running coding camps for youth in the Las Vegas Valley has taught me as much as it has taught the students. Here is what actually works when introducing young people to technology.",
+    excerpt: "What actually works when introducing young people to programming, from the first hour to the room setup.",
     coverImage: "/images/blog/teaching-youth-to-code.jpg",
     coverCredit: {
       author: "expertinfantry",
@@ -53974,11 +53940,11 @@ Technical education changes life trajectories. A student who discovers they are 
 
 The Las Vegas Valley has a lot of students who would thrive in technical careers but who have not yet encountered the right context or the right encouragement. The coding camps try to close that gap.
 
-## What I have learned about teaching
+## What works in teaching
 
-**The first hour is everything.** If a student does not have a successful experience in the first hour, they disengage. The first project has to work, has to be interesting, and has to feel achievable. I design every camp to put something working in front of students within the first 30 minutes.
+**The first hour is everything.** If a student does not have a successful experience in the first hour, they disengage. The first project has to work, has to be interesting, and has to feel achievable. Design every session to put something working in front of students within the first 30 minutes.
 
-**Projects over lectures.** I have tried pure instruction and I have tried project-based learning. There is no comparison. Students who are building something retain concepts dramatically better than students who are being told about those concepts.
+**Projects over lectures.** Project-based learning beats pure instruction. Students who are building something retain concepts dramatically better than students who are being told about those concepts.
 
 **The right level of difficulty.** Too easy and it is boring. Too hard and it is discouraging. The sweet spot is something that requires real thinking but is achievable in the session. Finding that balance for a room with varied experience levels is the hardest part of teaching.
 
@@ -54017,7 +53983,7 @@ Correct output is a window that opens and a small turtle drawing a square, one s
 
 Then ask one question: change it to draw a triangle. Most students change the 4 to a 3 and get an open shape with a wrong angle, which is exactly the productive failure you want. The rule they discover is that the turn is 360 divided by the number of sides. Nobody who works that out themselves forgets it, and nobody who is told it remembers it past lunch.
 
-For a group that has seen loops before, I move to something with a security hook, because that is the door most of these students eventually walk through:
+For a group that has seen loops before, move to something with a security hook, because security is the door many students eventually walk through:
 
 \`\`\`python
 def shift(text, key):
@@ -54047,7 +54013,7 @@ Then the real exercise: break it without the key. There are only 25 possibilitie
 
 The skill that separates students who keep going from students who quit is not syntax. It is what they do in the ten seconds after red text appears. Most beginners read an error as a verdict on themselves rather than as information.
 
-So I teach the shape of a traceback explicitly, early, with a bug I introduce on purpose:
+So teach the shape of a traceback explicitly, early, with a bug introduced on purpose:
 
 \`\`\`
 Traceback (most recent call last):
@@ -54060,13 +54026,13 @@ TypeError: unsupported operand type(s) for +: 'int' and 'str'
 
 Read it bottom up. The last line says what went wrong: something tried to add a number and a piece of text. The line above it says where the failure happened. The lines above that say how the program got there. In this case the fix is at line 12, not line 6: the key was passed as \`"3"\` in quotes instead of \`3\`.
 
-Every student who learns to read that block stops needing me for a whole category of problem. That is the actual goal.
+Every student who learns to read that block stops needing help for a whole category of problem. That is the actual goal.
 
-## What students teach me
+## What teaching teaches you
 
 Teaching forces you to understand things more deeply. When a student asks why we use a for loop instead of copying code three times, you have to explain clearly and completely. If your explanation is confusing, it usually means your own understanding has a gap.
 
-I have refined my understanding of basic programming, logic, and systems concepts by having to explain them simply to people who have no context at all. That kind of clarity is useful far beyond the classroom.
+Explaining basic programming, logic, and systems concepts simply to people who have no context at all refines your own understanding. That kind of clarity is useful far beyond the classroom.
 
 The questions that expose gaps are almost never the advanced ones. They are things like why counting starts at zero, or why the computer cares about the difference between \`=\` and \`==\`, or what a variable actually is if it is not a box. Answering those honestly, without hand waving, is harder than it looks and it improves how you write code.
 
@@ -54086,7 +54052,7 @@ The questions that expose gaps are almost never the advanced ones. They are thin
 
 ## Looking forward
 
-I want to expand what we cover in the camps beyond basic coding. Networking fundamentals, cybersecurity basics, and systems thinking are all approachable at a high school level and are genuinely valuable career skills. The foundation we build early shapes what people pursue later.
+Coding camps can reach beyond basic coding. Networking fundamentals, cybersecurity basics, and systems thinking are all approachable at a high school level and are genuinely valuable career skills. The foundation built early shapes what people pursue later.
 
 The bridge is already there in the material. The Caesar cipher exercise is a cryptography lesson wearing a loop exercise as a disguise. A session on how a web page reaches a browser is a networking lesson. Students do not need the vocabulary first; they need something on the screen that behaves in a way they can poke at, and the vocabulary attaches itself afterwards.
 
@@ -54272,9 +54238,9 @@ closed. \`DNSOverTLS=yes\` is strict, \`opportunistic\` is the other one. If you
 choose strict, know that a broken resolver now means no name resolution at
 all, and put that in the runbook.
 
-## What I run
+## A workable setup
 
-Internal resolver on the wired network with the internal zones and full query
+An internal resolver on the wired network with the internal zones and full query
 logging, DoT enabled on it, upstream forwarding over DoT to two providers,
 the canary zone answered NXDOMAIN, browser policy pushed on the managed
 laptops, port 53 redirected and 853 rejected for everything else. Guest
@@ -54282,7 +54248,7 @@ devices get the same resolver and no internal zones.
 
 The unmanaged devices still win sometimes:
 this is not a control you enforce, it is a default you make good enough that
-nothing has a reason to route around it. What changed for me was diagnosis
+nothing has a reason to route around it. What improves is diagnosis
 time. Once "dig works, the browser does not" is a shape you recognize, it is a
 ninety second call instead of an evening spent restarting a DNS server that
 was answering correctly the entire time.
@@ -55403,23 +55369,23 @@ everything except the only thing that mattered ever since.
 There is exactly one way to find that, and it is to do a restore and look at
 what came back.
 
-## What I actually do about it
+## What to do about it
 
 Not a lot of it is clever.
 
-I keep one copy nothing with a live credential can delete, because that is
-the only property that survives the failure mode I am most worried about.
+Keep one copy that nothing with a live credential can delete, because that is
+the only property that survives the failure mode that matters most.
 
-I write down what the recovery time actually is, with the retrieval and the
-rebuild in it, and I make somebody who is not in infrastructure read the
+Write down what the recovery time actually is, with the retrieval and the
+rebuild in it, and make somebody who is not in infrastructure read the
 number. "Two days" starts a conversation that "we have backups" does not.
 
-I restore something on a schedule. Not a test restore into a lab that proves
+Restore something on a schedule. Not a test restore into a lab that proves
 the tape reads. An actual restore of an actual thing, to somewhere real,
 which is how you find out that the runbook references a hostname that was
 decommissioned and the credential in it expired.
 
-And I check what is in the backup, not just that the job went green. Once a
+And check what is in the backup, not just that the job went green. Once a
 quarter, look at the file list. It takes ten minutes and it is the only
 thing that finds an exclusion.
 

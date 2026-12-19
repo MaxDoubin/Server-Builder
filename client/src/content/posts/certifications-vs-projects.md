@@ -1,7 +1,7 @@
 
 ## The question
 
-Every few weeks another student asks me some version of this. Should I grind a certification, or should I build a lab and put projects on my resume?
+A common question: should I grind a certification, or should I build a lab and put projects on my resume?
 
 The framing is wrong, because they teach genuinely different skills and neither substitutes for the other. Here is what each one actually gave me.
 
@@ -65,9 +65,9 @@ One rule keeps the loop honest: I do not start a new certification while a proje
 
 ## Teaching and writing are the accelerators
 
-Running the Cyber Club and teaching youth coding camps has taught me more per hour than anything else on this list.
+Teaching is one of the most effective ways to learn per hour spent.
 
-Explaining subnetting to someone who has never seen it forces you to discover which parts you understood and which parts you had memorized. Every gap in your model becomes visible the instant a beginner asks the obvious question you had never thought to ask. I have rebuilt my understanding of several fundamentals purely because a middle schooler asked why.
+Explaining subnetting to someone who has never seen it forces you to discover which parts you understood and which parts you had memorized. Every gap in your model becomes visible the instant a beginner asks the obvious question you had never thought to ask.
 
 You do not need a club. Write a post, answer a question in a forum, walk a friend through something. The mechanism is the same.
 

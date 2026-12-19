@@ -129,7 +129,7 @@ If a disk had returned bad data that the checksum caught, the `CKSUM` column for
 
 ## My approach
 
-On my Mac Pro, I use APFS for the boot volume and local workspace because it is the native macOS filesystem and works seamlessly with Apple's tools. For any data that needs integrity guarantees or redundancy, I store it on ZFS pools running on my Dell servers.
+On a Mac Pro, use APFS for the boot volume and local workspace because it is the native macOS filesystem and works seamlessly with Apple's tools. For any data that needs integrity guarantees or redundancy, store it on a checksummed, redundant filesystem such as ZFS on a separate server.
 
 Concretely, the Mac writes active project files locally on APFS for speed, and a scheduled `rsync` pushes finished work to a ZFS dataset over the network. The ZFS side is the copy with checksums, snapshots on a retention schedule, and a monthly scrub. If the Mac's SSD silently rots a block, the version that matters is elsewhere and verifiable.
 

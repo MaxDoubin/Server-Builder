@@ -9,13 +9,13 @@ One thing to fix in your head before anything else: RAID gives you availability,
 
 ## RAID 0: speed, no safety
 
-RAID 0 stripes data across all drives with no redundancy. You get the combined capacity and performance of all drives, but if any single drive fails, all data is lost. I use RAID 0 for temporary scratch space where speed matters and the data is expendable.
+RAID 0 stripes data across all drives with no redundancy. You get the combined capacity and performance of all drives, but if any single drive fails, all data is lost. RAID 0 suits temporary scratch space where speed matters and the data is expendable.
 
 Worth internalizing how the risk scales: RAID 0 is less reliable than a single drive, and it gets worse with every drive you add, because the array dies if any member dies. Four drives in RAID 0 have roughly four times the annual failure probability of one drive.
 
 ## RAID 1: simple mirror
 
-RAID 1 mirrors data across two drives. You get the capacity of one drive with the read performance of two. If either drive fails, the other has a complete copy. I use RAID 1 for boot drives on my servers because simplicity and reliability matter more than capacity.
+RAID 1 mirrors data across two drives. You get the capacity of one drive with the read performance of two. If either drive fails, the other has a complete copy. RAID 1 suits boot drives because simplicity and reliability matter more than capacity.
 
 Reads can be served from either member, so read throughput scales. Writes go to both members and complete when the slower one finishes, so write throughput is roughly that of a single drive. Recovery is the fastest of any level because it is a straight copy with no parity to compute.
 
@@ -39,7 +39,7 @@ Here is the argument for RAID 6 stated properly, because the numbers are checkab
 
 RAID 10 combines mirroring and striping. Pairs of drives are mirrored, and the mirrors are striped together. You get excellent read and write performance with the ability to survive at least one drive failure per mirror pair. The downside is that you lose 50% of your total capacity.
 
-I use RAID 10 for VM storage where I/O performance is the priority. Random read and write performance on RAID 10 is significantly better than RAID 5 or 6.
+RAID 10 suits VM storage where I/O performance is the priority. Random read and write performance on RAID 10 is significantly better than RAID 5 or 6.
 
 Note the "at least" carefully. A RAID 10 across six drives can survive three failures if they land in three different mirror pairs, or die from two failures if both hit the same pair. It is not a guaranteed two drive tolerance, it is luck weighted in your favor. The upside is that rebuilds only read one drive, the surviving partner, so they are fast and they do not stress the whole array.
 
@@ -103,7 +103,7 @@ The one thing a hardware controller still brings is a battery or supercapacitor 
 
 The lock-in is real. Array metadata is written in the controller's own format, so recovering the array generally means finding another controller from the same family. With mdadm or ZFS, any machine that can see the drives can import the array.
 
-I use ZFS RAIDZ2 (which is conceptually similar to RAID 6) for my bulk storage and hardware RAID 1 for boot drives.
+A common combination is ZFS RAIDZ2 (which is conceptually similar to RAID 6) for bulk storage and hardware RAID 1 for boot drives.
 
 ## What breaks
 

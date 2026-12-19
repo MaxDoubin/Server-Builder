@@ -51,7 +51,7 @@ Endurance is quoted as drive writes per day over a warranty period, usually five
 
 Form factor matters too. M.2 was designed for laptops. It has no hot-swap story, limited surface area for heat, and in a hot server chassis it will thermally throttle. U.2 and the EDSFF formats are the server answer: front loading, hot swappable, and built to be cooled by chassis airflow.
 
-In my lab, I run NVMe for VM storage pools and SATA SSDs for secondary storage. The performance difference is obvious in daily use, and the cost difference has narrowed enough that NVMe is the right choice for anything performance-sensitive.
+A sensible split is NVMe for VM storage pools and SATA SSDs for secondary storage. The performance difference is obvious in daily use, and the cost difference has narrowed enough that NVMe is the right choice for anything performance-sensitive.
 
 ## A worked example: measure it yourself
 

@@ -7,7 +7,7 @@ The honest counterpoint: you are also signing up to maintain it. A turnkey syste
 
 ## The Stack
 
-My monitoring stack uses four main components:
+A typical monitoring stack uses four main components:
 
 **SNMP polling with Prometheus SNMP Exporter:** Collects interface statistics, CPU and memory utilization, and other metrics from network devices via SNMP. SNMP itself lives on UDP 161 for polling and UDP 162 for traps, and the exporter sits between Prometheus and the device, translating an HTTP scrape into an SNMP walk.
 

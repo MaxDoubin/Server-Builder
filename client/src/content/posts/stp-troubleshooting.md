@@ -7,9 +7,9 @@ The network is down, every link light on every switch is blinking in perfect uni
 
 ## The broadcast storm
 
-The worst STP failure I experienced in my lab was a broadcast storm caused by a misconfigured port. I had a port set as a trunk that should have been an access port. When I connected a second cable between two switches (creating a physical loop), STP should have blocked one path. Instead, the misconfigured port did not participate in STP correctly, and the loop formed.
+One of the worst STP failures is a broadcast storm caused by a misconfigured port, for example a port set as a trunk that should have been an access port. When a second cable is connected between two switches (creating a physical loop), STP should block one path. Instead, the misconfigured port does not participate in STP correctly, and the loop forms.
 
-The result was immediate. Every device on the VLAN became unreachable. CPU utilization on the switches spiked to 100%. The switches were spending all their resources forwarding broadcast frames in an infinite loop.
+The result is immediate. Every device on the VLAN becomes unreachable. CPU utilization on the switches spikes to 100%. The switches spend all their resources forwarding broadcast frames in an infinite loop.
 
 ## Recognizing the symptoms
 
@@ -44,13 +44,13 @@ The network should recover within seconds of the loop being broken. If the conso
 
 ## Diagnosis
 
-The first thing I checked was `show spanning-tree`:
+The first thing to check is `show spanning-tree`:
 
 ```
 LabSwitch# show spanning-tree vlan 20
 ```
 
-This showed me the root bridge, the port roles (root, designated, alternate, blocked), and the port states. The problem was immediately visible: the misconfigured port was not in a blocking state when it should have been.
+This shows the root bridge, the port roles (root, designated, alternate, blocked), and the port states. The problem is visible right away: the misconfigured port is not in a blocking state when it should be.
 
 Here is what a healthy output looks like, so you know what you are comparing against:
 
@@ -105,7 +105,7 @@ Capture from a mirrored port or a host attached to the affected VLAN, not from t
 
 ## Root bridge election
 
-Every STP instance has a root bridge. The root bridge is the switch with the lowest bridge ID, which is a combination of priority and MAC address. In my lab, I set the priority on my core switch to ensure it is always the root bridge:
+Every STP instance has a root bridge. The root bridge is the switch with the lowest bridge ID, which is a combination of priority and MAC address. Set the priority on the core switch to ensure it is always the root bridge:
 
 ```
 LabSwitch(config)# spanning-tree vlan 20 priority 4096

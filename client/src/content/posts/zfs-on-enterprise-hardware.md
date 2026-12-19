@@ -17,7 +17,7 @@ Second, a block's checksum lives in the parent block pointer rather than beside 
 
 Running ZFS on Dell hardware requires some decisions. The PERC RAID controller that comes standard with most PowerEdge servers wants to manage the drives itself. For ZFS, you want the OS to see the raw drives. That means either flashing the PERC to IT mode (so it acts as a simple HBA) or using a separate HBA card.
 
-I went with flashing the PERC H330 to IT mode on one of my R740s. The process involves downloading the firmware from Broadcom, booting into the UEFI shell, and running the flash utility. It is straightforward if you follow the steps carefully, but it is permanent (or at least annoying to reverse), so make sure you want ZFS before committing.
+One option is flashing the PERC H330 to IT mode. The process involves downloading the firmware from Broadcom, booting into the UEFI shell, and running the flash utility. It is straightforward if you follow the steps carefully, but it is permanent (or at least annoying to reverse), so make sure you want ZFS before committing.
 
 Two alternatives are worth knowing before you pick up a flash utility. Several PERC models expose a non-RAID or HBA mode in the controller setup screen, which passes drives through without reflashing anything, and Dell sells the HBA330, a plain host bus adapter with no RAID personality at all. Either is less risk than a firmware crossflash.
 
@@ -25,9 +25,9 @@ What you must not do is the workaround people reach for first: creating a single
 
 ## Pool layout
 
-My main ZFS pool is a RAIDZ2 configuration across 8 drives. RAIDZ2 gives me double parity, meaning I can lose any two drives simultaneously without data loss. For a homelab, that is a good balance between capacity and safety.
+A common ZFS pool layout is RAIDZ2 across 8 drives. RAIDZ2 gives double parity, meaning you can lose any two drives simultaneously without data loss. For a homelab, that is a good balance between capacity and safety.
 
-I also run a separate pool of mirrored SSDs for VM storage. Mirrors give the best random I/O performance, which is what VMs need most.
+A separate pool of mirrored SSDs works well for VM storage. Mirrors give the best random I/O performance, which is what VMs need most.
 
 ```bash
 zpool create tank raidz2 /dev/sda /dev/sdb /dev/sdc /dev/sdd /dev/sde /dev/sdf /dev/sdg /dev/sdh
@@ -96,13 +96,13 @@ And configure the event daemon so a failing disk emails you instead of sitting q
 
 ## Compression and snapshots
 
-I enable LZ4 compression on all datasets by default. LZ4 is fast enough that it actually improves performance in many cases because you are writing less data to disk. The compression ratios vary by workload, but I typically see 1.3x to 1.8x on general data.
+Enable LZ4 compression on all datasets by default. LZ4 is fast enough that it actually improves performance in many cases because you are writing less data to disk. The compression ratios vary by workload.
 
 LZ4 also has an early abort: it gives up quickly on incompressible data, so already compressed files like video and archives cost almost nothing to attempt. That is why leaving it on globally is right rather than something to tune per dataset. For cold, bulky, compressible data with CPU to spare, `zstd` compresses harder at higher cost.
 
 `recordsize` is the tuning knob that actually moves numbers. The default is 128K, and it is a maximum rather than a fixed size, so small files do not waste a whole record. Databases that read and write in fixed pages are the exception: matching recordsize to the page size avoids reading 128K to service an 8K or 16K request. Changing it only affects newly written data, so set it before you load the data in.
 
-Snapshots are the other game changer. I take automated snapshots every hour and keep daily snapshots for 30 days. Rolling back a VM or recovering a deleted file takes seconds instead of hours.
+Snapshots are the other game changer. Take automated snapshots every hour and keep daily snapshots for 30 days. Rolling back a VM or recovering a deleted file takes seconds instead of hours.
 
 Snapshots are nearly free at creation, because copy-on-write means a snapshot is just a reference to blocks that already exist, and they cost space only as live data diverges from them. Two consequences: deleting a large file frees nothing while a snapshot still references its blocks, and a snapshot is not a backup, because it dies with the pool. Use `zfs send` to get a copy onto other hardware.
 

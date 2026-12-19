@@ -69,7 +69,7 @@ WPA3 is the other line. It replaces the WPA2 four-way handshake with SAE, which 
 
 Ubiquiti UniFi occupies an interesting position: professional hardware and management at prices between consumer and full enterprise. For a homelab or small office, UniFi provides most of the enterprise capabilities without the enterprise price tag.
 
-I run UniFi in my lab. The controller software manages all APs from a single interface, provides detailed statistics, and handles automatic firmware updates.
+The UniFi controller software manages all APs from a single interface, provides detailed statistics, and handles automatic firmware updates.
 
 Worth knowing about controller-based systems generally: the controller is a management plane, not a data plane. UniFi APs keep forwarding traffic and authenticating clients when the controller is offline. You lose configuration changes, statistics, and the guest portal. People assume a dead controller means a dead network, and here it does not.
 

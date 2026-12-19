@@ -71,9 +71,9 @@ There is a fourth trap that catches homelabs specifically: not all equipment bre
 
 ## In a Homelab
 
-I only have one rack, so traditional aisle containment does not apply. But the principle still matters. I make sure all my servers face the same direction, with intakes pulling air from the front of the rack and exhausting out the back. The back of the rack faces a wall with adequate clearance for hot air to dissipate.
+With a single rack, traditional aisle containment does not apply, but the principle still matters. Make sure all servers face the same direction, with intakes pulling air from the front of the rack and exhausting out the back, and leave adequate clearance behind the rack for hot air to dissipate.
 
-I also added a small exhaust fan at the top rear of the rack to pull hot air up and out. Combined with blanking panels to fill empty rack space (preventing hot air from recirculating through gaps), this keeps my equipment running at comfortable temperatures even in a closet.
+A small exhaust fan at the top rear of the rack can pull hot air up and out. Combined with blanking panels to fill empty rack space (preventing hot air from recirculating through gaps), this helps keep equipment running at comfortable temperatures even in a closet.
 
 Two details make more difference than anything else at this scale. The first is that the rack needs somewhere for the heat to go: a closed closet reaches equilibrium with the room, and if the door stays shut the equilibrium is above the equipment's rating. Ventilation into a larger space is not optional.
 

@@ -1,11 +1,11 @@
 
 ## The objection, and why it is wrong
 
-Writing an incident report when nobody else will read it feels like paperwork for its own sake. I know what broke. I fixed it. Why write it down?
+Writing an incident report when nobody else will read it feels like paperwork for its own sake. You know what broke. You fixed it. Why write it down?
 
-Because I do not know what broke, I know what I concluded at two in the morning while I was tired and wanted it to be over. Those are different things, and the distance between them is where the next outage lives.
+Because you do not know what broke, you know what you concluded at two in the morning while you were tired and wanted it to be over. Those are different things, and the distance between them is where the next outage lives.
 
-The second reason is memory. Six months from now the same symptom appears and I will half remember something similar. Half remembering is worse than not remembering, because it sends me down the path that worked last time on a problem that only looks the same. A written record turns half memory into a lookup.
+The second reason is memory. Six months from now the same symptom appears and you will half remember something similar. Half remembering is worse than not remembering, because it sends you down the path that worked last time on a problem that only looks the same. A written record turns half memory into a lookup.
 
 The third reason is that writing forces sequencing. Reconstructing a timeline in order surfaces gaps you did not notice while you were inside it: the twenty minutes you spent on the wrong subsystem, the alert that fired before you noticed, the fix you applied without knowing why it worked.
 
@@ -19,69 +19,67 @@ When you are the only operator, blaming yourself is easy and comfortable, and it
 
 ## The timeline is the artifact
 
-Everything else in a postmortem is opinion. The timeline is evidence, and I write it first, from logs and command history rather than from memory.
+Everything else in a postmortem is opinion. The timeline is evidence, and you write it first, from logs and command history rather than from memory.
 
 ```bash
-# Reconstruct what I actually ran, with timestamps
+# Reconstruct what you actually ran, with timestamps
 HISTTIMEFORMAT="%F %T " history | tail -100
 
 # What the machine thought was happening
-journalctl --since "2026-07-11 21:00" --until "2026-07-12 01:00" -p warning
+journalctl --since "<incident start>" --until "<incident end>" -p warning
 
 # When did monitoring first know
 # (pull the alert firing time from your alerting system, not your memory)
 ```
 
-Two columns: what the system did, and what I did. Absolute timestamps, not relative. Include the boring rows, especially the gaps, because a forty minute gap between the first alert and the first human action is itself a finding about how alerts reach you.
+Two columns: what the system did, and what you did. Absolute timestamps, not relative. Include the boring rows, especially the gaps, because a forty minute gap between the first alert and the first human action is itself a finding about how alerts reach you.
 
 Mark three moments explicitly: when it started, when someone knew, and when it was resolved. Time to detection and time to recovery are the two numbers worth tracking across incidents, and they point at different fixes. Slow detection is a monitoring problem. Slow recovery is a runbook or tooling problem.
 
-## The template I use
+## A template
 
 ```text
-## INC-2026-07-11: Lab DNS resolution failed for 3h12m
+## INC-<date>: <Service> <failed or degraded> for <duration>
 
-**Impact.** Internal name resolution failed for all lab hosts from 21:14
-to 00:26. Anything with a hardcoded IP kept working. No data loss.
-Detection: 47 minutes after onset, by me noticing, not by an alert.
+**Impact.** Who or what was affected, from when to when, and what kept
+working. Data loss, if any.
+Detection: how long after onset, and by what (an alert, or a person
+noticing).
 
 ### Timeline
-| Time  | System | Me |
-| ----- | ------ | -- |
-| 21:14 | Resolver container exits, restart loop begins | |
-| 21:14 | No alert fires | |
-| 22:01 | | Notice a name failing to resolve, start looking |
-| 22:20 | | Restart the container, it exits again |
-| 23:05 | | Find the config parse error in the logs |
-| 00:26 | Resolution restored | Revert the config change |
+| Time   | System | You |
+| ------ | ------ | --- |
+| <time> | What the system did | |
+| <time> | | What you noticed or did |
+| <time> | | What you tried next |
+| <time> | Service restored | The fix you applied |
 
 ### What happened
-A zone file edit introduced a syntax error. The service validated
-config only at startup, so the error was not caught at write time.
-It crash looped, and nothing was watching for that.
+The trigger, the mechanism, and why nothing caught it sooner.
 
 ### Contributing factors
-- No pre-commit validation on zone files.
-- No alert on container restart count.
-- Only one resolver, so a single failure was total.
-- The change was made without a rollback plan, at night.
+- Missing validation or review before the change.
+- Missing alerting on the failure mode.
+- Single points of failure.
+- Change made without a rollback plan.
 
-### What I am changing
+### What to change
 | Action | Type | By |
 | ------ | ---- | -- |
-| Add zone syntax check to the deploy script | prevent | 2026-07-14 |
-| Alert on restart count above 3 in 10 minutes | detect | 2026-07-14 |
-| Stand up a second resolver, different host | mitigate | 2026-07-27 |
+| A small, specific action | prevent | <date> |
+| A small, specific action | detect | <date> |
+| A small, specific action | mitigate | <date> |
 
 ### What went right
-Reverting was clean because the config was in version control.
+What worked, such as a clean revert because the config was in version
+control.
 ```
 
 The "what went right" section is not decoration. If you only ever record failures, you stop noticing which of your habits are load bearing, and eventually you drop one.
 
 ## Action items are where postmortems die
 
-Almost every postmortem I have read, mine included, ends with a list of ambitious improvements that never happen. The pattern is predictable: the items are too large, they have no date, and there is no mechanism to revisit them.
+Almost every postmortem ends with a list of ambitious improvements that never happen. The pattern is predictable: the items are too large, they have no date, and there is no mechanism to revisit them.
 
 Three rules fix most of it.
 

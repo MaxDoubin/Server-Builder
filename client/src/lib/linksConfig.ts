@@ -37,7 +37,7 @@ export const LINK_GROUPS: ResourceGroup[] = [
       {
         name: "Cloudflare Learning Center",
         url: "https://www.cloudflare.com/learning/",
-        why: "Plain, accurate explanations of DNS, TLS, BGP, DDoS, and the rest of the internet's plumbing. When someone asks me what a protocol does, this is usually where I send them first.",
+        why: "Plain, accurate explanations of DNS, TLS, BGP, DDoS, and the rest of the internet's plumbing.",
         access: "Free",
       },
       {

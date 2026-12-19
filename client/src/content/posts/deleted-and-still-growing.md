@@ -199,10 +199,9 @@ lseek(2)." Truncate to zero and the next write goes to zero.
 
 Without it, the offset stays where it was. The file was 12 GB, it is now empty,
 and the next write lands at byte 12,884,901,888. The kernel fills the gap with a
-hole, so `ls -l` reports 12 GB again and `du` reports a few kilobytes. The first
-time I did this by hand I spent ten minutes convinced the truncate had failed,
-because `ls -l` was back where it started. It had not: `df` stayed down and I
-was reading apparent size. It matters later though: `cp` defaults to
+hole, so `ls -l` reports 12 GB again and `du` reports a few kilobytes. It is easy
+to think the truncate failed, because `ls -l` is back where it started. It has
+not: `df` stays down, and `ls -l` is only showing apparent size. It matters later though: `cp` defaults to
 `--sparse=auto` and keeps the hole, but `cat`, `tar` and most log shippers will
 reconstitute those twelve gigabytes of null bytes somewhere else.
 

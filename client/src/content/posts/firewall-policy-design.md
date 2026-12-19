@@ -11,14 +11,14 @@ The other half of least privilege is what "nothing more" means at the field leve
 
 ## My Methodology
 
-Before writing any policies, I map out every traffic flow I need to support:
+Before writing any policies, map out every traffic flow you need to support:
 
 1. What source zone needs to reach what destination zone?
 2. What protocol and port does the traffic use?
 3. Is the traffic bidirectional or one-way?
 4. Does it need deep packet inspection?
 
-I document each flow in a table, then translate each row into a firewall policy.
+Document each flow in a table, then translate each row into a firewall policy.
 
 A fifth question earns its place after you have been burned once: is this a long-lived connection that will sit idle? That determines whether the flow needs session timeout handling, which is covered below.
 
@@ -36,7 +36,7 @@ Object naming pays for itself here. `SRV-FILE01` and `SVC-SMB` read the same way
 
 I organize my firewall policies by zone. Each VLAN maps to a zone, and policies control traffic between zones. This is cleaner than per-interface policies because it abstracts the physical topology.
 
-Example zones in my FortiGate:
+Example zones on a FortiGate:
 - Management
 - Servers
 - Users
@@ -88,7 +88,7 @@ A firewall policy is also just a decision about a 5-tuple. It cannot distinguish
 
 ## Regular Review
 
-Firewall policies are not set-and-forget. I review my policies monthly to remove stale rules, tighten overly broad rules, and verify that the policy set matches the current network design. This discipline prevents policy bloat, where rules accumulate over time and nobody knows what half of them do.
+Firewall policies are not set-and-forget. Review them monthly to remove stale rules, tighten overly broad rules, and verify that the policy set matches the current network design. This discipline prevents policy bloat, where rules accumulate over time and nobody knows what half of them do.
 
 Hit counters are the evidence that makes review possible rather than theoretical. A policy with zero matching sessions across a full cycle is a removal candidate. The trap is that a full cycle is longer than a month. Quarterly reporting jobs, annual certificate renewals, and the disaster recovery test somebody runs once a year all look like dead rules until you delete them.
 

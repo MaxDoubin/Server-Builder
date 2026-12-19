@@ -1,7 +1,7 @@
 
 ## The Two Contenders
 
-VMware ESXi has been the gold standard for enterprise virtualization for years. Proxmox VE is the open-source alternative that has been gaining traction, especially in the homelab community. I have run both extensively, and the choice between them depends on what you are optimizing for.
+VMware ESXi has been the gold standard for enterprise virtualization for years. Proxmox VE is the open-source alternative that has been gaining traction, especially in the homelab community. The choice between them depends on what you are optimizing for.
 
 ## What each one actually is
 
@@ -80,11 +80,11 @@ pvesh get /nodes/$(hostname)/hardware/pci --pci-class-blacklist ""
 
 The grouping is a property of the motherboard's PCIe topology. A different slot sometimes lands the card in a cleaner group, but no amount of configuration changes it safely.
 
-## My Experience
+## Why People Switch
 
-I ran ESXi for a year before switching most of my lab to Proxmox. The switch was driven by three things: licensing costs, ZFS support, and the flexibility of having a full Linux system underneath.
+Many homelab users move from ESXi to Proxmox, usually for three reasons: licensing costs, ZFS support, and the flexibility of having a full Linux system underneath.
 
-Proxmox handles my workloads just as well as ESXi did. VM performance is effectively identical (both use hardware virtualization). Live migration works, and it does not strictly require shared storage: Proxmox can migrate a running guest along with its local disks, copying the disk in the background before the final cutover. Shared or replicated storage is still much faster and is what you want for anything you migrate often, but the local-disk path is genuinely useful for evacuating a host before maintenance. On VMware the equivalent, vMotion combined with Storage vMotion, needs vCenter and a paid license. Backups are straightforward with Proxmox Backup Server, which is another free tool from the same team.
+Proxmox handles typical homelab workloads just as well as ESXi. VM performance is effectively identical (both use hardware virtualization). Live migration works, and it does not strictly require shared storage: Proxmox can migrate a running guest along with its local disks, copying the disk in the background before the final cutover. Shared or replicated storage is still much faster and is what you want for anything you migrate often, but the local-disk path is genuinely useful for evacuating a host before maintenance. On VMware the equivalent, vMotion combined with Storage vMotion, needs vCenter and a paid license. Backups are straightforward with Proxmox Backup Server, which is another free tool from the same team.
 
 "Effectively identical" is not hand-waving. Both run guests on the CPU's virtualization extensions, with second level address translation handling memory in hardware, so the hypervisor is not in the path for ordinary instructions. They differ in paravirtualized drivers, virtio on KVM against VMXNET3 and PVSCSI on VMware, and both are good. Use them. A guest left on emulated e1000 or IDE is slow on either platform, and that misconfiguration is behind most benchmark posts claiming one destroys the other.
 

@@ -33,18 +33,18 @@ You only ever need the last non-255 octet, and there are only eight values it ca
 
 The trick that makes this fast is block size. Subtract that octet value from 256 and you get the spacing between consecutive subnets. For a /26, 256 minus 192 is 64, so the subnets are x.x.x.0, x.x.x.64, x.x.x.128, and x.x.x.192. For a /28, the block size is 16, so subnets start at 0, 16, 32, 48, and so on. Once you can produce block size in your head, you can name the network address, the first host, the last host, and the broadcast for any prefix without writing anything down.
 
-## My network layout
+## An example network layout
 
-I use 10.0.0.0/8 as my overall private address space, divided into /24 subnets for each VLAN:
+A convenient plan is to use 10.0.0.0/8 as the overall private address space, divided into /24 subnets for each VLAN:
 
-- 10.0.10.0/24 for management (254 usable addresses, way more than I need, but clean)
+- 10.0.10.0/24 for management (254 usable addresses, way more than needed, but clean)
 - 10.0.20.0/24 for servers
 - 10.0.30.0/24 for user devices
 - 10.0.40.0/24 for IoT
 - 10.0.50.0/24 for lab/testing
 - 10.0.99.0/24 for guests
 
-Using the third octet to match the VLAN ID makes the addressing scheme intuitive. If I see an IP starting with 10.0.40, I immediately know it is an IoT device.
+Using the third octet to match the VLAN ID makes the addressing scheme intuitive. If you see an IP starting with 10.0.40, you immediately know it is an IoT device.
 
 The one limit of that scheme, and it is worth knowing before you commit to it: VLAN IDs are 12 bits and run from 1 to 4094, while an octet only runs from 0 to 255. The mapping is clean right up until you want VLAN 300. If you think you will ever go past VLAN 255, encode the VLAN across the second and third octets instead, or accept that the mapping is a convention that stops at 255.
 
@@ -52,9 +52,9 @@ The one limit of that scheme, and it is worth knowing before you commit to it: V
 
 ## VLSM in practice
 
-Variable Length Subnet Masking (VLSM) lets you use different subnet sizes within the same network. My management VLAN only has about 15 devices, so a /24 is wasteful. I could use a /28 (14 usable) and conserve address space.
+Variable Length Subnet Masking (VLSM) lets you use different subnet sizes within the same network. A management VLAN with only about 15 devices makes a /24 wasteful. I could use a /28 (14 usable) and conserve address space.
 
-In practice, I keep everything at /24 because simplicity matters more than address conservation in a private network. If I were designing a public-facing network with limited IP space, VLSM would be essential.
+In practice, many private networks keep everything at /24 because simplicity matters more than address conservation. In a public-facing network with limited IP space, VLSM is essential.
 
 The other reason to keep uniform /24s in a lab is that a subnet is very hard to grow after the fact. Widening 10.0.10.0/28 to a /27 means every host, every DHCP scope, and every firewall rule that referenced the old mask has to change at the same time, and the ones you miss fail in ways that only show up for some pairs of hosts. Allocating generously up front costs nothing when the addresses are free.
 

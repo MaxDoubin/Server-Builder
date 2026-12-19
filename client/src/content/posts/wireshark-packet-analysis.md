@@ -70,7 +70,7 @@ Before filtering anything, two windows tell you what is in the file.
 
 In NCL competitions, Wireshark challenges typically give you a capture file and ask you to extract specific information. Common tasks include identifying what credentials were transmitted in plaintext, finding DNS queries to suspicious domains, and reconstructing file transfers.
 
-The key to speed in competitions is knowing your filters cold. If you have to look up filter syntax during a timed challenge, you are losing minutes. I practice by generating my own captures in the lab and querying them until the syntax is automatic.
+The key to speed in competitions is knowing your filters cold. If you have to look up filter syntax during a timed challenge, you are losing minutes. Practice by generating your own captures in a lab and querying them until the syntax is automatic.
 
 Here is that plaintext-credentials task done from the command line, which is faster than the GUI once you know the field names. FTP sends its login in the clear, and the commands are named fields:
 
@@ -126,7 +126,7 @@ Coloring rules live in a file called `colorfilters` inside your Wireshark profil
 
 ## Export and scripting
 
-For large-scale analysis, I use tshark (Wireshark's command-line counterpart) to extract specific fields into CSV format, then process the data with Python. This is much faster than scrolling through millions of packets in the GUI.
+For large-scale analysis, Use tshark (Wireshark's command-line counterpart) to extract specific fields into CSV format, then process the data with Python. This is much faster than scrolling through millions of packets in the GUI.
 
 ```bash
 tshark -r capture.pcap -T fields -e frame.time -e ip.src -e ip.dst -e tcp.dstport -Y "tcp.flags.syn==1 && tcp.flags.ack==0" > connections.csv

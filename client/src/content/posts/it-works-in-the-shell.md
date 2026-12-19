@@ -164,7 +164,7 @@ and run-parts(8) is explicit about which files it will touch:
 
 A period is not on that list. `/etc/cron.daily/snapshot` runs. `/etc/cron.daily/snapshot.sh` does not, and neither does `snapshot.bak` or `snapshot~`. Nothing is logged, because "silently ignored" is the documented behavior and not a bug.
 
-I lost a week of a rotation job to this. What would have told me in one second:
+What tells you in one second:
 
 ```
 $ run-parts --test /etc/cron.daily

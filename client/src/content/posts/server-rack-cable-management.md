@@ -11,11 +11,11 @@ You never get an alert that says "cables are blocking airflow." You get higher f
 
 The related habit is blanking panels. Every empty U in a populated rack is a hole through which hot rear air flows straight back to the front intakes. Blanking panels cost a few dollars each and are the cheapest cooling improvement available to anyone.
 
-## My Approach
+## Labeling and Routing
 
-Every cable in my rack serves a documented purpose. I label both ends of every cable with a label maker, using a consistent naming scheme. The label includes the source device, port, destination device, and port. It takes a few extra minutes during installation, and it saves hours during troubleshooting.
+Every cable in a rack should serve a documented purpose. Label both ends of every cable, using a consistent naming scheme. The label should include the source device, port, destination device, and port. It takes a few extra minutes during installation, and it saves hours during troubleshooting.
 
-I route power cables on one side of the rack and data cables on the other. This keeps things organized and reduces electromagnetic interference, though at these distances EMI is rarely a real problem.
+Route power cables on one side of the rack and data cables on the other. This keeps things organized and reduces electromagnetic interference, though at these distances EMI is rarely a real problem.
 
 That hedge is worth expanding, because the usual justification for the split is mostly wrong. Twisted pair rejects common mode noise by construction, so at rack distances a power cord running parallel to a patch cable is not a realistic cause of Ethernet errors. The real reasons are practical: tracing is faster, and you never want to be shifting live power cords to reach a network cable.
 
@@ -27,7 +27,7 @@ The rack itself is standardized by EIA-310: the rails are 19 inches apart and on
 
 ## Velcro Over Zip Ties
 
-I use velcro straps exclusively, never zip ties. Zip ties seem convenient until you need to add or remove a cable. Then you are cutting zip ties, potentially nicking other cables in the process, and replacing them all. Velcro straps can be opened, adjusted, and resealed in seconds.
+Use velcro straps, not zip ties. Zip ties seem convenient until you need to add or remove a cable. Then you are cutting zip ties, potentially nicking other cables in the process, and replacing them all. Velcro straps can be opened, adjusted, and resealed in seconds.
 
 There is a second reason beyond convenience, and it is the one that actually damages things. Twisted pair works because the two conductors in a pair are twisted at a controlled rate, which gives the pair a consistent characteristic impedance and lets noise cancel. Crushing a bundle with an over-tightened zip tie deforms that geometry, and the result is increased return loss and near-end crosstalk. At gigabit that is usually invisible. At 10GBASE-T it is not. The classic version of this failure is a cable that worked perfectly for years and starts failing when you upgrade the link to 10 Gbps: the cable never changed, only the margin did. On fiber, over-tightening violates the minimum bend radius and attenuates the signal outright.
 
@@ -37,7 +37,7 @@ Two more physical limits are worth knowing. TIA-568 puts the minimum bend radius
 
 ## Patch Panels
 
-For Ethernet, I run all connections through a patch panel at the top of the rack. The servers connect to the rear of the patch panel with short cables, and the front of the patch panel connects to the switch with color-coded patch cables. This means I never need to reach behind a server to change a network connection.
+For Ethernet, run all connections through a patch panel at the top of the rack. The servers connect to the rear of the patch panel with short cables, and the front of the patch panel connects to the switch with color-coded patch cables. This means you never need to reach behind a server to change a network connection.
 
 The budget governing the layout is the 100 meter channel from TIA-568, and it is not 100 meters of any cable you like. It is 90 meters of permanent link, the fixed horizontal run terminated at both ends, plus 10 meters total of patch cords across both ends combined. Stranded patch cable has higher attenuation per meter than the solid-core cable used in permanent links, which is why the allowance is small. Inside one rack you are nowhere near the limit, but the moment a run leaves the room, count it.
 
@@ -51,7 +51,7 @@ Which leads to the tool most people own and misunderstand. A cheap continuity te
 
 ## Service Loops
 
-I leave a small service loop of excess cable at each connection point. This gives me enough slack to pull a server forward on its rails for maintenance without disconnecting anything. It also means I can reroute cables if I rearrange equipment.
+Leave a small service loop of excess cable at each connection point. This gives enough slack to pull a server forward on its rails for maintenance without disconnecting anything. It also makes it possible to reroute cables if I rearrange equipment.
 
 Size the loop to the rail travel, not by eye. A four-post rail kit pulls a server most of its own depth out of the rack, so roughly a meter of slack per cable is the working figure for a 2U chassis. Test it once with the server empty: extend the chassis to its stop and see what goes taut. Whatever pulls tight is the cable that will unplug itself the first time you do this for real, with the system running.
 
@@ -59,7 +59,7 @@ Cable management arms deserve an honest note. A CMA holds the slack neatly and l
 
 ## Power
 
-Power cables get their own vertical cable manager on the right side of the rack. Each PDU (Power Distribution Unit) is mounted vertically, and power cables run straight from the PDU to the server's power supply. I use C13/C14 cables cut to the right length rather than coiling excess cable.
+Power cables should get their own vertical cable manager on one side of the rack. Each PDU (Power Distribution Unit) is mounted vertically, and power cables run straight from the PDU to the server's power supply. Use C13/C14 cables of the right length rather than coiling excess cable.
 
 Those letters are not arbitrary. They come from IEC 60320, and the pairing is always inlet and connector: the C14 inlet sits on the equipment, the C13 connector on the cord. C19 and C20 are the larger version used by high-draw equipment and by most rack PDUs for their own feed. C13/C14 is rated 10 A at 250 V under IEC and 15 A under the North American UL variant; C19/C20 is 16 A IEC and 20 A UL. They are not interchangeable upward, and no adapter is the right answer to a cord that does not fit.
 

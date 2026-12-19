@@ -1,7 +1,7 @@
 
 ## Choosing a Rack
 
-Server racks are measured in "U" units, where 1U equals 1.75 inches of vertical space. Common sizes are 42U (full height), 24U (half height), and 12U (quarter height). I run a 42U rack because I knew I would grow into it, and having empty space is better than outgrowing a smaller rack.
+Server racks are measured in "U" units, where 1U equals 1.75 inches of vertical space. Common sizes are 42U (full height), 24U (half height), and 12U (quarter height). A 42U rack is a good choice if you expect to grow into it, since empty space is better than outgrowing a smaller rack.
 
 Important specifications: make sure it is a standard 19-inch wide rack with a depth of at least 36 inches (preferably 40+) to accommodate deep servers. Weight capacity matters too. A fully loaded R740 weighs about 60 pounds, and a rack full of them needs a frame rated for the load.
 
@@ -25,7 +25,7 @@ Then the floor. A fully loaded 42U rack can exceed 1,500 pounds over a footprint
 
 ## Layout Planning
 
-I planned my rack layout on paper before installing anything. The general rules:
+Plan the rack layout on paper before installing anything. The general rules:
 
 - **Heavy equipment goes at the bottom.** Servers and UPS units are the heaviest items and should be low for stability.
 - **Networking equipment goes at the top.** Switches, patch panels, and cable management sit at the top where cable runs are shortest.
@@ -38,20 +38,6 @@ The weight rule is about the center of gravity, and it is a safety rule rather t
 
 The blanking panel rule is not about organization at all. An open U in a populated rack is a short circuit for air: exhaust from the back is at lower pressure than the cold front, so hot air flows through the gap and straight back into the intake of whatever is above it. Blanking panels are cheap and they measurably drop intake temperatures. Fill every gap in front of running equipment, not just the ones that look untidy.
 
-## My Layout (Top to Bottom)
-
-- 1U: Patch panel
-- 1U: Mikrotik 10GbE switch
-- 1U: Cisco switch
-- 1U: Blank
-- 5U: Mac Pro (rack-mount)
-- 1U: Blank
-- 2U: Dell R740 #1
-- 2U: Dell R740 #2
-- 1U: Blank
-- 2U: UPS
-- Remaining: Empty (future expansion)
-
 ## Airflow decides the layout more than aesthetics do
 
 Rack equipment is overwhelmingly front to back: cold in the front, hot out the back. The whole discipline of rack layout follows from keeping those two air masses apart.
@@ -62,11 +48,11 @@ Switches are the awkward exception. Many of them blow side to side, and some blo
 
 ## Power Planning
 
-I calculated total power draw before installing anything. Each circuit in my house is rated for 15A at 120V, which is 1,800 watts. My rack draws about 1,300 watts under typical load, leaving headroom for peaks. If I add more equipment, I will need a dedicated circuit.
+Calculate total power draw before installing anything. A standard household circuit is rated for 15A at 120V, which is 1,800 watts. A rack drawing about 1,300 watts under typical load leaves some headroom for peaks. Adding more equipment may require a dedicated circuit.
 
-A branch circuit should be loaded to 80 percent of its rating for a continuous load, which is anything running three hours or more. A rack is the definition of a continuous load. So a 15A circuit is 1,440 usable watts, not 1,800, and my 1,300W typical draw is much closer to the limit than the raw number suggests.
+A branch circuit should be loaded to 80 percent of its rating for a continuous load, which is anything running three hours or more. A rack is the definition of a continuous load. So a 15A circuit is 1,440 usable watts, not 1,800, and a 1,300W typical draw is much closer to the limit than the raw number suggests.
 
-The other power failure mode is inrush. Servers with redundant supplies pull a large surge for the first fraction of a second at power-on. A rack that idles happily at 1,300 watts can trip its breaker the moment utility power returns after an outage and every machine tries to boot at once. The fix is staggered start: set a power-on delay in BIOS or iDRAC on each host, or use a switched PDU that sequences its outlets. I stagger mine 30 seconds apart, which costs nothing and removes the failure entirely.
+The other power failure mode is inrush. Servers with redundant supplies pull a large surge for the first fraction of a second at power-on. A rack that idles happily at 1,300 watts can trip its breaker the moment utility power returns after an outage and every machine tries to boot at once. The fix is staggered start: set a power-on delay in BIOS or iDRAC on each host, or use a switched PDU that sequences its outlets. Staggering starts 30 seconds apart costs nothing and removes the failure entirely.
 
 Know your connectors before you order anything. US wall outlets are NEMA 5-15R. Server power supplies use IEC 60320 C14 inlets and take C13 cords, and higher-draw equipment uses C20 inlets with C19 cords. The normal shape of a homelab power tree is one PDU with a 5-15P plug at the wall and a row of C13 outlets facing the servers. Counting the outlets you need, and their type, is the step people skip and then discover on install day.
 
@@ -78,7 +64,7 @@ For comparison, a ton of refrigeration is 3,516.85 watts, so that rack is roughl
 
 ## Cooling
 
-The rack is in a closet with forced-air ventilation. I added a vent fan at the top of the closet door to exhaust hot air into the room. A temperature sensor inside the rack triggers an alert if ambient temperature exceeds 85 degrees Fahrenheit.
+A rack in a closet needs forced-air ventilation. A vent fan at the top of the closet door can exhaust hot air into the room, and a temperature sensor inside the rack can trigger an alert if ambient temperature exceeds 85 degrees Fahrenheit.
 
 Measure at the intake, not in the middle of the rack, because intake temperature is what the equipment actually experiences and what the vendor's operating range refers to. A sensor dangling in the warm middle of a rack tells you something is hot without telling you whether anything is out of spec.
 

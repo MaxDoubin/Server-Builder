@@ -64,7 +64,7 @@ The rule that falls out: pin the toolkit and framework in your image, do not pin
 
 ## What to record so the next failure is boring
 
-I keep a tiny script that dumps the whole stack into one text blob and stores it with the deployment record. When a node misbehaves, comparing that blob against a working node finds the difference in seconds.
+Keep a tiny script that dumps the whole stack into one text blob and store it with the deployment record. When a node misbehaves, comparing that blob against a working node finds the difference in seconds.
 
 ```bash
 #!/usr/bin/env bash

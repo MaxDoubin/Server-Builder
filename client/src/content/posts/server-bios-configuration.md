@@ -9,7 +9,7 @@ The other reason to care is that several of these settings are invisible from in
 
 Dell servers offer system profiles that bundle related settings. The most important choice is between "Performance" and "Performance Per Watt (OS)." Performance mode runs CPUs at maximum frequency regardless of load. Performance Per Watt lets the OS manage frequency scaling, saving power during idle periods.
 
-For virtualization workloads, I use "Performance Per Watt (OS)" because my servers are not constantly under full load. The power savings are real, and the performance impact is minimal because the OS scales frequency up instantly when load increases.
+For virtualization workloads, "Performance Per Watt (OS)" is a sensible choice when servers are not constantly under full load. The power savings are real, and the performance impact is minimal because the OS scales frequency up instantly when load increases.
 
 There is a third option that trips people up: "Performance Per Watt (DAPC)," where DAPC stands for Dell Active Power Controller. In DAPC mode the firmware manages P-states itself and the operating system has no say. That is fine, but it means your `cpupower frequency-set` commands and your carefully chosen governor do nothing at all, silently. If you intend to tune frequency scaling from Linux using `intel_pstate` or `acpi-cpufreq`, you need the (OS) profile or a Custom profile with OS control enabled. Checking `cpupower frequency-info` after a profile change takes ten seconds and saves an afternoon.
 
@@ -19,7 +19,7 @@ One more thing surprises people about Performance mode: it does not give you the
 
 ## Memory Settings
 
-Memory interleaving should be enabled for maximum memory bandwidth. This spreads memory access across all channels evenly. I also enable ECC error logging so any memory errors are recorded in the system event log and trigger alerts through iDRAC.
+Memory interleaving should be enabled for maximum memory bandwidth. This spreads memory access across all channels evenly. Also enable ECC error logging so any memory errors are recorded in the system event log and can trigger alerts through iDRAC.
 
 Memory operating mode should be set to "Optimizer Mode" for best performance. "Mirror Mode" provides memory redundancy at the cost of half the usable capacity, which is only worth it for mission-critical production servers.
 
