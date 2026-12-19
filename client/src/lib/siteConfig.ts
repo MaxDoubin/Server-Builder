@@ -53,7 +53,7 @@ export const siteConfig = {
         "Independently designing and deploying a server lab for the South CTA cybersecurity program",
         "President of the South CTA Cyber Club since 2025",
         "President of the South CTA Music Club since 2025",
-        "Co-President of the South CTA Saber Scholar Institute",
+        "Co-President of the South CTA Saber Scholar Institute since December 2026",
         "Interclub Council member at South CTA since 2026",
         "Cybersecurity Committee Chair for SkillsUSA since 2026",
         "Chief of Information Technology for SkillsUSA since 2026",
@@ -233,7 +233,7 @@ export const siteConfig = {
       title: "Co-President",
       org: "Saber Scholar Institute, South CTA",
       details: [
-        "Co-leads the Saber Scholar Institute, the school's program for students taking Advanced Placement, Dual Enrollment, and Honors courses",
+        "Co-leads the Saber Scholar Institute, the school's program for students taking Advanced Placement, Dual Enrollment, and Honors courses, since December 2026",
       ],
     },
     {

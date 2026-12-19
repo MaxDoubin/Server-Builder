@@ -157,6 +157,12 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
           "Guides freshmen through the course's hands-on labs and helps students prepare for the National Cyber League.",
       },
       {
+        title: "Co-President, South CTA Saber Scholar Institute",
+        when: "December 2026 to present",
+        description:
+          "Co-leads the Saber Scholar Institute, the school's program for students taking Advanced Placement, Dual Enrollment, and Honors courses.",
+      },
+      {
         title: "Interclub Council member, South CTA",
         when: "2026 to present",
         description: "Serves on the Interclub Council at South Career and Technical Academy.",
