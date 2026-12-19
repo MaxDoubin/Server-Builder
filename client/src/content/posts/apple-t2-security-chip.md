@@ -102,7 +102,7 @@ The T2 chip represents Apple's philosophy of security through hardware control. 
 
 The industry direction is the same, just with different branding. A TPM plus UEFI Secure Boot gives you measured boot and a hardware key store from separate components, and the firmware resiliency guidance from NIST describes the same protect, detect, recover model Apple implemented in one chip. Apple got there earlier and more aggressively, and paid for it in flexibility.
 
-In my lab, I keep the Mac Pro on its default macOS configuration and use my Dell servers for anything that needs OS flexibility. The T2 is a non-issue when you use the Mac Pro for what it was designed to do. The failure mode is not the chip, it is buying a T2 machine expecting it to behave like a generic x86 box and discovering the difference during a recovery.
+Keep a T2 Mac on its default macOS configuration and use other hardware for anything that needs OS flexibility. The T2 is a non-issue when you use the Mac Pro for what it was designed to do. The failure mode is not the chip, it is buying a T2 machine expecting it to behave like a generic x86 box and discovering the difference during a recovery.
 
 ## References
 

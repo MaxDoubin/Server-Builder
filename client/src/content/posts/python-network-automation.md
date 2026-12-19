@@ -5,7 +5,7 @@ You have a rack of switches, a firewall, and a couple of routers, and every Frid
 
 Configuring network devices manually works fine when you have two switches. When you have ten, or twenty, or a hundred, manual configuration becomes error-prone and time-consuming. Automation ensures consistency, saves time, and reduces human error.
 
-In my lab, I use Python to automate configuration backups, monitoring checks, and bulk configuration changes. None of these scripts are clever. They are short, boring, and they run on a schedule, which is exactly what you want from anything that touches network gear.
+Python works well for automating configuration backups, monitoring checks, and bulk configuration changes. None of these scripts need to be clever. They are short, boring, and they run on a schedule, which is exactly what you want from anything that touches network gear.
 
 ## Set up an isolated environment first
 
@@ -44,7 +44,7 @@ with open("switch_backup.txt", "w") as f:
     f.write(output)
 ```
 
-This script connects to a Cisco switch, pulls the running configuration, and saves it to a file. I run it nightly on every network device to maintain configuration backups.
+This script connects to a Cisco switch, pulls the running configuration, and saves it to a file. Run it nightly against every network device to maintain configuration backups.
 
 The `device_type` string is not cosmetic. It selects the driver that knows the prompt pattern, the paging command, and how to enter enable and config mode. `cisco_ios`, `cisco_nxos`, `arista_eos`, `juniper_junos`, and `fortinet` are common ones. If you pick the wrong one you usually get a timeout waiting for a prompt that never matches.
 
@@ -157,7 +157,7 @@ My most-used automation scripts:
 3. **VLAN audit:** Pulls VLAN assignments from all switches and checks for inconsistencies.
 4. **Uptime check:** Queries sysUpTime from all devices and flags any that have rebooted unexpectedly.
 
-Each script is simple, focused, and reliable. They save me hours of manual checking every week.
+Each script is simple, focused, and reliable, and together they replace hours of manual checking.
 
 The uptime check has earned its keep most often. A switch that rebooted at 3 a.m. and came back up looks normal by morning; the only evidence is the counter resetting, and unless something watches it you find out much later, while debugging something unrelated.
 

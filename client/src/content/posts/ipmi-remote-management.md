@@ -15,7 +15,7 @@ The generic name for the chip is the BMC, or baseboard management controller: a 
 
 In a production environment, walking up to a server to plug in a monitor and keyboard is not always possible. The server might be in a different building, a different city, or a colocation facility where physical access takes time.
 
-In a homelab, it still matters. My servers are in a closet, and I manage them entirely from my desk. If an OS hangs during a kernel update, I can remote into iDRAC, access the virtual console, and fix it without getting up. That might sound like a convenience, but multiply it by dozens of incidents over time and it becomes essential.
+In a homelab, it still matters. Servers in a closet can be managed entirely from a desk. If an OS hangs during a kernel update, you can remote into iDRAC, access the virtual console, and fix it without getting up. That might sound like a convenience, but multiplied over many incidents it becomes essential.
 
 The other thing it buys you is evidence. The BMC keeps a system event log that survives OS crashes and reboots, so you can read what the hardware saw instead of reconstructing it from a [syslog](/blog/syslog-centralized-logging) that stopped mid-sentence.
 

@@ -19,13 +19,13 @@ Each number in the rule kills a specific class of failure, and it helps to name 
 
 A modern extension you will see written as 3-2-1-1-0 adds one copy that is offline or immutable, and zero errors on verification. Both additions exist because of ransomware and silent corruption respectively, and both are worth adopting.
 
-## My implementation
+## An example implementation
 
-**Copy 1: Primary storage.** My data lives on ZFS pools across my Dell servers. ZFS provides checksumming and RAIDZ2 redundancy, so it handles drive failures gracefully. But RAID is not a backup. If I accidentally delete a file, RAID will happily delete it from every drive.
+**Copy 1: Primary storage.** Primary data should sit on redundant storage such as ZFS pools or hardware RAID 6. ZFS provides checksumming and RAIDZ2 redundancy, so it handles drive failures gracefully. But RAID is not a backup. If you accidentally delete a file, RAID will happily delete it from every drive.
 
-**Copy 2: Local backup.** I use Proxmox Backup Server to take daily backups of all VMs and LXC containers. These backups are stored on a separate server with its own ZFS pool. The backups are deduplicated and compressed, so storage efficiency is excellent.
+**Copy 2: Local backup.** Proxmox Backup Server can take daily backups of all VMs and LXC containers. Store these backups on a separate server with its own ZFS pool. The backups are deduplicated and compressed, so storage efficiency is excellent.
 
-**Copy 3: Offsite backup.** Critical data is replicated to an offsite location using ZFS send/receive over an encrypted SSH tunnel. This handles the scenario where my entire lab is physically destroyed (fire, theft, natural disaster).
+**Copy 3: Offsite backup.** Critical data can be replicated to an offsite location using ZFS send/receive over an encrypted SSH tunnel. This handles the scenario where the entire lab is physically destroyed (fire, theft, natural disaster).
 
 ## How the local backups actually work
 
@@ -78,7 +78,7 @@ For anything with encrypted datasets, `zfs send -w` sends the raw encrypted bloc
 
 ## Testing backups
 
-A backup you have never tested is not a backup. I schedule quarterly restore tests where I pick a random VM backup and restore it to a test environment. If the restore works and the VM boots cleanly, the backup is valid. If it does not, I fix the backup process immediately.
+A backup you have never tested is not a backup. Schedule quarterly restore tests: pick a random VM backup and restore it to a test environment. If the restore works and the VM boots cleanly, the backup is valid. If it does not, fix the backup process immediately.
 
 The mechanical version of that test is short. Point the client at the datastore, list what is there, and pull one archive back to scratch space:
 
@@ -95,13 +95,13 @@ Write down two numbers before you design any of this: your recovery point object
 
 ## Retention
 
-I keep daily backups for 30 days, weekly backups for 12 weeks, and monthly backups for 12 months. This gives me flexibility to recover from problems that are discovered long after they occurred. A ransomware infection that encrypted files two weeks ago would need a backup from before the infection.
+A common policy is to keep daily backups for 30 days, weekly backups for 12 weeks, and monthly backups for 12 months. This gives you flexibility to recover from problems that are discovered long after they occurred. A ransomware infection that encrypted files two weeks ago would need a backup from before the infection.
 
 That pattern is the classic grandfather-father-son rotation. The reason it beats "keep everything for 90 days" is that the failures you discover late are usually slow ones: a corrupted database that has been quietly writing bad rows, a sync job that has been deleting the wrong directory, an intrusion that predates anything you noticed. Long tail retention costs almost nothing on a deduplicating store and buys you months of hindsight.
 
 ## Automation
 
-All of this is automated. Backups run on schedules, retention policies are enforced automatically, and I get email alerts if a backup fails. The only manual part is the quarterly restore test, and even that could be automated if I wanted to invest the time.
+All of this can be automated. Backups run on schedules, retention policies are enforced automatically, and email alerts fire if a backup fails. The only manual part is the quarterly restore test, and even that could be automated with some investment.
 
 The alerting detail that matters: alert on the age of the last successful backup, not only on job failure. A job that fails sends you an email. A job that stopped being scheduled at all sends you nothing, forever, and that is the silence you need to notice.
 

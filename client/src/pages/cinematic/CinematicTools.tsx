@@ -88,8 +88,7 @@ export function CinematicTools() {
               Tools.
             </h1>
             <p className="mt-6 font-mono-tight text-sm leading-relaxed text-[hsl(var(--brand-bone-dim))]">
-              These are the small utilities I kept needing while studying networking and
-              security, so I built them properly instead of searching for one every time. A
+              Small utilities for networking and security work. A
               subnet calculator that handles the edge cases, a cron parser that says what an
               expression actually does, a regex tester that will not hang on a bad pattern.
               Each one is a single page that does one thing and explains the thing it does.

@@ -183,7 +183,6 @@ export function CinematicContact() {
             <ScrollReveal variants={fadeUp} delay={0.4}>
               <p className="mt-6 font-mono-tight text-sm leading-relaxed text-[hsl(var(--brand-bone-dim))] md:text-base">
                 Pick a route. Direct email opens a mail client with the message pre-filled.
-                All three handles are live and I check them regularly.
               </p>
             </ScrollReveal>
           </div>

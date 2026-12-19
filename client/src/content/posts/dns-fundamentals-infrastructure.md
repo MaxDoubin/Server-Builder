@@ -27,11 +27,11 @@ The SOA record is where the operational behavior of a zone is defined, and its f
 
 Two TTL details that catch people out. First, RFC 2181 is clear that TTL belongs to the RRset, not to individual records. Every A record for the same name must share a TTL, and a server that is handed different ones is entitled to pick. Second, negative answers are cached too. If you query a name before you create it, the NXDOMAIN sticks around for the negative TTL and the record you just added appears to not exist. That is not a propagation delay, it is your own resolver holding a "no" it was told to remember.
 
-## My DNS Setup
+## A Typical DNS Setup
 
-I run two BIND DNS servers in my lab on separate VMs for redundancy. They serve as authoritative servers for my internal domain and as recursive resolvers for external queries.
+A common design runs two BIND DNS servers on separate VMs for redundancy. They serve as authoritative servers for the internal domain and as recursive resolvers for external queries.
 
-Internal DNS means I can access my servers by name instead of IP address. Instead of remembering that the Proxmox host is at 10.0.20.5, I type pve01.lab.local. When I reconfigure IP addresses, I update DNS once instead of updating every configuration file that references the old IP.
+Internal DNS means you can access servers by name instead of IP address. Instead of remembering that a host is at 10.0.20.5, you type pve01.lab.local. When you reconfigure IP addresses, you update DNS once instead of updating every configuration file that references the old IP.
 
 ### The mistake in that setup, stated plainly
 
@@ -54,7 +54,7 @@ options timeout:1 attempts:2 rotate
 
 ## Split DNS
 
-I use split DNS (also called split-horizon DNS) so internal queries resolve to internal addresses and external queries resolve normally. My FortiGate handles this by directing DNS queries from internal [VLANs](/blog/vlan-segmentation-guide) to my internal DNS servers, while guest VLAN queries go directly to public DNS.
+I use split DNS (also called split-horizon DNS) so internal queries resolve to internal addresses and external queries resolve normally. A firewall such as a FortiGate can handle this by directing DNS queries from internal [VLANs](/blog/vlan-segmentation-guide) to internal DNS servers, while guest VLAN queries go directly to public DNS.
 
 Split DNS has a specific set of ways it goes wrong. The classic one is a name that exists internally and not externally, so the service works from inside and produces NXDOMAIN from a phone on cellular. The second is a certificate mismatch, where the internal address is reached over a name that the certificate does not cover. The third, and the modern one, is DNS over HTTPS. Browsers can be configured to send DNS queries to a public resolver over HTTPS, entirely bypassing the resolver your DHCP handed out. The symptom is unmistakable once you know it: `dig` resolves the internal name fine, and the browser on the same machine cannot reach it. Check the browser's secure DNS setting before you touch the server.
 
@@ -74,7 +74,7 @@ Authoritative-only servers should have `recursion no`. Separating the authoritat
 
 ## Common Problems
 
-The most common DNS issue I troubleshoot is stale records. If a server gets a new IP but the DNS record still points to the old one, connections fail in confusing ways. I handle this with short TTLs (time to live) on internal records, so changes propagate quickly.
+The most common DNS issue is stale records. If a server gets a new IP but the DNS record still points to the old one, connections fail in confusing ways. The usual fix is short TTLs (time to live) on internal records, so changes propagate quickly.
 
 Short TTLs are a real tradeoff, not a free win. A 300 second TTL means resolvers re-query 12 times an hour per name instead of once a day, which multiplies query load and makes every client more dependent on the resolver being up. The professional pattern is to lower the TTL a day before a planned change, make the change, confirm it, then raise the TTL back.
 

@@ -45,7 +45,7 @@ Write each threat you find as a specific chain: the asset, the entry point, and 
 
 For personal infrastructure I add a seventh question that no framework lists: what happens when I am the threat. A fat fingered command, a test firewall rule never removed, a credential committed to a repository, a backup that has never been restored. For anything not exposed to the internet, self inflicted incidents realistically outnumber attacks, and the mitigations are cheap.
 
-I keep the output as a plain file in version control, next to the configuration it describes, because a threat model that is not written down is just a mood.
+Keep the output as a plain file in version control, next to the configuration it describes, because a threat model that is not written down is just a mood.
 
 ```yaml
 # threat-model.yaml
@@ -135,11 +135,11 @@ Run each one from the segment the threat model says should be blocked, not from 
 
 The same rule applies beyond the network: test the mitigation, not the intention. If the mitigation is "logs are shipped off host," delete a log locally and confirm the copy survived. A mitigation that exists only in the file is worse than none, because it stops you worrying about a threat that is still live.
 
-Then revisit the model when the system changes. Every new service, segment, external exposure, integration, or kind of data invalidates part of it. I rerun it whenever I add something that crosses a boundary, and reread all of it whenever the network layout changes, which is far cheaper than an annual review that has to reconstruct six months of changes from memory.
+Then revisit the model when the system changes. Every new service, segment, external exposure, integration, or kind of data invalidates part of it. Rerun it whenever something is added that crosses a boundary, and reread all of it whenever the network layout changes, which is far cheaper than an annual review that has to reconstruct six months of changes from memory.
 
 ## The Habit Worth Building
 
-Threat modeling has made me a better builder, not just a better defender. Once you have asked "what happens when this control fails" enough times, you start designing so that a single failure is survivable. Segmentation, least privilege, and defense in depth stop being vocabulary and become the obvious way to build. So does the practical core of zero trust, which needs no product: stop treating network location as authentication, and make every hop prove itself.
+Threat modeling makes you a better builder, not just a better defender. Once you have asked "what happens when this control fails" enough times, you start designing so that a single failure is survivable. Segmentation, least privilege, and defense in depth stop being vocabulary and become the obvious way to build. So does the practical core of zero trust, which needs no product: stop treating network location as authentication, and make every hop prove itself.
 
 ## References
 

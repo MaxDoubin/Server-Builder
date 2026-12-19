@@ -140,7 +140,7 @@ cat /proc/pressure/memory          # the same, system wide
 
 `some` is the share of time at least one task was stalled. `full` is the share where nothing could proceed. Each line gives `avg10`, `avg60` and `avg300`, percentages over the last 10, 60 and 300 seconds. This is far more actionable than utilization, because it measures the thing you actually care about, which is delay caused by contention, rather than a percentage that tells you a resource was busy without saying whether anyone was waiting.
 
-My practice is to set `memory.high` deliberately low at first and watch `memory.events` and `memory.pressure` for a week. That tells me the real working set instead of the number I guessed, and I can then set limits that reflect measured behavior. As a starting rule, `MemoryMax` goes at roughly double the observed steady state.
+A good practice is to set `memory.high` deliberately low at first and watch `memory.events` and `memory.pressure` for a week. That reveals the real working set instead of the number you guessed, and you can then set limits that reflect measured behavior. As a starting rule, `MemoryMax` goes at roughly double the observed steady state.
 
 ## When Something Dies or Drags
 

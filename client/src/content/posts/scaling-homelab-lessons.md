@@ -11,7 +11,7 @@ Plan for segmentation from the beginning, even if you only have one server. A ma
 
 Pick the plan before you need it, because renumbering a live lab is miserable. RFC 1918 gives you three private ranges to work with: 10.0.0.0/8, 172.16.0.0/12, and 192.168.0.0/16. Use 10.x, and make the second octet mean something.
 
-The scheme that has held up for me is one /24 per VLAN with the VLAN ID encoded in the third octet, so you can read an address and know instantly where it lives:
+A scheme that works well is one /24 per VLAN with the VLAN ID encoded in the third octet, so you can read an address and know instantly where it lives:
 
 | VLAN | Purpose | Subnet | Gateway |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Avoid 192.168.0.0/24 and 192.168.1.0/24 entirely. Every consumer router in the w
 
 Documentation is easiest when you are setting something up the first time. A week later, you will not remember which port on which switch connects to which server, or which IP address you assigned to which management interface.
 
-I keep a simple network diagram (updated whenever something changes) and a spreadsheet with IP assignments. It takes ten minutes to update and saves hours of confusion later.
+Keep a simple network diagram (updated whenever something changes) and a spreadsheet with IP assignments. It takes ten minutes to update and saves hours of confusion later.
 
 Keep the documentation somewhere that survives the lab being down. A wiki hosted on a VM inside the lab is useless during the outage you most need it for. Plain text or markdown in a git repository, synced off the lab, works and costs nothing.
 

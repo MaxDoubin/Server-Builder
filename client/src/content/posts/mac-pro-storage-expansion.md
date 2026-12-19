@@ -13,7 +13,7 @@ The Mac Pro has two proprietary SSD slots that support Apple's T2-connected SSDs
 
 The thing to understand about those modules is that they are not really drives. They are raw NAND. The flash controller lives in the T2 chip on the logic board, not on the module, and the T2 encrypts everything written through it whether or not you have FileVault turned on. The practical consequence is that the modules are cryptographically bound to that specific machine. You cannot move them to another Mac Pro and read them, and you cannot replace one without putting the machine into DFU and running a restore from a second Mac with Apple Configurator. Plan for that before you order a capacity upgrade.
 
-You can also install standard M.2 NVMe drives using PCIe adapter cards in the Mac Pro's PCIe slots. I use a Sonnet M.2 4x4 adapter that holds four NVMe drives in a single PCIe slot. This gives me fast local storage for active projects without paying Apple's premium for their proprietary modules.
+You can also install standard M.2 NVMe drives using PCIe adapter cards in the Mac Pro's PCIe slots. A Sonnet M.2 4x4 adapter, for example, holds four NVMe drives in a single PCIe slot. This gives fast local storage for active projects without paying Apple's premium for their proprietary modules.
 
 ## Bifurcation, the detail nobody mentions
 
@@ -51,7 +51,7 @@ Correct output from the list command shows the set with a `Status: Online` line 
 
 For larger capacity, Thunderbolt 3 external enclosures provide high-speed connectivity. A multi-bay Thunderbolt enclosure with RAID can deliver sustained read/write speeds of 1.5 GB/s or more, which is fast enough for most production workloads.
 
-I use a Thunderbolt RAID enclosure with four 18 TB drives in RAID 5 for media storage. The parity there is done by the enclosure's own controller, not by macOS, which is exactly why I am willing to run RAID 5 on it. It connects to the Mac Pro at full Thunderbolt 3 speed and appears as a local volume in macOS.
+A Thunderbolt RAID enclosure with four 18 TB drives in RAID 5 is one option for media storage. The parity there is done by the enclosure's own controller, not by macOS, which is what makes RAID 5 reasonable on it. It connects to the Mac Pro at full Thunderbolt 3 speed and appears as a local volume in macOS.
 
 Thunderbolt 3 carries 40 Gbps of total link bandwidth, but that is shared between the PCIe tunnel and DisplayPort, and there is protocol overhead on top. Sustained PCIe throughput in practice tops out somewhere around 2.5 to 2.8 GB/s per bus, which is well above what four spinning disks can produce and well below what four NVMe drives can. The other thing to know is that Thunderbolt ports come in pairs behind a shared controller. Two fast enclosures on the same controller compete for the same bandwidth. Spread them across different port pairs.
 
@@ -66,7 +66,7 @@ Correct output is a line like `20971520000 bytes transferred in 13.204 secs (158
 
 ## Network storage
 
-For bulk storage that needs to be accessible from multiple machines, NFS and SMB shares from my Dell servers are the best option. The Mac Pro connects to my ZFS storage server over 10GbE, which provides close to 1 GB/s sustained throughput. Two 10GBASE-T ports are built into the Mac Pro, so no card is needed.
+For bulk storage that needs to be accessible from multiple machines, NFS and SMB shares from a storage server are the best option. Over 10GbE, the Mac Pro can reach close to 1 GB/s of sustained throughput. Two 10GBASE-T ports are built into the Mac Pro, so no card is needed.
 
 macOS works well with NFS shares if you configure the mount options correctly. Testing a mount by hand first is the fastest way to find out whether the server side is right:
 

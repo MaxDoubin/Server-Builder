@@ -161,9 +161,9 @@ verify return:1
 Error 20 is `X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY` and error 21 is
 `X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE`. The first says "local" and is
 telling the truth, in that the issuer was not found locally. It does not mean
-the local store is at fault. I had already counted the certificates and seen
-exactly one, and still spent twenty minutes updating a container's CA bundle,
-because the error names my end and the fix was at the other end.
+the local store is at fault. It is easy to count the certificates, see
+exactly one, and still update a container's CA bundle,
+because the error names your end and the fix is at the other end.
 
 One more trap. `s_client` "is designed to continue the handshake after any
 certificate verification errors", so it prints the error, completes the

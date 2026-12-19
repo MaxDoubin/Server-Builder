@@ -61,17 +61,17 @@ export const nowConfig: NowConfig = {
         {
           title: "CompTIA Security+",
           detail:
-            "Working through the SY0-701 objectives. Security fundamentals, secure architecture, and operations are the sections I keep coming back to.",
+            "Working through the SY0-701 objectives.",
         },
         {
           title: "CompTIA Network+",
           detail:
-            "The addressing and switching sections overlap almost completely with what the home lab already forces me to get right, so this is the one that moves fastest.",
+            "Working through the Network+ objectives, including addressing and switching.",
         },
         {
           title: "Cisco CCNA",
           detail:
-            "The longest of the three. Routing and switching fundamentals, studied alongside the lab rather than separately from it.",
+            "Routing and switching fundamentals.",
         },
         {
           title: "CYBER.ORG coursework",
@@ -111,7 +111,7 @@ export const nowConfig: NowConfig = {
         {
           title: "Browser tools",
           detail:
-            "Small utilities I wanted while studying: subnet arithmetic, packet header references, cipher and encoding work. They run locally and upload nothing.",
+            "Small utilities for subnet arithmetic, packet header references, and cipher and encoding work. They run locally and upload nothing.",
           href: "/tools",
         },
       ],
@@ -140,19 +140,19 @@ export const nowConfig: NowConfig = {
         {
           title: "RFCs, at the source",
           detail:
-            "The standards themselves rather than articles about them. I wrote up the method I use to get through one without stalling on the first page.",
+            "The standards themselves rather than articles about them. A write-up covers a method for getting through one without stalling on the first page.",
           href: "/blog/how-to-read-an-rfc",
         },
         {
-          title: "Wireshark documentation and my own captures",
+          title: "Wireshark documentation and real captures",
           detail:
-            "Reading the display filter reference next to real traffic. Packet analysis is the fastest way I know to find out that what I believed about a protocol was approximate.",
+            "Reading the display filter reference next to real traffic. Packet analysis is a fast way to find out where an understanding of a protocol is approximate.",
           href: "/blog/wireshark-packet-analysis",
         },
         {
           title: "Certification objective lists",
           detail:
-            "Security+, Network+, and CCNA blueprints, read as a map of gaps rather than a reading list. Anything I cannot explain out loud becomes the next lab.",
+            "Security+, Network+, and CCNA blueprints, read as a map of gaps rather than a reading list. Anything that cannot be explained out loud is a candidate for the next lab.",
         },
       ],
     },

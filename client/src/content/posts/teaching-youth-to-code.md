@@ -7,11 +7,11 @@ Technical education changes life trajectories. A student who discovers they are 
 
 The Las Vegas Valley has a lot of students who would thrive in technical careers but who have not yet encountered the right context or the right encouragement. The coding camps try to close that gap.
 
-## What I have learned about teaching
+## What works in teaching
 
-**The first hour is everything.** If a student does not have a successful experience in the first hour, they disengage. The first project has to work, has to be interesting, and has to feel achievable. I design every camp to put something working in front of students within the first 30 minutes.
+**The first hour is everything.** If a student does not have a successful experience in the first hour, they disengage. The first project has to work, has to be interesting, and has to feel achievable. Design every session to put something working in front of students within the first 30 minutes.
 
-**Projects over lectures.** I have tried pure instruction and I have tried project-based learning. There is no comparison. Students who are building something retain concepts dramatically better than students who are being told about those concepts.
+**Projects over lectures.** Project-based learning beats pure instruction. Students who are building something retain concepts dramatically better than students who are being told about those concepts.
 
 **The right level of difficulty.** Too easy and it is boring. Too hard and it is discouraging. The sweet spot is something that requires real thinking but is achievable in the session. Finding that balance for a room with varied experience levels is the hardest part of teaching.
 
@@ -50,7 +50,7 @@ Correct output is a window that opens and a small turtle drawing a square, one s
 
 Then ask one question: change it to draw a triangle. Most students change the 4 to a 3 and get an open shape with a wrong angle, which is exactly the productive failure you want. The rule they discover is that the turn is 360 divided by the number of sides. Nobody who works that out themselves forgets it, and nobody who is told it remembers it past lunch.
 
-For a group that has seen loops before, I move to something with a security hook, because that is the door most of these students eventually walk through:
+For a group that has seen loops before, move to something with a security hook, because security is the door many students eventually walk through:
 
 ```python
 def shift(text, key):
@@ -80,7 +80,7 @@ Then the real exercise: break it without the key. There are only 25 possibilitie
 
 The skill that separates students who keep going from students who quit is not syntax. It is what they do in the ten seconds after red text appears. Most beginners read an error as a verdict on themselves rather than as information.
 
-So I teach the shape of a traceback explicitly, early, with a bug I introduce on purpose:
+So teach the shape of a traceback explicitly, early, with a bug introduced on purpose:
 
 ```
 Traceback (most recent call last):
@@ -93,13 +93,13 @@ TypeError: unsupported operand type(s) for +: 'int' and 'str'
 
 Read it bottom up. The last line says what went wrong: something tried to add a number and a piece of text. The line above it says where the failure happened. The lines above that say how the program got there. In this case the fix is at line 12, not line 6: the key was passed as `"3"` in quotes instead of `3`.
 
-Every student who learns to read that block stops needing me for a whole category of problem. That is the actual goal.
+Every student who learns to read that block stops needing help for a whole category of problem. That is the actual goal.
 
-## What students teach me
+## What teaching teaches you
 
 Teaching forces you to understand things more deeply. When a student asks why we use a for loop instead of copying code three times, you have to explain clearly and completely. If your explanation is confusing, it usually means your own understanding has a gap.
 
-I have refined my understanding of basic programming, logic, and systems concepts by having to explain them simply to people who have no context at all. That kind of clarity is useful far beyond the classroom.
+Explaining basic programming, logic, and systems concepts simply to people who have no context at all refines your own understanding. That kind of clarity is useful far beyond the classroom.
 
 The questions that expose gaps are almost never the advanced ones. They are things like why counting starts at zero, or why the computer cares about the difference between `=` and `==`, or what a variable actually is if it is not a box. Answering those honestly, without hand waving, is harder than it looks and it improves how you write code.
 
@@ -119,7 +119,7 @@ The questions that expose gaps are almost never the advanced ones. They are thin
 
 ## Looking forward
 
-I want to expand what we cover in the camps beyond basic coding. Networking fundamentals, cybersecurity basics, and systems thinking are all approachable at a high school level and are genuinely valuable career skills. The foundation we build early shapes what people pursue later.
+Coding camps can reach beyond basic coding. Networking fundamentals, cybersecurity basics, and systems thinking are all approachable at a high school level and are genuinely valuable career skills. The foundation built early shapes what people pursue later.
 
 The bridge is already there in the material. The Caesar cipher exercise is a cryptography lesson wearing a loop exercise as a disguise. A session on how a web page reaches a browser is a networking lesson. Students do not need the vocabulary first; they need something on the screen that behaves in a way they can poke at, and the vocabulary attaches itself afterwards.
 

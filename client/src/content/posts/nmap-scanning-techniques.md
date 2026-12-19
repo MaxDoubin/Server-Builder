@@ -105,9 +105,9 @@ Nmap is a discovery tool, not a vulnerability scanner. The NSE `vuln` category i
 
 ## Lab Practice
 
-I regularly scan my own lab environment to practice and to verify my security posture. If a port is open that should not be, I want to know about it. Nmap is the fastest way to validate that my firewall rules are working as intended.
+Scanning your own lab environment is a good way to practice and to verify your security posture. If a port is open that should not be, you want to know about it. Nmap is the fastest way to validate that firewall rules are working as intended.
 
-The detail that makes this useful rather than decorative is scanning from the right place. Scanning my servers from the same VLAN tells me what the servers are running, and nothing about my firewall, because the traffic never crosses it. The scan that validates policy is the one launched from the guest VLAN, where the expected result is a wall of `filtered`. If I see `closed` instead, packets are reaching the host and my rule is a reject rather than a drop.
+The detail that makes this useful rather than decorative is scanning from the right place. Scanning servers from the same VLAN tells you what the servers are running, and nothing about the firewall, because the traffic never crosses it. The scan that validates policy is the one launched from a restricted segment such as a guest VLAN, where the expected result is a wall of `filtered`. If you see `closed` instead, packets are reaching the host and the rule is a reject rather than a drop.
 
 The second habit is diffing. `ndiff` compares two XML outputs and prints what changed, so a monthly scan saved with `-oX` answers the question that matters: what is listening this month that was not listening last month. A newly open port nobody opened on purpose is the highest-value alert a homelab can generate.
 

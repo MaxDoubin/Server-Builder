@@ -11,7 +11,7 @@ Two more things to get right on day one. Newer PowerEdge systems no longer ship 
 
 ## Virtual Media
 
-Virtual Media lets you mount an ISO file from your workstation to the server's virtual optical drive. This means you can install an operating system remotely without burning a disc or plugging in a USB drive. I use this constantly for OS installations and recovery boot media.
+Virtual Media lets you mount an ISO file from your workstation to the server's virtual optical drive. This means you can install an operating system remotely without burning a disc or plugging in a USB drive. It is handy for OS installations and recovery boot media.
 
 To use it, open the virtual console, go to Virtual Media, and map your local ISO file. The server sees it as a physical DVD drive.
 
@@ -43,7 +43,7 @@ PXE is the other way off the slow path. Either one leaves browser-mounted media 
 
 iDRAC can send email alerts for hardware events: disk failures, memory errors, temperature warnings, power supply issues, and more. Configure SMTP settings in iDRAC and select which events trigger alerts.
 
-I have alerts configured for anything that indicates a hardware problem. Getting an email about a predictive disk failure gives me time to order a replacement before the drive actually dies.
+Configure alerts for anything that indicates a hardware problem. An email about a predictive disk failure gives you time to order a replacement before the drive actually dies.
 
 The configuration is layered, and missing a layer is why people report that alerts "do not work." You need the global alert switch on, the SMTP server configured, at least one destination email address enabled, and the specific event category and severity selected in the alert filter grid. All four. Turning on the SMTP server and adding an address does nothing if the category filter is still empty.
 
@@ -61,7 +61,7 @@ iDRAC can update server firmware (BIOS, iDRAC itself, drive firmware, NIC firmwa
 
 That check is the Lifecycle Controller's repository update: it compares every installed component against the catalog and stages only the updates that apply. It can pull from downloads.dell.com directly or from a local repository built with Dell Repository Manager, which is what you want once your iDRACs sit on a management network with no route to the internet.
 
-I schedule firmware reviews quarterly. Keeping firmware current prevents known bugs and closes security vulnerabilities.
+Review firmware quarterly. Keeping firmware current prevents known bugs and closes security vulnerabilities.
 
 Order matters. Update the iDRAC and Lifecycle Controller firmware **first**, then BIOS, then everything else. The iDRAC is what applies the other updates, so an old iDRAC applying a new BIOS package is the combination most likely to fail. Updates that require a host reboot are staged into the Lifecycle Controller and applied during the next boot, which can leave the machine sitting at a blank screen for 20 to 40 minutes. Do not power cycle it there. Interrupting an iDRAC flash is one of the few ways to genuinely brick a PowerEdge. iDRAC keeps exactly one previous version available for rollback, so you can back out one bad update but not two.
 
@@ -135,7 +135,7 @@ racadm set iDRAC.IPMILan.AlertEnable Enabled
 racadm set iDRAC.Users.2.Password NewSecurePassword
 ```
 
-This is how I configure iDRAC on new servers. Run the script, and every setting is applied consistently.
+Run the script, and every setting is applied consistently.
 
 One security note about that third line and about remote racadm generally: **a password on the command line is visible in your shell history and to any user on the box via `ps`.** For remote invocations use a credentials file instead of `-p`, or upload an SSH public key with `racadm sshpkauth` and drive the firmware racadm over SSH with key authentication.
 

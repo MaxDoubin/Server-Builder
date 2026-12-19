@@ -1,7 +1,7 @@
 
 ## The question everybody asks first
 
-Whenever somebody in Cyber Club finds out I run a lab, the question is the same: can it run a big language model. The honest answer is that "can it run" is the wrong question. Almost anything can run a model if you are patient enough. The useful question is how fast, at what context length, for how many people at once. Once you frame it that way, the hardware conversation gets concrete, because the limits are arithmetic.
+The question is almost always the same: can it run a big language model. The honest answer is that "can it run" is the wrong question. Almost anything can run a model if you are patient enough. The useful question is how fast, at what context length, for how many people at once. Once you frame it that way, the hardware conversation gets concrete, because the limits are arithmetic.
 
 ## Prefill is compute bound, decode is memory bound
 
@@ -86,7 +86,7 @@ sudo lspci -vv -s 01:00.0 | grep -E 'LnkCap:|LnkSta:'
 
 Peak DRAM bandwidth is channels times transfer rate times 8 bytes, so six populated channels of DDR4-2933 top out near 141 GB/s per socket. For each module, dmidecode prints both the rated and the configured speed. The configured one is what you get, so use it when you work out the bandwidth to feed into the ceiling formula above.
 
-The link check has caught me more than once. A card negotiating a narrower link than it advertises turns a bandwidth problem into a mystery until you look, and it matters most when anything is offloaded, because then the bus is your bandwidth number. Compare the width first: many cards drop link speed at idle to save power, so read the speed under load.
+The link check is worth doing early. A card negotiating a narrower link than it advertises turns a bandwidth problem into a mystery until you look, and it matters most when anything is offloaded, because then the bus is your bandwidth number. Compare the width first: many cards drop link speed at idle to save power, so read the speed under load.
 
 ## How I spec a box for this
 

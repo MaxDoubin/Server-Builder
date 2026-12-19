@@ -96,11 +96,11 @@ grep . /sys/devices/system/cpu/vulnerabilities/*
 
 The first tells you which vector extensions you have. The second lists every speculative execution mitigation the kernel has enabled, and on a Skylake or Cascade Lake part that list is long. Those mitigations are not free, and they are the reason a used 2019 server benchmarks slower today than it did in its launch reviews.
 
-## What I run
+## An example configuration
 
-My main workloads are virtualization and storage, which benefit from high core counts and memory capacity. I run dual Xeon Gold 6248R processors in my primary R740, giving me 48 cores and 96 threads total. Each is a 24-core part with a 3.0 GHz base clock and a 205 W TDP. For my workloads, this is more than enough.
+Virtualization and storage workloads benefit from high core counts and memory capacity. A dual Xeon Gold 6248R configuration in an R740 gives 48 cores and 96 threads total. Each is a 24-core part with a 3.0 GHz base clock and a 205 W TDP. For many workloads, this is more than enough.
 
-If I were building from scratch today, I would seriously consider EPYC for the core count and memory bandwidth advantages. But the used Xeon market is hard to beat on price, and the Dell PowerEdge ecosystem makes it easy to get started.
+When building from scratch today, EPYC deserves serious consideration for the core count and memory bandwidth advantages. But the used Xeon market is hard to beat on price, and the Dell PowerEdge ecosystem makes it easy to get started.
 
 ## The decision framework
 

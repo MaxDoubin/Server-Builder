@@ -5,7 +5,7 @@ You have serious GPU hardware sitting in a Mac and you want to run compute on it
 
 ## The hardware
 
-My Mac Pro has dual AMD Radeon Pro Vega II GPUs, each with 32 GB of HBM2 (High Bandwidth Memory). Together, that is 64 GB of GPU memory with massive bandwidth. These are workstation GPUs designed for sustained compute loads, not gaming.
+A Mac Pro configured with dual AMD Radeon Pro Vega II GPUs has 32 GB of HBM2 (High Bandwidth Memory) on each. Together, that is 64 GB of GPU memory with massive bandwidth. These are workstation GPUs designed for sustained compute loads, not gaming.
 
 The Vega II is built on AMD's Vega 20 die, which is GCN generation 5 with 64 compute units and 4096 shader cores, rated at roughly 14 teraflops of FP32. The memory is the interesting part. HBM2 stacks DRAM dies vertically next to the GPU on the same interposer and talks to them over an extremely wide bus, which is how you get about a terabyte per second of bandwidth from a part that draws less power than a GDDR-based card of the same class. For compute kernels that stream large arrays, bandwidth matters more than flops, and this is where these cards are strong.
 
@@ -144,9 +144,9 @@ For specific Apple-optimized workloads (media processing, Core ML inference, Met
 
 **Forgetting `waitUntilCompleted()`.** Command buffers are asynchronous. Read the output buffer before the GPU has finished and you get whatever was there before, usually zeros, with no error at all. This is the single most common reason a correct kernel appears to do nothing.
 
-## My use
+## Where it fits
 
-I use the Mac Pro's GPUs primarily for video processing and as a learning platform for Metal compute programming. Writing kernels by hand has taught me more about how GPUs actually schedule work than any amount of calling into a framework did. For anything that needs CUDA, I run it on my Dell servers with passthrough GPUs or on cloud instances. The right tool for the right job.
+The Mac Pro's GPUs are well suited to video processing and make a good learning platform for Metal compute programming. For anything that needs CUDA, use a server with passthrough GPUs or cloud instances. The right tool for the right job.
 
 ## References
 

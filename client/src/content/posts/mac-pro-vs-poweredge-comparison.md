@@ -1,7 +1,7 @@
 
 ## The problem
 
-You are trying to decide between a rack-mount Mac Pro and a used PowerEdge, and every comparison you find is either an Apple review or a server spec sheet. Neither tells you what it is like to operate both. I have one of each in the same rack, on the same UPS, on the same management VLAN. Here is where each one actually wins.
+You are trying to decide between a rack-mount Mac Pro and a used PowerEdge, and every comparison you find is either an Apple review or a server spec sheet. Neither tells you what it is like to operate both. Here is where each one actually wins.
 
 ## Different tools for different jobs
 
@@ -61,7 +61,7 @@ Correct output:
         "Health": "OK",
 ```
 
-And this is me power cycling it from a different building:
+And this power cycles it remotely:
 
 ```bash
 curl -sk -u root:"$IDRAC_PW" -H 'Content-Type: application/json' \
@@ -107,7 +107,7 @@ That "only option" is a license question, not a technical one. Apple's software 
 
 ## My recommendation
 
-Buy a PowerEdge for server workloads. Buy a used Mac Pro only if you have a specific macOS requirement that justifies the cost; Apple no longer sells new ones. In my lab, the PowerEdges do 90% of the work. The Mac Pro handles the 10% that requires macOS or Apple's GPU ecosystem.
+Buy a PowerEdge for server workloads. Buy a used Mac Pro only if you have a specific macOS requirement that justifies the cost; Apple no longer sells new ones. Let the PowerEdge do the bulk of the work and reserve the Mac Pro for the part that requires macOS or Apple's GPU ecosystem.
 
 ## References
 

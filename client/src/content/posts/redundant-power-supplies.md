@@ -66,7 +66,7 @@ And they do not solve the single-corded device problem. Most access switches, pl
 
 ## In Practice
 
-I run all my lab servers with redundant PSUs and connect them to separate circuits. I have tested failover by unplugging one PSU while the server was running, and in every case the server continued without any interruption. The investment in a second PSU is minimal compared to the cost of an unexpected shutdown.
+Run servers with redundant PSUs connected to separate circuits, and test failover by unplugging one PSU while the server is running. The server should continue without any interruption. The investment in a second PSU is minimal compared to the cost of an unexpected shutdown.
 
 The testing is the part that matters, and it needs a rule attached: pull the cord, not the supply. Yanking the PSU module tests the hot-swap path, which is fine, but unplugging the cord tests the whole chain including the PDU outlet, the cord, and the inlet, which is where the faults actually live. Do it once per server when it is commissioned, confirm the alert fires and reaches you, plug it back in, and confirm the redundancy state returns to normal. A redundancy alert nobody receives is the same as no redundancy at all, and the only way to know it works is to break something on purpose while you are standing there.
 

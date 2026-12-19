@@ -1,6 +1,5 @@
 /**
- * Competition-day checklist and the mistakes worth not repeating, shown on
- * the /ncl hub.
+ * Competition-day checklist, shown on the /ncl hub.
  *
  * Extracted from the page component so the prerenderer renders them into the
  * static HTML. /ncl shipped the site nav and nothing else to anything that
@@ -19,10 +18,5 @@ export const DAY_CHECKLIST = [
   "Double-check each submission against the required format before you send it.",
 ];
 
-export const MISTAKES = [
-  "I used to open the hardest-looking challenge first and burn twenty minutes before I had even read the prompt properly. Now I read every question in a category first and clear the fast ones.",
-  "I treated the Gymnasium like a scoreboard to win instead of a place to be wrong safely. Practice is where mistakes are supposed to happen.",
-  "I under-documented. I would find a useful detail, not write down where it came from, and then waste time re-finding it. A scratch file open at all times fixed that.",
-  "I once spent far too long trying to crack something that was just Base64. Learn to tell encoding from encryption before you attack it.",
-  "I put off learning the tools. Getting comfortable with CyberChef, Wireshark display filters, and a few hashcat modes ahead of time turned a ten-minute fumble into a thirty-second answer.",
-];
+// Intentionally empty: the personal "mistakes" list was removed. Kept so the prerenderer import still resolves.
+export const MISTAKES: string[] = [];

@@ -16,24 +16,24 @@ Twelve bits is where the familiar numbers come from. VLAN 0 means "priority info
 
 A VLAN therefore only exists where something is reading that number. Two switches connected by a link that is not carrying tags share no VLANs, whatever their VLAN databases say.
 
-## My VLAN layout
+## An example VLAN layout
 
-I run six VLANs in my homelab:
+A homelab can be organized into six VLANs:
 
-- **VLAN 10: Management.** iDRAC interfaces, switch management, UPS monitoring. Only accessible from my admin workstation.
+- **VLAN 10: Management.** iDRAC interfaces, switch management, UPS monitoring. Only accessible from an admin workstation.
 - **VLAN 20: Servers.** Production server traffic. VMs, storage, and inter-server communication.
-- **VLAN 30: User devices.** My workstations, laptops, and phones.
-- **VLAN 40: IoT.** Smart home devices that have no business talking to my servers.
+- **VLAN 30: User devices.** Workstations, laptops, and phones.
+- **VLAN 40: IoT.** Smart home devices that have no business talking to servers.
 - **VLAN 50: Lab/Testing.** Isolated segment for experiments. Deliberately separated so a broken lab config cannot affect the rest of the network.
 - **VLAN 99: Guest.** Internet-only access for visitors. No access to any internal resources.
 
-Matching each VLAN ID to the third octet of its subnet means I can read an IP address and know which segment it belongs to without looking anything up.
+Matching each VLAN ID to the third octet of its subnet means you can read an IP address and know which segment it belongs to without looking anything up.
 
 ## Trunk ports and access ports
 
 The key to VLANs working is the difference between trunk ports and access ports. An access port belongs to a single VLAN and sends untagged traffic. A trunk port carries traffic from multiple VLANs, with each frame tagged with its VLAN ID.
 
-Between my switches and router, I use trunk ports that carry all VLANs. Server ports are access ports assigned to VLAN 20. User device ports are access ports on VLAN 30. This keeps the configuration clean and predictable.
+Between switches and the router, use trunk ports that carry all VLANs. Server ports are access ports assigned to VLAN 20. User device ports are access ports on VLAN 30. This keeps the configuration clean and predictable.
 
 A trunk has one more property that causes more trouble than the rest of VLAN configuration combined: the native VLAN. Frames in the native VLAN cross a trunk without a tag. Both ends must agree on which VLAN that is. If one switch calls it VLAN 1 and the other calls it VLAN 10, untagged frames silently move between two segments you believed were separate, and nothing logs an error unless the switches happen to run a discovery protocol that notices.
 
@@ -118,9 +118,9 @@ If that line is missing, the interface exists but is not a VLAN interface and th
 
 ## Inter-VLAN routing
 
-Traffic between VLANs goes through my FortiGate firewall. This lets me control exactly what crosses VLAN boundaries. My management VLAN can reach everything. My server VLAN can reach the internet. My IoT VLAN can reach the internet but nothing internal. My guest VLAN is completely isolated except for internet access.
+Traffic between VLANs can go through a firewall. This lets you control exactly what crosses VLAN boundaries. For example, the management VLAN can reach everything, the server VLAN can reach the internet, the IoT VLAN can reach the internet but nothing internal, and the guest VLAN is completely isolated except for internet access.
 
-There are two shapes this takes. Router-on-a-stick puts one trunk into a router or firewall, which has a sub-interface and a gateway address per VLAN. Every packet between two VLANs travels up the trunk and back down it, so the trunk carries the traffic twice. That is fine at homelab volumes and it is what a firewall-based design like mine looks like.
+There are two shapes this takes. Router-on-a-stick puts one trunk into a router or firewall, which has a sub-interface and a gateway address per VLAN. Every packet between two VLANs travels up the trunk and back down it, so the trunk carries the traffic twice. That is fine at homelab volumes and it is what a firewall-based design looks like.
 
 The alternative is a switched virtual interface on a Layer 3 switch, where the switch itself holds the gateway address for each VLAN and routes between them in hardware at line rate. Much faster, and the tradeoff is that traffic routed inside the switch never reaches your firewall, so any rules you wanted to apply between those VLANs have to live in switch access lists instead. Pick based on where you want the policy, not on which is faster.
 

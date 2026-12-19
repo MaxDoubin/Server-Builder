@@ -7,9 +7,9 @@ Containers share the host's kernel and only package the application and its depe
 
 The mechanism underneath is worth knowing, because every limit you will hit follows from it. A container is not a thing the kernel has a data structure for. It is a normal process that has been placed into a set of namespaces (mount, PID, network, UTS, IPC, user, cgroup) and constrained by a cgroup. Namespaces control what the process can *see*; cgroups control how much it can *use*. That is the whole trick. Because there is no second kernel, startup is a fork and an exec, which is why an LXC container is usable in about a second while a VM spends 20 to 60 seconds on firmware, bootloader, and init.
 
-## When I Use VMs
+## When to Use VMs
 
-VMs are my choice for anything that needs strong isolation, runs a different OS, or represents a "server" in my mental model. My Windows Server domain controllers, my pfSense firewall test instances, and my Linux servers all run as full VMs.
+VMs are the right choice for anything that needs strong isolation, runs a different OS, or represents a "server" in your mental model. Windows Server domain controllers, firewall appliances, and Linux servers typically run as full VMs.
 
 VMs are also better for long-running services that need to survive host reboots and migrations. Proxmox's VM management (snapshots, backups, live migration) is mature and reliable.
 
@@ -17,9 +17,9 @@ There is one hard capability difference that settles a lot of arguments: **Proxm
 
 The security boundary is the other reason. A container escape is a kernel exploit away from being a host compromise, because the container and the host are the same kernel. A VM adds a second boundary at the hypervisor. VM escapes exist, but they are dramatically rarer. Anything that runs code I did not write, or that is exposed to the internet, goes in a VM.
 
-## When I Use Containers
+## When to Use Containers
 
-Containers (specifically LXC containers on Proxmox) are my choice for lightweight services that run on Linux and do not need strong isolation from the host. DNS servers, monitoring agents, small web services, and development environments all run in LXC containers.
+Containers (specifically LXC containers on Proxmox) are a good choice for lightweight services that run on Linux and do not need strong isolation from the host. DNS servers, monitoring agents, small web services, and development environments all suit LXC containers.
 
 An LXC container uses a fraction of the resources of a VM. A container running Pi-hole (DNS filtering) uses about 50 MB of RAM and negligible CPU. A VM running the same service would use 512 MB minimum just for the OS overhead.
 
@@ -40,7 +40,7 @@ Note also that a container sees host values for some things unless lxcfs is inte
 
 ## Docker
 
-Docker containers are different from LXC. Docker is designed for packaging and distributing applications, with a focus on immutable images and declarative configuration. I run Docker inside VMs when I need Docker-specific tooling, but for most homelab services, LXC containers are simpler and lighter.
+Docker containers are different from LXC. Docker is designed for packaging and distributing applications, with a focus on immutable images and declarative configuration. Docker can run inside VMs when you need Docker-specific tooling, but for most homelab services, LXC containers are simpler and lighter.
 
 ```yaml
 version: "3"

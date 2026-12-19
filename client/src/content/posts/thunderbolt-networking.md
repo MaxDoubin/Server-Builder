@@ -84,7 +84,7 @@ Then compare `ping -c 20 10.99.0.1` over the bridge against the same host over W
 
 Thunderbolt networking is fantastic for specific scenarios: editing teams working with shared storage, direct transfers between workstations, and high-speed connections between a Mac Pro and a NAS. In a creative studio environment, it solves a real problem elegantly.
 
-In my lab, I have used Thunderbolt networking between my Mac Pro and a Mac Mini for fast data transfers during media processing workflows. The speed is impressive and the latency is nearly zero. It also earns its place giving a headless Mac a management link that survives me breaking its Wi-Fi config.
+Thunderbolt networking works well between two Macs for fast data transfers during media processing workflows. The speed is impressive and the latency is nearly zero. It also earns its place giving a headless Mac a management link that survives a broken Wi-Fi config.
 
 ## Where it falls short
 
@@ -120,9 +120,9 @@ Thunderbolt tunnels PCIe, and PCIe means direct memory access. A device on the f
 
 ## My take
 
-Thunderbolt networking is a great tool for specific problems, and a terrible general-purpose networking solution. I use it when I need fast direct connections between Apple devices, and I use 10GbE for everything else.
+Thunderbolt networking is a great tool for specific problems, and a terrible general-purpose networking solution. Use it when you need fast direct connections between Apple devices, and use 10GbE for everything else.
 
-The ideal setup, which is what I have, is both. My Mac Pro has a Mellanox 10GbE card for connecting to the general network and a Thunderbolt port for direct connections when I need the extra speed. The Ethernet side is the network. The Thunderbolt side is a very fast piece of string between two machines, and thinking of it that way keeps me from asking it to be something it is not.
+The ideal setup is both: a 10GbE card for connecting to the general network and a Thunderbolt port for direct connections when you need the extra speed. The Ethernet side is the network. The Thunderbolt side is a very fast piece of string between two machines, and thinking of it that way keeps you from asking it to be something it is not.
 
 ## References
 

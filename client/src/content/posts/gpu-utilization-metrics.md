@@ -14,8 +14,8 @@ optimized pipeline that finishes early and idles between requests reports
 something lower while doing vastly more work. Reading this counter as "the GPU
 is full" is the accelerator equivalent of reading load average as CPU percent.
 
-I got burned by this once and now I treat that number as a liveness check: is
-the device doing anything? Yes or no. For anything else I look elsewhere.
+Treat that number as a liveness check: is
+the device doing anything? Yes or no. For anything else, look elsewhere.
 
 ## Three different meanings of full
 

@@ -162,9 +162,9 @@ closed. `DNSOverTLS=yes` is strict, `opportunistic` is the other one. If you
 choose strict, know that a broken resolver now means no name resolution at
 all, and put that in the runbook.
 
-## What I run
+## A workable setup
 
-Internal resolver on the wired network with the internal zones and full query
+An internal resolver on the wired network with the internal zones and full query
 logging, DoT enabled on it, upstream forwarding over DoT to two providers,
 the canary zone answered NXDOMAIN, browser policy pushed on the managed
 laptops, port 53 redirected and 853 rejected for everything else. Guest
@@ -172,7 +172,7 @@ devices get the same resolver and no internal zones.
 
 The unmanaged devices still win sometimes:
 this is not a control you enforce, it is a default you make good enough that
-nothing has a reason to route around it. What changed for me was diagnosis
+nothing has a reason to route around it. What improves is diagnosis
 time. Once "dig works, the browser does not" is a shape you recognize, it is a
 ninety second call instead of an evening spent restarting a DNS server that
 was answering correctly the entire time.

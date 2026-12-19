@@ -155,9 +155,9 @@ last and most desperate reclaim priority, `if (!sc->priority && swappiness)`
 gives a nonzero setting an equal scan of both lists, and 0 skips it. If you
 want swap held back as a last resort but still used as one, 1 says that.
 
-I ran hosts at 0 for years believing it was the same as having no swap device.
-What it bought me was a machine that sat at zero for weeks, wrote out about 300
-MB during one nightly backup, and then sat at 300 MB forever, because nothing
+A setting of 0 is not the same as having no swap device. What it buys is a
+machine that sits at zero swap use for weeks, writes out a burst during one
+nightly backup, and then stays at that level forever, because nothing
 pulls a page back except a fault on it. Lowering the number afterwards undoes
 nothing. `swapoff -a` is the only thing that does, and the only real off
 switch.

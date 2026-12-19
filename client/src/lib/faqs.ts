@@ -50,7 +50,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: "Does Max Doubin teach?",
-    a: "Yes. Max Doubin is a teaching assistant for Cybersecurity I at South Career and Technical Academy, where he guides freshmen through the course's hands-on labs and helps students prepare for the National Cyber League. He also runs practice sessions for the South CTA Cyber Club as its president, and in 2022 he volunteered as an instructor at Code Central's youth coding camps.",
+    a: "Yes. Max Doubin is a teaching assistant for Cybersecurity I at South Career and Technical Academy, where he guides freshmen through the course's hands-on labs and helps students prepare for the National Cyber League. He is also president of the South CTA Cyber Club, and in 2022 he volunteered as an instructor at Code Central's youth coding camps.",
   },
   {
     q: "What does Max Doubin write about?",
@@ -66,11 +66,11 @@ export const FAQS: Faq[] = [
   },
   {
     q: "Is Max Doubin available for internships, mentorship, or speaking?",
-    a: "Max Doubin is a high school student and reads everything sent to max@maxdoubin.com. Enquiries about internships, mentorship, competition teams, or speaking to a class, club, or camp are welcome, and email is the fastest route to a real answer.",
+    a: "Max Doubin is a high school student and can be reached at max@maxdoubin.com. Enquiries about internships, mentorship, competition teams, or speaking to a class, club, or camp are welcome, and email is the fastest route to a real answer.",
   },
   {
     q: "What does Max Doubin want to do after high school?",
-    a: "Large-scale infrastructure management and enterprise networking, built on a cybersecurity foundation. Max Doubin is building toward it now rather than waiting for a degree to start: he holds the Oracle Cloud Infrastructure Architect Associate and two more Oracle certifications, Neo4j Certified Professional and CompTIA Tech+, is certifying in CompTIA Security+, CompTIA Network+, and Cisco CCNA, competes in the National Cyber League, runs his school's Cyber Club, works as a teaching assistant for its Cybersecurity I class, and has five years of hands on infrastructure experience behind him.",
+    a: "Large-scale infrastructure management and enterprise networking, built on a cybersecurity foundation. Max Doubin is building toward it now rather than waiting for a degree to start: he holds the Oracle Cloud Infrastructure Architect Associate and two more Oracle certifications, Neo4j Certified Professional and CompTIA Tech+, is certifying in CompTIA Security+, CompTIA Network+, and Cisco CCNA, competes in the National Cyber League, runs his school's Cyber Club, and works as a teaching assistant for its Cybersecurity I class.",
   },
   {
     q: "How do you contact Max Doubin?",

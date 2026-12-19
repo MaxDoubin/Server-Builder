@@ -1009,7 +1009,7 @@ export const postIndex: PostMeta[] = [
     tags: ["security","encryption","troubleshooting"],
     excerpt: "The certificate is fine. The server is sending only the leaf, and browsers cover for it by fetching the missing intermediate themselves, which is why curl, Java, Python and every monitoring probe fail while the padlock stays green. RFC 8446 lets a server omit the root, not the chain, and the difference is one filename.",
     coverImage: "/images/blog/it-works-in-chrome.jpg",
-    wordCount: 1924,
+    wordCount: 1921,
   },
   {
     slug: "swappiness-is-not-a-percentage",
@@ -1018,7 +1018,7 @@ export const postIndex: PostMeta[] = [
     tags: ["linux","memory","operations"],
     excerpt: "vm.swappiness is a numerator out of 200, not a percentage of RAM, and nothing in the reclaim path compares it against a quantity of memory. It weights which list the kernel scans once reclaim is already running, a decision the watermarks made somewhere else. Zero has not disabled swap since Linux 3.5, and cgroup v2 never had memory.swappiness at all.",
     coverImage: "/images/blog/swappiness-is-not-a-percentage.jpg",
-    wordCount: 1902,
+    wordCount: 1898,
   },
   {
     slug: "it-works-in-the-shell",
@@ -1027,7 +1027,7 @@ export const postIndex: PostMeta[] = [
     tags: ["linux","operations","automation"],
     excerpt: "Cron did run your script. It ran it with two directories on PATH, /bin/sh instead of bash, no terminal, and the output mailed to an address with no mail server behind it. Every one of those differences is documented in one man page, and the fix is to print the environment rather than reason about it.",
     coverImage: "/images/blog/it-works-in-the-shell.jpg",
-    wordCount: 1898,
+    wordCount: 1886,
   },
   {
     slug: "the-first-certificate-in-the-file",
@@ -1054,7 +1054,7 @@ export const postIndex: PostMeta[] = [
     tags: ["linux","operations","storage"],
     excerpt: "Deleting a file does not free its blocks. It removes a name, and the space comes back only when the last name and the last open file descriptor are both gone, which is why df keeps climbing hours after the rm. lsof +L1 names the process still holding the inode, and truncating through /proc/PID/fd/N gets the disk back without restarting anything.",
     coverImage: "/images/blog/deleted-and-still-growing.jpg",
-    wordCount: 1944,
+    wordCount: 1937,
   },
   {
     slug: "the-first-probe-is-two-hours-late",
@@ -1392,7 +1392,7 @@ export const postIndex: PostMeta[] = [
     tags: ["operations","engineering","homelab"],
     excerpt: "Every fix deployed correctly and the site stayed broken, because the readers reporting it were being served a day old index.html naming bundles that had been deleted. Includes the test that reproduces it, and the control that fails.",
     coverImage: "/images/blog/service-worker-served-a-stale-document.jpg",
-    wordCount: 1603,
+    wordCount: 1578,
   },
   {
     slug: "why-models-stall-at-eighty-three-percent",
@@ -1459,7 +1459,7 @@ export const postIndex: PostMeta[] = [
     tags: ["ai","linux","operations"],
     excerpt: "Most accelerator problems are not compute problems. They are version mismatches between four layers that all have to agree.",
     coverImage: "/images/blog/gpu-driver-stack-linux.jpg",
-    wordCount: 926,
+    wordCount: 925,
   },
   {
     slug: "buying-used-enterprise-gear",
@@ -1468,7 +1468,7 @@ export const postIndex: PostMeta[] = [
     tags: ["hardware","homelab","career"],
     excerpt: "Decommissioned enterprise equipment is the cheapest way into real infrastructure, as long as you know which cheap things are actually expensive.",
     coverImage: "/images/blog/buying-used-enterprise-gear.jpg",
-    wordCount: 992,
+    wordCount: 991,
   },
   {
     slug: "lora-adapters-operations",
@@ -1528,7 +1528,7 @@ export const postIndex: PostMeta[] = [
     tags: ["operations","learning","career"],
     excerpt: "A postmortem for an audience of one is still worth writing, because the person you are protecting from the next outage does not remember this one.",
     coverImage: "/images/blog/postmortems-team-of-one.jpg",
-    wordCount: 1064,
+    wordCount: 986,
   },
   {
     slug: "gpu-memory-fragmentation",
@@ -1682,7 +1682,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A GPU pinned at 100 percent can be doing almost nothing useful. Here is what that counter actually samples, and which numbers tell you the truth.",
     coverImage: "/images/blog/gpu-utilization-metrics.jpg",
     coverCredit: {"author":"TJStamp","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0/","sourceUrl":"https://www.flickr.com/photos/40246732@N00/8526390650"},
-    wordCount: 907,
+    wordCount: 897,
   },
   {
     slug: "pcie-lanes-explained",
@@ -1711,7 +1711,7 @@ export const postIndex: PostMeta[] = [
     tags: ["security","homelab","cybersecurity"],
     excerpt: "Threat modeling sounds like an enterprise process. It is really just asking what you have, who would want it, and what happens when a control fails.",
     coverImage: "/images/blog/threat-modeling-homelab.jpg",
-    wordCount: 1955,
+    wordCount: 1952,
   },
   {
     slug: "cgroups-resource-limits",
@@ -1797,9 +1797,9 @@ export const postIndex: PostMeta[] = [
     title: "What Actually Limits Local LLM Inference",
     date: "2026-04-27",
     tags: ["ai","hardware","homelab"],
-    excerpt: "Local model speed is mostly arithmetic, not vibes. Here is the memory bandwidth math I use to predict tokens per second before buying anything.",
+    excerpt: "Local model speed is mostly arithmetic, not vibes. Here is the memory bandwidth math that predicts tokens per second before buying anything.",
     coverImage: "/images/blog/local-llm-inference-limits.jpg",
-    wordCount: 1329,
+    wordCount: 1318,
   },
   {
     slug: "wireguard-vs-ipsec-tunnels",
@@ -1904,7 +1904,7 @@ export const postIndex: PostMeta[] = [
     tags: ["linux","networking","homelab"],
     excerpt: "Network namespaces and veth pairs give you real interfaces, real routing tables, and real packet captures on a single machine, with no extra hardware to buy.",
     coverImage: "/images/blog/linux-network-namespaces.jpg",
-    wordCount: 983,
+    wordCount: 971,
   },
   {
     slug: "constrained-decoding-structured-output",
@@ -1933,7 +1933,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "If running your automation twice does something different from running it once, you do not have automation, you have a script with good marketing.",
     coverImage: "/images/blog/idempotence-and-config-drift.jpg",
     coverCredit: {"author":"Double--M","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0/","sourceUrl":"https://www.flickr.com/photos/49879584@N00/4619270851"},
-    wordCount: 1707,
+    wordCount: 1706,
   },
   {
     slug: "ceph-distributed-storage-intro",
@@ -2060,7 +2060,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "SSH config, connection multiplexing, and tmux do most of the work. Here is the setup that stopped me from typing IP addresses from memory.",
     coverImage: "/images/blog/terminal-workflow-many-machines.jpg",
     coverCredit: {"author":"blakespot","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0/","sourceUrl":"https://www.flickr.com/photos/35448539@N00/2376237202"},
-    wordCount: 794,
+    wordCount: 791,
   },
   {
     slug: "prompts-as-versioned-code",
@@ -2222,7 +2222,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "The question I get asked most by other students: should I study for a certification or build something? They teach different things, and the order matters.",
     coverImage: "/images/blog/certifications-vs-projects.jpg",
     coverCredit: {"author":"wyldvision","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0/","sourceUrl":"https://www.flickr.com/photos/126767021@N06/15882717591"},
-    wordCount: 1801,
+    wordCount: 1770,
   },
   {
     slug: "local-llm-memory-math",
@@ -2301,7 +2301,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How I built an immersive 3D datacenter simulation with procedural generation, real-time thermal modeling, and React Three Fiber.",
     coverImage: "/images/blog/building-hyperscale.jpg",
     coverCredit: {"author":"DOE / National Renewable Energy Laboratory (NREL)","license":"Public domain","licenseUrl":"https://creativecommons.org/publicdomain/mark/1.0/","sourceUrl":"https://commons.wikimedia.org/wiki/File:Data_center_infrastructure_in_the_United_States.jpg"},
-    wordCount: 1800,
+    wordCount: 1763,
   },
   {
     slug: "why-homelabs-matter",
@@ -2311,7 +2311,7 @@ export const postIndex: PostMeta[] = [
     tags: ["networking","homelab","servers"],
     excerpt: "How running real enterprise hardware at home changed the way I learn about networking, systems, and troubleshooting.",
     coverImage: "/images/blog/why-homelabs-matter.jpg",
-    wordCount: 1462,
+    wordCount: 1454,
   },
   {
     slug: "ncl-competition-lessons",
@@ -2331,7 +2331,7 @@ export const postIndex: PostMeta[] = [
     tags: ["apple","mac-pro","servers","homelab"],
     excerpt: "Why I added a rack-mount Mac Pro to my server infrastructure and what it actually brings to the table alongside Dell PowerEdge systems.",
     coverImage: "/images/blog/mac-pro-rack-mount-homelab.jpg",
-    wordCount: 1531,
+    wordCount: 1501,
   },
   {
     slug: "dell-poweredge-r740-deep-dive",
@@ -2341,7 +2341,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A deep dive into the PowerEdge R740 and why it is still one of the best platforms for a serious home lab environment.",
     coverImage: "/images/blog/dell-poweredge-r740-deep-dive.jpg",
     coverCredit: {"author":"Dell Inc.","license":"CC BY-SA 2.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Dell_PowerEdge_R720xd_(1).jpg"},
-    wordCount: 1991,
+    wordCount: 1975,
   },
   {
     slug: "apple-silicon-server-future",
@@ -2360,10 +2360,10 @@ export const postIndex: PostMeta[] = [
     date: "2026-02-08",
     updated: "2026-11-21",
     tags: ["storage","zfs","servers","homelab"],
-    excerpt: "How I set up ZFS on my Dell PowerEdge servers and why it changed my approach to storage management.",
+    excerpt: "How to set up ZFS on Dell PowerEdge servers, from HBA mode to pool layout, compression and snapshots.",
     coverImage: "/images/blog/zfs-on-enterprise-hardware.jpg",
     coverCredit: {"author":"Markus Then","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:ZFS_hardware_storage_29.jpg"},
-    wordCount: 1983,
+    wordCount: 1963,
   },
   {
     slug: "10gbe-networking-homelab",
@@ -2384,7 +2384,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "Why out-of-band management is essential for running servers, and how IPMI and iDRAC actually work under the hood.",
     coverImage: "/images/blog/ipmi-remote-management.jpg",
     coverCredit: {"author":"Phiarc","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:ASPEED_AST2400_BMC_Baseboard_management_controller.jpg"},
-    wordCount: 1741,
+    wordCount: 1733,
   },
   {
     slug: "server-rack-cable-management",
@@ -2394,7 +2394,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "Good cable management is not about aesthetics. It is about airflow, troubleshooting speed, and not hating yourself six months from now.",
     coverImage: "/images/blog/server-rack-cable-management.jpg",
     coverCredit: {"author":"ShakataGaNai","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Cable_Management_Dell_1950.jpg"},
-    wordCount: 1981,
+    wordCount: 1972,
   },
   {
     slug: "proxmox-vs-esxi",
@@ -2404,7 +2404,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "I have run both Proxmox and VMware ESXi in my lab. Here is how they compare for real workloads.",
     coverImage: "/images/blog/proxmox-vs-esxi.jpg",
     coverCredit: {"author":"Proxmox Server Solutions GmbH","license":"Public domain","licenseUrl":"https://creativecommons.org/publicdomain/mark/1.0/","sourceUrl":"https://commons.wikimedia.org/wiki/File:Proxmox-VE-8-0-Cluster-Summary.png"},
-    wordCount: 2718,
+    wordCount: 2704,
   },
   {
     slug: "ecc-ram-explained",
@@ -2426,7 +2426,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "Two very different approaches to rack-mount hardware. Here is how the Mac Pro and PowerEdge compare for real workloads.",
     coverImage: "/images/blog/mac-pro-vs-poweredge-comparison.jpg",
     coverCredit: {"author":"Dell Inc.","license":"CC BY-SA 2.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Dell_PowerEdge_servers.jpg"},
-    wordCount: 1621,
+    wordCount: 1599,
   },
   {
     slug: "ups-sizing-homelab",
@@ -2436,7 +2436,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A practical guide to choosing the right UPS for your servers, including how to calculate your actual power needs.",
     coverImage: "/images/blog/ups-sizing-homelab.jpg",
     coverCredit: {"author":"MiNe","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:APC_BR700G-TW_20140114.jpg"},
-    wordCount: 1469,
+    wordCount: 1340,
   },
   {
     slug: "vlan-segmentation-guide",
@@ -2467,17 +2467,17 @@ export const postIndex: PostMeta[] = [
     excerpt: "A guide to picking the right processor for your server workload, covering Intel Xeon, AMD EPYC, and Apple's approach.",
     coverImage: "/images/blog/server-cpu-selection-guide.jpg",
     coverCredit: {"author":"Sonic84alpha","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Xeon_Beckton_with_and_without_heat_spreader.jpg"},
-    wordCount: 1739,
+    wordCount: 1729,
   },
   {
     slug: "hot-cold-aisle-containment",
     title: "Hot and Cold Aisle Containment: Why Airflow Matters",
     date: "2026-01-08",
     tags: ["servers","datacenter","hardware"],
-    excerpt: "The principles behind datacenter cooling and how I apply hot/cold aisle concepts even in a homelab environment.",
+    excerpt: "The principles behind datacenter cooling and how hot/cold aisle concepts apply even in a homelab environment.",
     coverImage: "/images/blog/hot-cold-aisle-containment.jpg",
     coverCredit: {"author":"Hugovanmeijeren","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Cern_datacenter.jpg"},
-    wordCount: 1674,
+    wordCount: 1663,
   },
   {
     slug: "pdu-selection-guide",
@@ -2487,7 +2487,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A guide to power distribution units for server racks, from basic power strips to intelligent metered PDUs.",
     coverImage: "/images/blog/pdu-selection-guide.jpg",
     coverCredit: {"author":"Tobias Maier","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:1U_19inch_rack_switching_panel_8_C13_plugs_8_Switches_1_Fuse.jpg"},
-    wordCount: 1884,
+    wordCount: 1873,
   },
   {
     slug: "wireshark-packet-analysis",
@@ -2497,7 +2497,7 @@ export const postIndex: PostMeta[] = [
     tags: ["networking","cybersecurity","tools"],
     excerpt: "How I use Wireshark for real troubleshooting and competitive cybersecurity, not just looking at pretty packets.",
     coverImage: "/images/blog/wireshark-packet-analysis.jpg",
-    wordCount: 1743,
+    wordCount: 1741,
   },
   {
     slug: "nmap-scanning-techniques",
@@ -2507,7 +2507,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How I use Nmap for network discovery and security assessment, with practical examples from my lab environment.",
     coverImage: "/images/blog/nmap-scanning-techniques.jpg",
     coverCredit: {"author":"Barnacl437","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:Kali-screenshot-20221021.png"},
-    wordCount: 1883,
+    wordCount: 1888,
   },
   {
     slug: "mac-pro-2019-teardown-analysis",
@@ -2528,7 +2528,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "The fundamental security configurations I apply to every Linux server in my lab, and why each one matters.",
     coverImage: "/images/blog/linux-server-hardening.jpg",
     coverCredit: {"author":"jaydeep_","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:Cybersecurity.png"},
-    wordCount: 1672,
+    wordCount: 1667,
   },
   {
     slug: "active-directory-homelab",
@@ -2553,7 +2553,7 @@ export const postIndex: PostMeta[] = [
   },
   {
     slug: "backup-strategy-321-rule",
-    title: "The 3-2-1 Backup Rule and How I Implement It",
+    title: "The 3-2-1 Backup Rule and How to Implement It",
     date: "2025-12-12",
     updated: "2026-08-25",
     tags: ["storage","servers","homelab"],
@@ -2571,7 +2571,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How Thunderbolt networking works, where it fits, and why it is both brilliant and frustrating for mixed environments.",
     coverImage: "/images/blog/thunderbolt-networking.jpg",
     coverCredit: {"author":"Macfan97","license":"CC BY 3.0","licenseUrl":"https://creativecommons.org/licenses/by/3.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:ThunderboltIO.jpg"},
-    wordCount: 1712,
+    wordCount: 1690,
   },
   {
     slug: "cisco-switching-fundamentals",
@@ -2581,7 +2581,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "The core switching concepts I learned on Cisco hardware and use every day in my lab environment.",
     coverImage: "/images/blog/cisco-switching-fundamentals.jpg",
     coverCredit: {"author":"Jemimus","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Cisco_Catalyst_2950_network_switches_in_situ_-_IMG_1076.jpg"},
-    wordCount: 1829,
+    wordCount: 1811,
   },
   {
     slug: "dell-idrac-tips-tricks",
@@ -2591,7 +2591,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "Advanced iDRAC features that most people overlook, from virtual console to automated alerts and firmware management.",
     coverImage: "/images/blog/dell-idrac-tips-tricks.jpg",
     coverCredit: {"author":"Dell Inc.","license":"CC BY-SA 2.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Dell_PowerEdge_R710_servers.jpg"},
-    wordCount: 2698,
+    wordCount: 2683,
   },
   {
     slug: "mac-pro-storage-expansion",
@@ -2602,7 +2602,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "The options for adding storage to a Mac Pro, from internal NVMe to Thunderbolt expansion and network-attached storage.",
     coverImage: "/images/blog/mac-pro-storage-expansion.jpg",
     coverCredit: {"author":"mark sebastian","license":"CC BY-SA 2.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Apple_Mac_Pro_Two_2.8GHz_Quad-Core_Intel_Xeon_(59695).jpg"},
-    wordCount: 1684,
+    wordCount: 1674,
   },
   {
     slug: "subnetting-practical-guide",
@@ -2610,10 +2610,10 @@ export const postIndex: PostMeta[] = [
     date: "2025-11-22",
     updated: "2026-08-25",
     tags: ["networking","homelab"],
-    excerpt: "How I think about subnetting in practice, with real examples from my network instead of textbook exercises.",
+    excerpt: "How to think about subnetting in practice, with worked examples instead of textbook exercises.",
     coverImage: "/images/blog/subnetting-practical-guide.jpg",
     coverCredit: {"author":"Michel Bakni","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Subnetting_Example_(3)_-en.png"},
-    wordCount: 1557,
+    wordCount: 1554,
   },
   {
     slug: "server-bios-configuration",
@@ -2623,7 +2623,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "The BIOS settings I configure on every server and why each one makes a difference for performance and reliability.",
     coverImage: "/images/blog/server-bios-configuration.jpg",
     coverCredit: {"author":"Paul Schultz from Kenmore, Washington, USA","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:BIOS_Setup_First_Time.jpg"},
-    wordCount: 1915,
+    wordCount: 1916,
   },
   {
     slug: "dns-fundamentals-infrastructure",
@@ -2652,10 +2652,10 @@ export const postIndex: PostMeta[] = [
     date: "2025-11-08",
     updated: "2026-08-25",
     tags: ["storage","servers","hardware"],
-    excerpt: "A practical comparison of RAID levels with real performance and reliability tradeoffs from my lab experience.",
+    excerpt: "A practical comparison of RAID levels with their performance and reliability tradeoffs.",
     coverImage: "/images/blog/raid-levels-comparison.jpg",
     coverCredit: {"author":"Mixabest","license":"Public domain","licenseUrl":"https://creativecommons.org/publicdomain/mark/1.0/","sourceUrl":"https://commons.wikimedia.org/wiki/File:FSC_Primergy_TX200_S2_0012.JPG"},
-    wordCount: 2050,
+    wordCount: 2042,
   },
   {
     slug: "python-network-automation",
@@ -2666,17 +2666,17 @@ export const postIndex: PostMeta[] = [
     excerpt: "How I use Python to automate repetitive network configuration and monitoring tasks in my lab.",
     coverImage: "/images/blog/python-network-automation.jpg",
     coverCredit: {"author":"9002Jack","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:Python_sul_Terminale.jpg"},
-    wordCount: 1763,
+    wordCount: 1760,
   },
   {
     slug: "server-rack-planning",
     title: "Planning a Server Rack: Layout, Power, and Cooling",
     date: "2025-11-01",
     tags: ["servers","hardware","homelab"],
-    excerpt: "How I planned and organized my server rack, from choosing the right size to power distribution and cooling.",
+    excerpt: "How to plan a server rack, from choosing the right size to power distribution and cooling.",
     coverImage: "/images/blog/server-rack-planning.jpg",
     coverCredit: {"author":"Derrick Coetzee from Berkeley, CA, USA","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:UPS_Power_Management_Module,_racks_with_network_cabling_in_NERSC_data_center.jpg"},
-    wordCount: 1615,
+    wordCount: 1556,
   },
   {
     slug: "stp-troubleshooting",
@@ -2687,7 +2687,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "Real STP problems I have encountered and how I diagnosed them using show commands and packet captures.",
     coverImage: "/images/blog/stp-troubleshooting.jpg",
     coverCredit: {"author":"The original uploader was J.smith at English Wikipedia .","license":"CC BY-SA 2.5","licenseUrl":"https://creativecommons.org/licenses/by-sa/2.5","sourceUrl":"https://commons.wikimedia.org/wiki/File:Switch-and-nest.jpg"},
-    wordCount: 1706,
+    wordCount: 1696,
   },
   {
     slug: "mac-pro-afterburner-card",
@@ -2698,7 +2698,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "What Apple's Afterburner accelerator card does, how it works, and why hardware-accelerated ProRes decoding matters.",
     coverImage: "/images/blog/mac-pro-afterburner-card.jpg",
     coverCredit: {"author":"Gavin Lckg","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Mac_Pro_2019_on_wheels.jpg"},
-    wordCount: 2225,
+    wordCount: 2193,
   },
   {
     slug: "firewall-policy-design",
@@ -2708,7 +2708,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How I approach firewall policy design, with practical examples from my FortiGate configuration.",
     coverImage: "/images/blog/firewall-policy-design.jpg",
     coverCredit: {"author":"ShakataGaNai","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Cisco_ASA_5510.jpg"},
-    wordCount: 1894,
+    wordCount: 1890,
   },
   {
     slug: "virtualization-networking-concepts",
@@ -2718,7 +2718,7 @@ export const postIndex: PostMeta[] = [
     tags: ["networking","virtualization","servers"],
     excerpt: "How virtual switches, port groups, and VLAN tagging work inside hypervisors, and how they connect to physical networks.",
     coverImage: "/images/blog/virtualization-networking-concepts.jpg",
-    wordCount: 1684,
+    wordCount: 1678,
   },
   {
     slug: "log-analysis-methodology",
@@ -2729,7 +2729,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "My methodology for analyzing logs to find problems, with examples from real troubleshooting sessions.",
     coverImage: "/images/blog/log-analysis-methodology.jpg",
     coverCredit: {"author":"Hpott","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:OpenBSD_starting_SSH_server.jpg"},
-    wordCount: 1647,
+    wordCount: 1646,
   },
   {
     slug: "apple-t2-security-chip",
@@ -2740,7 +2740,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "What the T2 chip does in the Mac Pro, how it affects server use, and the tradeoffs between security and flexibility.",
     coverImage: "/images/blog/apple-t2-security-chip.jpg",
     coverCredit: {"author":"Henriok","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:Apple_T2_APL1027.jpg"},
-    wordCount: 1684,
+    wordCount: 1679,
   },
   {
     slug: "network-documentation-best-practices",
@@ -2750,7 +2750,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How I document my network infrastructure in a way that is useful during outages, not just for show.",
     coverImage: "/images/blog/network-documentation-best-practices.jpg",
     coverCredit: {"author":"R. Vogl, University of Münster (Germany), Center for Information Processing","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:WWU-network-structure-v1.png"},
-    wordCount: 2092,
+    wordCount: 2090,
   },
   {
     slug: "power-consumption-monitoring",
@@ -2771,7 +2771,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How the Mac Pro's dual Vega II GPUs handle compute workloads and where they fit in the GPU computing landscape.",
     coverImage: "/images/blog/mac-pro-gpu-compute.jpg",
     coverCredit: {"author":"FritzchensFritz","license":"CC0","licenseUrl":"http://creativecommons.org/publicdomain/zero/1.0/deed.en","sourceUrl":"https://commons.wikimedia.org/wiki/File:AMD@14nm@GCN_5th_gen@Vega10@Radeon_RX_Vega_64@ES-Sample@_DSC01129.jpg"},
-    wordCount: 1592,
+    wordCount: 1568,
   },
   {
     slug: "ssl-tls-certificates-explained",
@@ -2782,7 +2782,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A practical explanation of TLS certificates, certificate authorities, and how to manage certificates on your own infrastructure.",
     coverImage: "/images/blog/ssl-tls-certificates-explained.jpg",
     coverCredit: {"author":"Wikisosh","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Digital_certificates_chain_of_trust.png"},
-    wordCount: 1776,
+    wordCount: 1772,
   },
   {
     slug: "apple-file-system-apfs",
@@ -2793,7 +2793,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "How APFS works, what it does well, and why it is not a replacement for ZFS in server environments.",
     coverImage: "/images/blog/apple-file-system-apfs.jpg",
     coverCredit: {"author":"FaceMePLS from The Hague, The Netherlands","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:SSD_in_Mac_(26457298651).jpg"},
-    wordCount: 1814,
+    wordCount: 1816,
   },
   {
     slug: "homelab-network-evolution",
@@ -2811,9 +2811,9 @@ export const postIndex: PostMeta[] = [
     date: "2025-09-15",
     updated: "2026-11-21",
     tags: ["virtualization","servers","homelab"],
-    excerpt: "How I use containers alongside virtual machines in my lab, and when each approach makes sense.",
+    excerpt: "How containers and virtual machines compare in a homelab, and when each approach makes sense.",
     coverImage: "/images/blog/container-orchestration-basics.jpg",
-    wordCount: 1567,
+    wordCount: 1563,
   },
   {
     slug: "bgp-for-network-engineers",
@@ -2846,7 +2846,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "The performance gap between NVMe and SATA is real and significant. Here is when it matters and when it does not.",
     coverImage: "/images/blog/nvme-vs-sata-enterprise-storage.jpg",
     coverCredit: {"author":"Dmitry Nosachev","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Intel_P3608_NVMe_flash_SSD,_PCI-E_add-in_card.jpg"},
-    wordCount: 1912,
+    wordCount: 1911,
   },
   {
     slug: "network-monitoring-system-build",
@@ -2856,7 +2856,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A step-by-step look at building a monitoring system that gives you real visibility into your network's health, traffic, and events.",
     coverImage: "/images/blog/network-monitoring-system-build.jpg",
     coverCredit: {"author":"Masdestructive","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Batelco_Network_Operations_Centre_(NOC).JPG"},
-    wordCount: 2566,
+    wordCount: 2567,
   },
   {
     slug: "redundant-power-supplies",
@@ -2866,7 +2866,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "Redundant PSUs are a fundamental part of enterprise server design. Here is how they actually work and when they matter.",
     coverImage: "/images/blog/redundant-power-supplies.jpg",
     coverCredit: {"author":"Thesydneyknowitall at English Wikipedia","license":"CC BY-SA 3.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/3.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:DL380sREAR.jpg"},
-    wordCount: 1624,
+    wordCount: 1614,
   },
   {
     slug: "spanning-tree-protocol-deep-dive",
@@ -2983,7 +2983,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "iSCSI delivers block storage over standard Ethernet, making enterprise-grade shared storage accessible without specialized hardware.",
     coverImage: "/images/blog/iscsi-storage-protocol.jpg",
     coverCredit: {"author":"KorP","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:NetApp_E5700.jpg"},
-    wordCount: 1811,
+    wordCount: 1802,
   },
   {
     slug: "dns-security-dnssec",
@@ -3087,7 +3087,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "NFS and SMB both share files over a network, but they are designed for different environments. Here is how to choose between them.",
     coverImage: "/images/blog/nfs-vs-smb-network-storage.jpg",
     coverCredit: {"author":"DYVER","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Synology_Disk_Station_DS223J_-_NAS-Server.jpg"},
-    wordCount: 1806,
+    wordCount: 1807,
   },
   {
     slug: "ntp-enterprise-networks",
@@ -3130,7 +3130,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "Enterprise access points cost significantly more than consumer routers. Here is what you actually get for that investment.",
     coverImage: "/images/blog/enterprise-wifi-vs-consumer.jpg",
     coverCredit: {"author":"Xosema","license":"CC BY-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-sa/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Cisco_Aironet_1131AG_-_Close.jpg"},
-    wordCount: 1818,
+    wordCount: 1813,
   },
   {
     slug: "dhcp-snooping-arp-inspection",
@@ -3183,7 +3183,7 @@ export const postIndex: PostMeta[] = [
     excerpt: "A homelab that grows without a plan becomes chaos. Here are the lessons I learned growing from one server to a multi-rack lab environment.",
     coverImage: "/images/blog/scaling-homelab-lessons.jpg",
     coverCredit: {"author":"Tecnalia","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0/","sourceUrl":"https://www.flickr.com/photos/34843636@N02/5808435079"},
-    wordCount: 1586,
+    wordCount: 1582,
   },
   {
     slug: "firewall-log-analysis",
@@ -3229,14 +3229,14 @@ export const postIndex: PostMeta[] = [
   },
   {
     slug: "teaching-youth-to-code",
-    title: "What I've Learned Teaching Youth to Code",
+    title: "Teaching Youth to Code: What Works",
     date: "2026-04-09",
     updated: "2026-08-25",
     tags: ["community","education","coding"],
-    excerpt: "Running coding camps for youth in the Las Vegas Valley has taught me as much as it has taught the students. Here is what actually works when introducing young people to technology.",
+    excerpt: "What actually works when introducing young people to programming, from the first hour to the room setup.",
     coverImage: "/images/blog/teaching-youth-to-code.jpg",
     coverCredit: {"author":"expertinfantry","license":"CC BY 2.0","licenseUrl":"https://creativecommons.org/licenses/by/2.0/","sourceUrl":"https://www.flickr.com/photos/58297778@N04/5431970803"},
-    wordCount: 1596,
+    wordCount: 1565,
   },
   {
     slug: "encrypted-dns-and-internal-name-resolution",
@@ -3245,7 +3245,7 @@ export const postIndex: PostMeta[] = [
     tags: ["networking","security","dns"],
     excerpt: "DoH and DoT move the choice of resolver from the network to the application. That is what breaks split-horizon DNS, and here is what actually works on a network you run.",
     coverImage: "/images/blog/encrypted-dns-and-internal-name-resolution.jpg",
-    wordCount: 1254,
+    wordCount: 1253,
   },
   {
     slug: "how-totp-codes-actually-work",
@@ -3291,7 +3291,7 @@ export const postIndex: PostMeta[] = [
     tags: ["operations","security","storage"],
     excerpt: "Every organization that lost data had backups. 3-2-1 is a good rule stated in the least useful possible way, because the three numbers are proxies for the thing that matters and none of them is it.",
     coverImage: "/images/blog/three-copies-one-credential.jpg",
-    wordCount: 1561,
+    wordCount: 1554,
   },
   {
     slug: "cisco-acl-wildcard-mask",

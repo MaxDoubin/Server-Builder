@@ -7,8 +7,8 @@ running job to a dropped connection, and you cannot remember which of three
 similar boxes you made a change on. None of that is a hard problem. It is a tool
 configuration problem, and about an hour of setup fixes it permanently.
 
-This is my setup. It is deliberately boring and made of things that exist
-everywhere, because a workflow that only works on my machine is not a workflow.
+This setup is deliberately boring and made of things that exist
+everywhere, because a workflow that only works on one machine is not a workflow.
 
 ## SSH config is the highest leverage file you own
 

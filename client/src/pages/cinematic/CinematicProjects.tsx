@@ -127,8 +127,7 @@ export function CinematicProjects() {
 
               <ClipReveal delay={0.5} direction="up">
                 <p className="mt-6 font-mono-tight text-sm leading-relaxed text-[hsl(var(--brand-bone-dim))] md:text-base">
-                  Each entry below is something I've stood up, stress-tested, or broken
-                  on purpose to learn from. The filter below scopes by domain.
+                  The filter below scopes by domain.
                 </p>
               </ClipReveal>
             </div>

@@ -358,8 +358,7 @@ would have fitted does not arise`
             to the byte. getconf ARG_MAX reported 2097152 with an 8 MiB stack, and 2 MiB of stack
             gave 7181 arguments of 64 bytes where 16 MiB gave 57455. The per-string cap was bisected
             to 131071 bytes passing and 131072 failing, which is 32 pages exactly. The double charge
-            on the program path is not in any documentation I could find and turned up as a
-            discrepancy: a formula without it fit nineteen runs and missed four by exactly one
+            on the program path is a discrepancy: a formula without it fit nineteen runs and missed four by exactly one
             argument, and the size of the miss tracked the length of argv[0].  A stack limit of unlimited, where the kernel uses a fixed
             ceiling rather than a quarter of infinity, is not modeled, and neither are the lower
             limits the shells and xargs apply before the kernel is reached.

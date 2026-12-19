@@ -1,14 +1,14 @@
 
 ## Every fix worked, and the site stayed broken
 
-For about a week this site had a bug I could not reproduce and could not stop
-hearing about. The rack pages would load partway and stall. I would find a
-cause, fix it, deploy it, check the deployed files with curl, confirm the fix
-was live, and be told it was still broken. Then I would find another cause.
+A site can carry a bug that survives every fix. Pages load partway and stall.
+A cause turns up, the fix is deployed, the deployed files are checked with curl
+and confirmed live, and the page is still reported broken. Then another cause
+turns up.
 
-Three of those causes were real, and fixing them changed nothing, because none
-of them was the reason the page in front of the reader was broken. The reason
-was that the reader was not running any of the code I kept deploying.
+Several of those causes can be real, and fixing them changes nothing, because
+none of them is the reason the page in front of the reader is broken. The
+reason is that the reader is not running any of the code being deployed.
 
 ## What a document actually is
 
@@ -59,8 +59,6 @@ What the reader sees depends on where the missing chunk was. If it was the
 entry bundle, a blank page. If it was a lazily loaded route, that route throws
 and the error boundary catches it. If it was one model in a set of ten, the
 progress readout stops at ninety percent and stays there forever.
-
-That last one is what I spent a week chasing.
 
 ## The bit that makes it vicious
 

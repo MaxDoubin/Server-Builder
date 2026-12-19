@@ -102,9 +102,9 @@ Databases over network filesystems are possible and are a support minefield. The
 
 And neither protocol likes the WAN. Both are chatty and latency-sensitive. At 60 ms of round-trip latency, an operation that takes seconds on a LAN takes minutes. Object storage or a sync tool is the right tool across a WAN, not a mounted share.
 
-## My Setup
+## A Common Setup
 
-I use NFS for VM storage and Linux data shares in my lab. Windows VMs that need shared storage use SMB served from TrueNAS, which supports both protocols from the same storage pool.
+A common split is NFS for VM storage and Linux data shares, with Windows VMs that need shared storage using SMB served from TrueNAS, which supports both protocols from the same storage pool.
 
 Serving the same dataset over both protocols at once is the one thing I would tell people to be careful with. The permission models do not map cleanly onto each other, and a directory whose ownership is being rewritten by both a POSIX client and a Windows ACL client will eventually confuse one of them. I keep the datasets separate by protocol and accept the small duplication.
 

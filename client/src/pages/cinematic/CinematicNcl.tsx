@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { CinematicLayout } from "@/components/cinematic/CinematicLayout";
 import { useSEO } from "@/lib/useSEO";
-import { DAY_CHECKLIST as dayChecklist, MISTAKES as mistakes } from "@/lib/nclHubConfig";
+import { DAY_CHECKLIST as dayChecklist } from "@/lib/nclHubConfig";
 import { NCL_GUIDES } from "@/lib/nclGuides";
 
 const SITE_URL = "https://maxdoubin.com";
@@ -206,12 +206,6 @@ export function CinematicNcl() {
                 ~|\Th3_El!t3$/|~, placed 3rd among high school teams in the Fall 2026
                 Team Game.
               </p>
-              <p>
-                My strongest categories have been the ones I practiced most
-                deliberately: OSINT, log analysis, and the crypto and encoding
-                puzzles. The guides on this page are the notes I wish I had when I
-                started.
-              </p>
             </div>
           </section>
 
@@ -229,25 +223,6 @@ export function CinematicNcl() {
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="mt-16">
-            <h2 className="font-display text-2xl font-medium tracking-tight text-[hsl(var(--brand-bone))] md:text-3xl">
-              Mistakes I made
-            </h2>
-            <p className="mt-3 max-w-2xl font-mono-tight text-sm leading-relaxed text-[hsl(var(--brand-bone-dim))]">
-              So you can skip them.
-            </p>
-            <ul className="mt-6 space-y-4">
-              {mistakes.map((m, i) => (
-                <li
-                  key={i}
-                  className="border-l-2 border-[hsl(var(--brand-signal)/0.4)] pl-4 font-mono-tight text-sm leading-relaxed text-[hsl(var(--brand-bone-dim))]"
-                >
-                  {m}
                 </li>
               ))}
             </ul>

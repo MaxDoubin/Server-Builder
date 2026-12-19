@@ -7,7 +7,7 @@ A network namespace gets its own interfaces, routing tables, neighbor tables, ne
 
 ## A three node routed topology
 
-Here is a lab I build often: two hosts on different subnets and a router in the middle. It exercises routing, forwarding, and default gateways, which is where most beginner confusion lives.
+Here is a lab to build: two hosts on different subnets and a router in the middle. It exercises routing, forwarding, and default gateways, which is where most beginner confusion lives.
 
 ```bash
 #!/usr/bin/env bash
@@ -55,7 +55,7 @@ Tear it all down with a loop over `ip netns del`. Veth pairs disappear with thei
 
 ## Teaching yourself by breaking it
 
-The lab above is only useful if you take pieces out. My standard sequence when walking someone through it goes like this.
+The lab above is only useful if you take pieces out. A good sequence goes like this.
 
 Turn off forwarding on the router. The ping fails. Run a capture on the router interface and show that the packet arrives and simply is not passed along. That distinction, arriving versus being forwarded, is the concept of a router in one observation.
 
@@ -94,7 +94,7 @@ ip netns exec r1 tcpdump -ni r1h1 -w /tmp/left.pcap &
 ip netns exec h1 ping -c 5 10.0.2.10
 ```
 
-Capture on both sides of the router at once and you can watch the TTL decrement and the layer two addresses change while the layer three addresses stay the same. I have explained that at a whiteboard many times and it never lands as hard as watching it in two capture files taken thirty centimeters apart on the same machine.
+Capture on both sides of the router at once and you can watch the TTL decrement and the layer two addresses change while the layer three addresses stay the same. Explaining that at a whiteboard never lands as hard as watching it in two capture files taken thirty centimeters apart on the same machine.
 
 ## Why I keep coming back to it
 

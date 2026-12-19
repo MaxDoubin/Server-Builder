@@ -65,7 +65,7 @@ watch -n5 'sensors; ipmitool sensor list | grep -i fan'
 
 The system event log is the most underrated item there. It is a written record of what the machine complained about at its previous job: correctable memory errors, PSU dropouts, thermal events. Read it before you clear it.
 
-Infant mortality is real. Components that survive their first weeks of duty tend to keep going, so a burn in period is not paranoia, it is sampling the part of the curve where failures cluster. I run new arrivals hard for several days on nothing important, and only then give them a real job.
+Infant mortality is real. Components that survive their first weeks of duty tend to keep going, so a burn in period is not paranoia, it is sampling the part of the curve where failures cluster. Run new arrivals hard for several days on nothing important, and only then give them a real job.
 
 ## When used is the wrong answer
 

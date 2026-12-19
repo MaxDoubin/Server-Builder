@@ -4,13 +4,13 @@ You can define a VLAN, recite the OSI layers, and pass the practice exam, and st
 
 ## Beyond the textbook
 
-Reading about [VLANs](/blog/vlan-segmentation-guide) and [subnetting](/blog/subnetting-practical-guide) is one thing. Configuring them on real hardware, breaking something, and spending two hours figuring out why your trunk port is dropping tagged traffic is a completely different experience. That is why I run a homelab.
+Reading about [VLANs](/blog/vlan-segmentation-guide) and [subnetting](/blog/subnetting-practical-guide) is one thing. Configuring them on real hardware, breaking something, and spending two hours figuring out why your trunk port is dropping tagged traffic is a completely different experience. That is the case for a homelab.
 
 My homelab runs multiple Dell enterprise servers with serious compute and storage capacity. It is not a Raspberry Pi cluster or a single tower PC. It is enterprise hardware running enterprise workloads, and that is the point.
 
 ## What I actually run
 
-The core of the lab is built around Dell servers. I use them for:
+A lab built around Dell servers is useful for:
 
 - **Virtualization workloads** to simulate multi-site environments
 - **Network segmentation testing** with real VLANs, trunking, and inter-VLAN routing
@@ -119,7 +119,7 @@ Skipping to step 5 is how people end up with a complicated network they cannot t
 
 ## Building good habits
 
-The homelab also taught me documentation habits. When you have complex infrastructure, you cannot rely on memory. I keep diagrams, runbooks, and change logs. Every time I make a change, I document what I did, why I did it, and how to reverse it if something goes wrong.
+A homelab also builds documentation habits. When you have complex infrastructure, you cannot rely on memory. Keep diagrams, runbooks, and change logs. Every time you make a change, document what you did, why you did it, and how to reverse it if something goes wrong.
 
 These habits carry directly into professional environments. The difference between a good administrator and a great one is often just documentation and discipline.
 
