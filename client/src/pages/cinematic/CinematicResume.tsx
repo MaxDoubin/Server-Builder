@@ -203,6 +203,7 @@ export function CinematicResume() {
                 </Bullet>
                 <Bullet>TOSA CyberCitizen, 1000/1000 (Expert), 2026</Bullet>
                 <Bullet>CompTIA Tech+ (FC0-U71), April 2026</Bullet>
+                <Bullet>CompTIA A+ Core 1 (220-1201) passed, December 2026; Core 2 in progress</Bullet>
                 <Bullet>Google Analytics Certification (Google Skillshop), 2026</Bullet>
                 <Bullet>Neo4j Certified Professional (Neo4j GraphAcademy), 93.8/100, 2026</Bullet>
                 <Bullet>
