@@ -32,7 +32,7 @@ const PILLARS: Pillar[] = [
       "3rd place in Congresswoman Susie Lee's 2026 Congressional App Challenge (NV-3) with Home Radar, a free, open-source home network security appliance",
       "Active on Cyber Skyline across OSINT, cryptography, log analysis, hash cracking, network forensics, and web exploitation",
       "Oracle Cloud Infrastructure Architect Associate, Multicloud Foundations Associate and Data Center Operations Foundations Associate (2026)",
-      "CompTIA Tech+ (April 2026); Security+, Network+, and CCNA in progress",
+      "CompTIA Tech+ (April 2026); CompTIA A+ Core 1 passed (December 2026); A+ Core 2, Security+, Network+, and CCNA in progress",
       "Fortinet NSE 1, NSE 2 and NSE 3 and FortiGate 7.6 Operator (2026)",
       "TOSA CyberCitizen, a perfect 1000 out of 1000 (2026)",
     ],

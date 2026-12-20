@@ -57,6 +57,13 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         linkLabel: "View Home Radar on GitHub",
       },
       {
+        title: "Passed CompTIA A+ Core 1",
+        when: "December 2026",
+        description:
+          "Passed Core 1 (220-1201), the first of the two CompTIA A+ exams. Core 2 is next.",
+        href: "/certifications",
+      },
+      {
         title: "1st place, CCSD capture the flag tournament at CyberWeek@UNLV",
         description:
           "Won the Clark County School District capture the flag tournament at UNLV's CyberWeek, held for Cybersecurity Awareness Month, across cryptography, forensics, log analysis, OSINT and reverse engineering.",

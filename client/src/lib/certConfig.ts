@@ -68,6 +68,25 @@ const onSite = {
   ports: { label: "Port reference (this site)", url: "/tools/port-reference" },
 };
 
+/** Core 1 passed in December 2026. CompTIA awards A+ only after both exams. */
+const aPlus: Cert = {
+  id: "a-plus",
+  name: "CompTIA A+",
+  code: "220-1201 and 220-1202",
+  vendor: "CompTIA",
+  level: "Entry-level IT support",
+  status: "in-progress",
+  statusLabel: "Core 1 passed",
+  statusDetail:
+    "Passed Core 1 (220-1201) in December 2026. Core 2 (220-1202) is next; CompTIA awards A+ once both exams are passed.",
+  covers:
+    "Core 1 covers mobile devices, networking, hardware, virtualization and cloud computing, and hardware and network troubleshooting. Core 2 covers operating systems, security, software troubleshooting, and operational procedures.",
+  worth:
+    "CompTIA's long-standing entry-level credential for IT support and technician roles, and a common first requirement for help desk and field technician jobs.",
+  officialUrl: "https://www.comptia.org/certifications/a",
+  domains: [],
+};
+
 const securityPlus: Cert = {
   id: "security-plus",
   name: "CompTIA Security+",
@@ -550,7 +569,7 @@ const tosaCyberCitizen: Cert = {
  * credentials, then the rest from the Oracle foundations down to Google
  * Analytics. The three targets follow.
  */
-export const CERTS_IN_PROGRESS: Cert[] = [securityPlus, networkPlus, ccna];
+export const CERTS_IN_PROGRESS: Cert[] = [aPlus, securityPlus, networkPlus, ccna];
 export const CERTS_EARNED: Cert[] = [
   ociArchitect,
   neo4jProfessional,
