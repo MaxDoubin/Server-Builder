@@ -66,8 +66,8 @@ export function CinematicHome() {
         "3rd place among high school teams · National Cyber League Fall 2026 Team Game",
         "3rd place · Congressional App Challenge, Nevada's 3rd Congressional District, 2026",
         "South CTA ranked 7th among U.S. high schools in the Fall 2025 Cyber Power Rankings, with an all-freshman team",
-        "#1 Percussionist · State of Nevada, 2024",
-        "PBS Varsity Quiz · State finalist, 2026",
+        "First chair percussion · Nevada All-State Band, 2024",
+        "Runner-up · Varsity Quiz Blue League finals on Vegas PBS, 2026",
         "Nevada All-State Band · 2023, 2024, and 2026",
         "Honor Band of Nevada · 2022, 2023, and 2024",
         "Pinecrest Conservatory Outstanding Percussionist Award · 2023 and 2024",
@@ -162,7 +162,7 @@ export function CinematicHome() {
         },
         {
           "@type": "Organization",
-          name: "SkillsUSA",
+          name: "SkillsUSA, South Career and Technical Academy",
         },
         {
           "@type": "Organization",

@@ -75,7 +75,7 @@ function HeroCopy() {
         <span className={RULE_CLASS} />
         <span>Oracle · OCI Architect Associate</span>
         <span className={RULE_CLASS} />
-        <span>#1 percussionist · Nevada 2024</span>
+        <span>First chair · All-State percussion</span>
         <span className={RULE_CLASS} />
         <span>Continue</span>
       </div>
@@ -145,7 +145,6 @@ function InfrastructureCopy() {
 type CounterRefs = {
   rack: RefObject<HTMLSpanElement>;
   ram: RefObject<HTMLSpanElement>;
-  u: RefObject<HTMLSpanElement>;
 };
 
 /**
@@ -169,9 +168,7 @@ function HighlightsCopy({ counters }: { counters?: CounterRefs }) {
         <Stat label="School Rank · Nationally">
           #<span ref={counters?.ram}>{counters ? "0" : "3"}</span>
         </Stat>
-        <Stat label="Percussionist · Nevada">
-          #<span ref={counters?.u}>{counters ? "0" : "1"}</span>
-        </Stat>
+        <Stat label="Chair · All-State Percussion">1st</Stat>
         <Stat label="All-State Band">
           <span className="text-[hsl(var(--brand-signal))]">3×</span>
         </Stat>
@@ -259,7 +256,6 @@ export function SystemsAct() {
 
   const rackCountRef = useRef<HTMLSpanElement>(null!);
   const ramCountRef = useRef<HTMLSpanElement>(null!);
-  const uCountRef = useRef<HTMLSpanElement>(null!);
 
   const vignetteRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -356,7 +352,6 @@ export function SystemsAct() {
       };
       countUp(1, rackCountRef);
       countUp(3, ramCountRef);
-      countUp(1, uCountRef);
 
       const proxy = { p: 0 };
       timeline.to(
@@ -487,7 +482,7 @@ export function SystemsAct() {
         className="pointer-events-none absolute inset-x-0 bottom-10 z-10 flex flex-col items-center px-4 md:bottom-16"
       >
         <HighlightsCopy
-          counters={{ rack: rackCountRef, ram: ramCountRef, u: uCountRef }}
+          counters={{ rack: rackCountRef, ram: ramCountRef }}
         />
       </div>
 

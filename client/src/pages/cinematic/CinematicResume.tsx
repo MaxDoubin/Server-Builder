@@ -402,9 +402,12 @@ export function CinematicResume() {
             <ul className="space-y-1">
               <Bullet>Nevada All-State Band selection in 2023, 2024, and 2026</Bullet>
               <Bullet>Honor Band of Nevada selection in 2022, 2023, and 2024</Bullet>
-              <Bullet>Ranked #1 percussionist in the state of Nevada in 2024</Bullet>
+              <Bullet>First chair percussion, Nevada All-State Band, 2024</Bullet>
               <Bullet>Pinecrest Conservatory Outstanding Percussionist Award, 2023 and 2024</Bullet>
-              <Bullet>Clark County School District Battle of the Bands competitor</Bullet>
+              <Bullet>
+                2nd place, Clark County School District Battle of the Bands, 2026, with South
+                CTA&apos;s rock band
+              </Bullet>
               <Bullet>Student of the Month, South Career and Technical Academy, October 2025</Bullet>
             </ul>
           </Section>
