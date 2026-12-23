@@ -38,8 +38,9 @@ export interface TimelineGroup {
  * exams, the cPanel and Plesk certifications, the TOSA CyberCitizen score, the
  * Google Analytics Certification, the Neo4j Certified Professional exam, the
  * three Cisco Networking Academy credentials, the 18 Qualys certifications
- * and the two Nutanix courses are October 2026. A role that spans years sits
- * under the year it began. Ask before adding an entry whose date is unknown
+ * and the two Nutanix courses are October 2026. In December 2026 Max gave
+ * October 2026 for the CyberWeek@UNLV tournament and the Fortinet credentials
+ * too. A role that spans years sits under the year it began. Ask before adding an entry whose date is unknown
  * rather than inferring one from the entries around it.
  */
 export const TIMELINE_GROUPS: TimelineGroup[] = [
@@ -65,6 +66,7 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
       },
       {
         title: "1st place, CCSD capture the flag tournament at CyberWeek@UNLV",
+        when: "October 2026",
         description:
           "Won the Clark County School District capture the flag tournament at UNLV's CyberWeek, held for Cybersecurity Awareness Month, across cryptography, forensics, log analysis, OSINT and reverse engineering.",
         href: "https://www.unlv.edu/cybersecurity/community-outreach/cyberweek",
@@ -72,60 +74,70 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
       },
       {
         title: "Three Oracle certifications",
+        when: "October 2026",
         description:
           "Passed three Oracle exams: Cloud Infrastructure Architect Associate (1Z0-1072-26) on cloud identity, networking, compute and storage, Multicloud Foundations Associate (1Z0-1144-26), and Data Center Operations Foundations Associate (1Z0-3000) on data center power, cooling, safety and operating procedures.",
         href: "/certifications",
       },
       {
         title: "cPanel & WHM System Administrator I and II",
+        when: "October 2026",
         description:
           "Passed cPanel University's System Administrator I and II exams (CWSA-1 and CWSA-2) for servers running cPanel & WHM.",
         href: "/certifications",
       },
       {
         title: "All four Plesk Obsidian certifications",
+        when: "October 2026",
         description:
           "Associate, Professional, Linux Expert and Windows Expert from Plesk University, from installing and securing a Plesk server to expert troubleshooting on Linux and Windows.",
         href: "/certifications",
       },
       {
         title: "Perfect score, TOSA CyberCitizen",
+        when: "October 2026",
         description:
           "Scored 1000 out of 1000 on the adaptive TOSA CyberCitizen certification, the top of its Expert band.",
         href: "/certifications",
       },
       {
         title: "Neo4j Certified Professional",
+        when: "October 2026",
         description:
           "Scored 93.8 out of 100 on Neo4j GraphAcademy's certification exam: 80 questions on Cypher, graph data modeling, importing data, schema and indexes and drivers, with hands-on Cypher challenges.",
         href: "/certifications",
       },
       {
         title: "Google Analytics Certification",
+        when: "October 2026",
         description:
           "Passed Google's certification exam on Skillshop: setting up a Google Analytics property and its event-based data model, the Reports, Explore and Advertising workspaces, and turning business goals into key events, conversions and audiences.",
         href: "/certifications",
       },
       {
         title: "18 Qualys certifications",
+        when: "October 2026",
         description:
           "Passed the exams for 18 of Qualys's certified courses in one evening, with scores from 80 to 100: Vulnerability Management, Detection and Response (VMDR) at 96.66, along with asset management, policy audit, PCI compliance, cloud and container security, file integrity monitoring, scanning and reporting strategy, and the Qualys query language, API and Flow automation.",
         href: "/certifications",
       },
       {
         title: "Three Cisco Networking Academy credentials",
+        when: "October 2026",
         description:
           "Completed the Ethical Hacker course with Cisco's verified badge: penetration testing methodology and planning, information gathering and vulnerability scanning, social engineering, exploiting network, application, cloud, mobile and IoT vulnerabilities, post-exploitation, and writing the penetration test report. Then passed the exam for the Cybersecurity Defense Analyst career path, built with Splunk: 30 hours on the threat landscape and work in a security operations center, using Splunk to monitor, investigate, hunt for and respond to security incidents. Also passed the exam for the Network Technician career path: networking fundamentals, cabling, network addressing and services, configuring Cisco devices, basic wireless, and troubleshooting endpoints, networks and users as part of a help desk team.",
         href: "/certifications",
       },
       {
         title: "Two Nutanix University courses",
+        when: "October 2026",
         description:
           "Completed Enterprise Cloud Administration (ECA) 6.10, the training for the Nutanix Certified Professional, Multicloud Infrastructure exam, and Advanced Administration and Performance Management (AAPM), the master-level course that follows it.",
         href: "/certifications",
       },
       {
         title: "Fortinet Training Institute credentials",
+        when: "October 2026",
         description:
           "NSE 1, NSE 2 and NSE 3 Certified in Cybersecurity, FortiGate 7.6 Operator, Introduction to the Next Generation Firewall, and Fortinet Cybersecurity and Cloud Fundamentals.",
         href: "/certifications",
