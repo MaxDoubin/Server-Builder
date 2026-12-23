@@ -7,9 +7,6 @@ import { PRESS } from "@/lib/pressConfig";
 const BiographyAct = lazy(() =>
   import("./acts/BiographyAct").then((m) => ({ default: m.BiographyAct })),
 );
-const TelemetryAct = lazy(() =>
-  import("./acts/TelemetryAct").then((m) => ({ default: m.TelemetryAct })),
-);
 const CTAAct = lazy(() =>
   import("./acts/CTAAct").then((m) => ({ default: m.CTAAct })),
 );
@@ -219,9 +216,6 @@ export function CinematicHome() {
         <SystemsAct />
         <Suspense fallback={<ActFallback minHeight="120vh" />}>
           <BiographyAct />
-        </Suspense>
-        <Suspense fallback={<ActFallback minHeight="80vh" />}>
-          <TelemetryAct />
         </Suspense>
         <Suspense fallback={<ActFallback minHeight="60vh" />}>
           <CTAAct />
