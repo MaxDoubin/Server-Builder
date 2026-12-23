@@ -175,14 +175,14 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         description: "Serves on the Interclub Council at South Career and Technical Academy.",
       },
       {
-        title: "Cybersecurity Committee chair, SkillsUSA",
+        title: "Cybersecurity Committee chair, SkillsUSA at South CTA",
         when: "2026 to present",
-        description: "Chairs the cybersecurity committee for SkillsUSA.",
+        description: "Chairs the cybersecurity committee for the school's SkillsUSA chapter.",
       },
       {
-        title: "Chief of Information Technology, SkillsUSA",
+        title: "Chief of Information Technology, SkillsUSA at South CTA",
         when: "2026 to present",
-        description: "Serves as Chief of Information Technology for SkillsUSA.",
+        description: "Serves as Chief of Information Technology for the school's SkillsUSA chapter.",
       },
       {
         title: PRESS.headline,
@@ -212,10 +212,16 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
           "His first certification, a foundational IT credential. Security+, Network+, and Cisco CCNA are in progress.",
       },
       {
-        title: "PBS Varsity Quiz state finalist",
+        title: "2nd place, CCSD Battle of the Bands",
         when: "2026",
         description:
-          "Reached the state finals on a team made up entirely of freshmen.",
+          "Helped lead South CTA's rock band to 2nd place in the Clark County School District Battle of the Bands.",
+      },
+      {
+        title: "Runner-up, Varsity Quiz Blue League finals",
+        when: "2026",
+        description:
+          "Member of South CTA's all-freshman team, which reached the Blue League finals on Vegas PBS and finished runner-up.",
       },
     ],
   },
@@ -240,6 +246,12 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         when: "2025 to present",
         description:
           "Leads club activities, coordination, and student participation.",
+      },
+      {
+        title: "Organizational Manager, South CTA Varsity Quiz",
+        when: "2025 to present",
+        description:
+          "Organizational manager of the school's Varsity Quiz team, which finished runner-up in the 2026 Blue League finals.",
       },
       {
         title: "Commissioner, City of Henderson Blue Ribbon Commission",
@@ -285,7 +297,7 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         title: "NJHS Outstanding Achievement Award scholarship",
         when: "2025",
         description:
-          "Received at Pinecrest Inspirada, where he served as National Junior Honor Society chapter president before attending South Career and Technical Academy.",
+          "Received at Pinecrest Inspirada in his year as National Junior Honor Society chapter president.",
       },
     ],
   },
@@ -293,6 +305,11 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
     id: "y2024",
     label: "2024",
     entries: [
+      {
+        title: "Chapter president, National Junior Honor Society",
+        when: "2024 to 2025",
+        description: "Served as president of the NJHS chapter at Pinecrest Inspirada.",
+      },
       {
         title: "Student Council treasurer, Pinecrest Inspirada",
         when: "2024 to 2025",
@@ -304,10 +321,9 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
         description: "Served on Hope Squad, a peer support and suicide prevention program.",
       },
       {
-        title: "#1 percussionist in the state of Nevada",
+        title: "First chair percussion, Nevada All-State Band",
         when: "2024",
-        description:
-          "Ranked first in the state. Nevada All-State Band selection came in 2023, 2024, and 2026.",
+        description: "Selected for the Nevada All-State Band in 2023, 2024, and 2026.",
       },
     ],
   },
@@ -315,6 +331,11 @@ export const TIMELINE_GROUPS: TimelineGroup[] = [
     id: "y2023",
     label: "2023",
     entries: [
+      {
+        title: "Treasurer, National Junior Honor Society",
+        when: "2023 to 2024",
+        description: "Served as treasurer of the NJHS chapter at Pinecrest Inspirada.",
+      },
       {
         title: "Pinecrest Conservatory Outstanding Percussionist Award",
         when: "2023 and 2024",

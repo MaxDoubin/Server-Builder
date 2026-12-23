@@ -53,10 +53,11 @@ export const siteConfig = {
         "Independently designing and deploying a server lab for the South CTA cybersecurity program",
         "President of the South CTA Cyber Club since 2025",
         "President of the South CTA Music Club since 2025",
+        "Organizational manager of the South CTA Varsity Quiz team since 2025",
         "Co-President of the South CTA Saber Scholar Institute since December 2026, representing the Leadership Academy",
         "Interclub Council member at South CTA since 2026",
-        "Cybersecurity Committee Chair for SkillsUSA since 2026",
-        "Chief of Information Technology for SkillsUSA since 2026",
+        "Cybersecurity Committee Chair for SkillsUSA at South CTA since 2026",
+        "Chief of Information Technology for SkillsUSA at South CTA since 2026",
         "Commissioner on the City of Henderson Blue Ribbon Commission on Educational Excellence and Youth Opportunity since 2025",
         "Youth Advisory Council member for the Nevada Office of Workforce Innovation (OWINN) since 2025",
         "Keynote panelist at the 2026 A4LE Southwest Region Conference",
@@ -68,9 +69,9 @@ export const siteConfig = {
       items: [
         "Three-time Nevada All-State Band selection (2023, 2024, and 2026)",
         "Three-time Honor Band of Nevada selection (2022, 2023, and 2024)",
-        "Ranked #1 percussionist in the state of Nevada in 2024",
+        "First chair percussion, Nevada All-State Band, 2024",
         "Pinecrest Conservatory Outstanding Percussionist Award (2023 and 2024)",
-        "Clark County School District Battle of the Bands competitor",
+        "2nd place in the 2026 Clark County School District Battle of the Bands, helping lead South CTA's rock band",
         "President of the South CTA Music Club since 2025",
       ],
     },
@@ -228,6 +229,16 @@ export const siteConfig = {
       org: "South CTA Music Club",
       details: [
         "Leads club activities, coordination, and student participation since 2025",
+        "Leads and organizes rehearsals and performances for South CTA's rock band, jazz band, choir, and chamber orchestra",
+        "Helped lead the rock band to a 2nd place finish in the 2026 Clark County School District Battle of the Bands",
+      ],
+    },
+    {
+      title: "Organizational Manager",
+      org: "South CTA Varsity Quiz",
+      details: [
+        "Has been the Varsity Quiz team's organizational manager since 2025",
+        "Member of the all-freshman team that reached the 2026 Blue League finals on Vegas PBS and finished runner-up",
       ],
     },
     {
@@ -245,12 +256,12 @@ export const siteConfig = {
     },
     {
       title: "Cybersecurity Committee Chair",
-      org: "SkillsUSA",
+      org: "SkillsUSA at South CTA",
       details: ["Has chaired the cybersecurity committee since 2026"],
     },
     {
       title: "Chief of Information Technology",
-      org: "SkillsUSA",
+      org: "SkillsUSA at South CTA",
       details: ["Has served as Chief of Information Technology since 2026"],
     },
     {
@@ -309,9 +320,14 @@ export const siteConfig = {
       title: "Former President",
       org: "NJHS at Pinecrest Inspirada",
       details: [
-        "Served as chapter president before attending South CTA",
+        "Served as chapter president from 2024 to 2025",
         "Received the NJHS Outstanding Achievement Award scholarship in 2025",
       ],
+    },
+    {
+      title: "Former Treasurer",
+      org: "NJHS at Pinecrest Inspirada",
+      details: ["Served as chapter treasurer from 2023 to 2024"],
     },
   ],
 
@@ -392,9 +408,9 @@ export const siteConfig = {
         "Earned 23 Anthropic Claude Academy badges and completed four Claude Academy courses in 2026, covering the Claude API, Model Context Protocol, Claude Code, agent skills and AI fluency.",
     },
     {
-      title: "#1 Percussionist in Nevada",
+      title: "First Chair Percussion, Nevada All-State Band",
       description:
-        "Ranked #1 percussionist in the state of Nevada in 2024 and selected for Nevada All-State Band in 2023, 2024, and 2026.",
+        "First chair percussion in the Nevada All-State Band in 2024, and selected for the band in 2023, 2024, and 2026.",
     },
     {
       title: "Honor Band of Nevada",
@@ -405,13 +421,14 @@ export const siteConfig = {
       description: "Received the Pinecrest Conservatory Outstanding Percussionist Award in 2023 and again in 2024.",
     },
     {
-      title: "CCSD Battle of the Bands",
-      description: "Competed in the Clark County School District Battle of the Bands.",
+      title: "2nd Place, CCSD Battle of the Bands",
+      description:
+        "Helped lead South CTA's rock band to a 2nd place finish in the 2026 Clark County School District Battle of the Bands.",
     },
     {
-      title: "2026 PBS Varsity Quiz State Finalist",
+      title: "Runner-Up, 2026 Varsity Quiz Blue League Finals",
       description:
-        "Reached the state finals of PBS Varsity Quiz in 2026 on a team made up entirely of freshmen.",
+        "Member of South CTA's all-freshman team, which reached the 2026 Varsity Quiz Blue League finals on Vegas PBS and finished runner-up.",
     },
     {
       title: "Student of the Month",
@@ -426,7 +443,7 @@ export const siteConfig = {
     {
       title: "NJHS Outstanding Achievement Award Scholarship",
       description:
-        "Received the National Junior Honor Society Outstanding Achievement Award scholarship in 2025 at Pinecrest Inspirada, where he served as chapter president.",
+        "Received the National Junior Honor Society Outstanding Achievement Award scholarship in 2025 at Pinecrest Inspirada, where he was chapter president from 2024 to 2025 and treasurer from 2023 to 2024.",
     },
   ],
 
