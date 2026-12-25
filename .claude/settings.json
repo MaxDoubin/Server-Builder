@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__github__pull_request_read",
+      "mcp__Cloudflare_Developer_Platform__search_cloudflare_documentation",
+      "Bash(npx tsc --noEmit)",
+      "mcp__Gmail__search_threads",
+      "mcp__Gmail__get_thread",
+      "mcp__github__get_job_logs"
+    ]
+  }
+}
