@@ -104,6 +104,7 @@ const { formatPostDate } = await import("../client/src/lib/formatDate.ts");
 const { FAQS } = await import("../client/src/lib/faqs.ts");
 const { siteConfig, PRESS } = await import("../client/src/lib/siteConfig.ts");
 const { nowConfig } = await import("../client/src/lib/nowConfig.ts");
+const { QUOTE } = await import("../client/src/lib/quoteConfig.ts");
 const { usesConfig } = await import("../client/src/lib/usesConfig.ts");
 const { readingPaths } = await import("../client/src/lib/readingPaths.ts");
 const { TIMELINE_GROUPS } = await import("../client/src/lib/timelineConfig.ts");
@@ -984,6 +985,10 @@ async function main(): Promise<void> {
     security, plus browser tools, exam study material and an
     openly licensed hardware dataset.
   </p>
+  <figure>
+    <blockquote>${esc(`${QUOTE.first} ${QUOTE.second}`)}</blockquote>
+    <figcaption>${esc(QUOTE.author)}</figcaption>
+  </figure>
   <h2>Start here</h2>
   <ul>
     <li><a href="${SITE_URL}/blog">Field Notes</a>, ${posts.length} articles on infrastructure and security.</li>
