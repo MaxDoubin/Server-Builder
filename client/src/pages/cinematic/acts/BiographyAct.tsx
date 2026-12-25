@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useScrollReveal } from "@/lib/motion/useScrollScene";
 import { PRESS } from "@/lib/siteConfig";
+import { QUOTE } from "@/lib/quoteConfig";
 
 interface Pillar {
   id: string;
@@ -329,6 +330,16 @@ export function BiographyAct() {
             </span>
           </a>
         </div>
+
+        <figure data-testid="home-quote" className="mt-24 text-center">
+          <blockquote className="font-display text-[clamp(1.8rem,4.6vw,3rem)] font-medium leading-[1.12] tracking-[-0.03em] text-[hsl(var(--brand-bone))]">
+            “{QUOTE.first}{" "}
+            <span className="signal-text block">{QUOTE.second}”</span>
+          </blockquote>
+          <figcaption className="mt-5 font-mono-tight text-[0.625rem] uppercase tracking-[0.28em] text-[hsl(var(--brand-ash))]">
+            {QUOTE.author}
+          </figcaption>
+        </figure>
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 hairline" />
